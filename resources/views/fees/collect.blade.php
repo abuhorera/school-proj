@@ -1,268 +1,99 @@
 @extends('layouts.app')
+@section('flash_success_handled', '1')
+@section('flash_handled', '1')
 
 @section('title', 'Collect Fees - POS Counter')
 
 @push('styles')
+<link rel="stylesheet" href="{{ asset('css/collect-compat.css') }}?v={{ @filemtime(public_path('css/collect-compat.css')) }}">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<style>
-    .premium-student-card {
-        background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        padding: 1.25rem;
-        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
-        position: relative;
-        overflow: hidden;
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-    .premium-student-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.18), 0 10px 20px -10px rgba(0, 0, 0, 0.1);
-    }
-    .premium-student-card::before {
-        content: '';
-        position: absolute;
-        top: 0; right: 0; bottom: 0; left: 0;
-        background: radial-gradient(circle at 100% 0%, rgba(59, 130, 246, 0.08) 0%, transparent 40%);
-        pointer-events: none;
-    }
-    .premium-student-photo {
-        width: 80px;
-        height: 80px;
-        border-radius: 50%;
-        object-fit: cover;
-        border: 4px solid #ffffff;
-        box-shadow: 0 10px 20px -5px rgba(0,0,0,0.15), 0 0 0 1px #e2e8f0;
-        z-index: 1;
-    }
-    .premium-student-info {
-        flex-grow: 1;
-        z-index: 1;
-    }
-    .student-name-title {
-        font-size: 1.35rem;
-        font-weight: 800;
-        color: #0f172a;
-        margin-bottom: 0.2rem;
-    }
-    .student-badge-class {
-        background: #eff6ff;
-        color: #2563eb;
-        padding: 0.2rem 0.6rem;
-        border-radius: 999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        display: inline-block;
-        margin-bottom: 0.8rem;
-        border: 1px solid #bfdbfe;
-    }
-    .student-meta-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 0.6rem 1.25rem;
-    }
-    @media (max-width: 991px) {
-        .student-meta-grid { grid-template-columns: repeat(2, 1fr); }
-    }
-    .meta-item {
-        display: flex;
-        flex-direction: column;
-    }
-    .meta-label {
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #64748b;
-        font-weight: 700;
-        margin-bottom: 0.15rem;
-    }
-    .meta-value {
-        font-size: 0.92rem;
-        color: #334155;
-        font-weight: 600;
-    }
-    .financial-pills {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 0.5rem;
-        z-index: 1;
-        min-width: 320px;
-    }
-    @media (max-width: 1199px) {
-        .financial-pills {
-            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-            margin-top: 1rem;
-            padding-top: 1rem;
-            border-top: 1px dashed #e2e8f0;
-        }
-    }
-    .finance-pill {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: flex-start;
-        padding: 0.5rem 0.75rem;
-        border-radius: 8px;
-        font-weight: 700;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-        border: 1px solid transparent;
-        transition: transform 0.2s;
-    }
-    .finance-pill:hover { transform: scale(1.02); }
-    .finance-pill span:first-child {
-        font-size: 0.65rem;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        opacity: 0.8;
-        margin-bottom: 0.2rem;
-    }
-    .finance-pill span:last-child {
-        font-size: 1.1rem;
-        font-weight: 800;
-    }
-    .finance-pill.assigned { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
-    .finance-pill.paid { background: #f0fdf4; color: #166534; border-color: #bbf7d0; box-shadow: 0 4px 10px rgba(34, 197, 94, 0.1); }
-    .finance-pill.concession { background: #fefce8; color: #854d0e; border-color: #fde68a; box-shadow: 0 4px 10px rgba(234, 179, 8, 0.1); }
-    .finance-pill.fine { background: #fff7ed; color: #9a3412; border-color: #fed7aa; box-shadow: 0 4px 10px rgba(249, 115, 22, 0.1); }
-    .finance-pill.due { background: #fef2f2; color: #991b1b; border-color: #fecaca; box-shadow: 0 4px 10px rgba(239, 68, 68, 0.1); }
-    .finance-pill.wallet { background: #f0f9ff; color: #075985; border-color: #bae6fd; }
-
-    /* Fee Group Styles */
-    .fee-group-header {
-        background: #f1f5f9;
-        border: 1px solid #e2e8f0;
-        border-radius: 6px;
-        padding: 10px 15px;
-        margin-top: 1rem;
-        cursor: pointer;
-        transition: background 0.2s ease, box-shadow 0.2s ease;
-        user-select: none;
-    }
-    .fee-group-header:hover {
-        background: #e2e8f0;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-    }
-    .fee-group-header.group-fully-paid {
-        background: #f0fdf4;
-        border-color: #bbf7d0;
-        border-left: 4px solid #22c55e;
-    }
-    .fee-group-header.group-fully-paid:hover { background: #dcfce7; }
-    .fee-group-header.group-has-due {
-        border-left: 4px solid #e74a3b;
-    }
-    .fee-group-header .group-chevron {
-        transition: transform 0.25s ease;
-        font-size: 11px;
-        color: #64748b;
-    }
-    .fee-group-header.expanded .group-chevron { transform: rotate(90deg); }
-    .fee-group-header .group-title {
-        font-size: 1rem;
-        font-weight: 700;
-        color: #1e293b;
-        margin: 0;
-    }
-    .fee-group-body {
-        border: 1px solid #e2e8f0;
-        border-top: none;
-        border-radius: 0 0 6px 6px;
-        overflow: hidden;
-        background: #ffffff;
-    }
-
-    /* Common Card & Button Classes */
-    .tpl-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    }
-    .tpl-card-head {
-        padding: 12px 16px;
-        border-bottom: 1px solid #e2e8f0;
-        background: #f8fafc;
-        border-radius: 8px 8px 0 0;
-    }
-    .tpl-card-title {
-        font-size: 0.95rem;
-        font-weight: 700;
-        color: #0f172a;
-        margin: 0;
-    }
-    .tpl-card-body {
-        padding: 16px;
-    }
-    .tpl-btn-primary {
-        background: #db2777;
-        color: #ffffff;
-        border: 1px solid #db2777;
-        border-radius: 6px;
-        font-weight: 600;
-    }
-    .tpl-btn-primary:hover {
-        background: #be185d;
-        color: #ffffff;
-    }
-    .tpl-btn-ghost {
-        background: #ffffff;
-        color: #475569;
-        border: 1px solid #cbd5e1;
-        border-radius: 6px;
-    }
-    .tpl-btn-ghost:hover {
-        background: #f8fafc;
-        color: #0f172a;
-    }
-</style>
+<link rel="stylesheet" href="{{ asset('css/collect-page.css') }}?v={{ @filemtime(public_path('css/collect-page.css')) }}">
 @endpush
 
 @section('content')
-<div class="container-fluid px-3 py-2">
+<div class="w-full space-y-6">
     {{-- Flash Notifications --}}
     @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show d-flex align-items-center mb-3" role="alert" style="border-radius: 6px;">
-            <i class="fas fa-check-circle mr-2"></i>
-            <div class="flex-grow-1">{{ session('success') }}</div>
+        <div class="pos-notifications alert alert-success alert-dismissible fade show d-flex align-items-center mb-0 shadow-xs" role="alert" style="border-radius: 10px; padding: 14px 18px;">
+            <i class="fas fa-check-circle mr-2 text-success" style="font-size: 1.15rem;"></i>
+            <div class="flex-grow-1 font-weight-semibold">{{ session('success') }}</div>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close" style="outline: none;">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    @endif
+    @if($errors->any() || session('error'))
+        <div class="pos-notifications alert alert-danger alert-dismissible fade show d-flex align-items-start mb-0 shadow-xs" role="alert" style="border-radius: 10px; padding: 14px 18px;">
+            <i class="fas fa-exclamation-triangle mr-2 text-danger mt-1" style="font-size: 1.15rem;"></i>
+            <div class="flex-grow-1 font-weight-semibold">
+                <div>Payment was not saved:</div>
+                <ul class="mb-0 pl-3 small">
+                    @if(session('error'))<li>{{ session('error') }}</li>@endif
+                    @foreach($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
             <button type="button" class="close" data-dismiss="alert" aria-label="Close" style="outline: none;">
                 <span aria-hidden="true">&times;</span>
             </button>
         </div>
     @endif
 
+    <div id="pos-toasts" role="status" aria-live="polite"></div>
+
     {{-- Top Action Bar --}}
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h3 class="mb-0 font-weight-bold" style="font-size: 1.45rem; color: #0f172a;">
-            Collect Student Fees
-            <button type="button" class="btn btn-xs tpl-btn-ghost ml-2 px-2.5 py-1" onclick="toggleRapidMode()" id="rapidModeBtn" style="font-size: 0.75rem;">
-                <i class="fas fa-bolt text-warning mr-1"></i> Rapid Mode (Tally Style)
+    <div class="pos-top-bar d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <h3 class="mb-0 font-weight-bold" style="font-size: 1.5rem; color: #0f172a;">
+                Collect Student Fees
+            </h3>
+            <span class="badge badge-primary px-2.5 py-1 text-xs rounded-pill ml-2 font-weight-bold">
+                <i class="fas fa-cash-register mr-1"></i> POS Counter
+            </span>
+            <button type="button" class="btn btn-xs tpl-btn-ghost ml-2 px-3 py-1 rounded-pill" onclick="toggleRapidMode()" id="rapidModeBtn" style="font-size: 0.75rem;" title="Show the keyboard shortcuts (F2 / F4 / F9)" aria-expanded="false" aria-controls="rapid-help">
+                <i class="fas fa-keyboard text-warning mr-1"></i> Keyboard shortcuts
             </button>
-        </h3>
+        </div>
         <div>
             @if($selectedStudent)
-                <a class="btn btn-sm tpl-btn-ghost" href="{{ route('fees.collect') }}">
+                <a class="btn btn-sm tpl-btn-ghost font-weight-semibold px-3 py-1.5" href="{{ route('fees.collect') }}">
                     <i class="fas fa-arrow-left mr-1"></i> Back
                 </a>
             @else
-                <a class="btn btn-sm tpl-btn-ghost" href="{{ route('fees.dashboard') }}">
+                <a class="btn btn-sm tpl-btn-ghost font-weight-semibold px-3 py-1.5" href="{{ route('fees.dashboard') }}">
                     <i class="fas fa-arrow-left mr-1"></i> Dashboard
                 </a>
             @endif
         </div>
     </div>
 
-    {{-- Filter Card (Exact match to demo) --}}
-    <div class="tpl-card no-hover mb-3">
+    <div id="rapid-help" class="pos-rapid-help" style="display:none;" role="note">
+        <strong>Keyboard shortcuts</strong> &nbsp;
+        <kbd>F2</kbd> search for a student &nbsp; <kbd>F4</kbd> pay by cash &nbsp; <kbd>F9</kbd> open the payment form &nbsp; <kbd>Esc</kbd> close a form
+    </div>
+
+    {{-- Filter Card --}}
+    <div class="tpl-card no-hover pos-filter-card">
         <div class="tpl-card-head">
             <h5 class="tpl-card-title">
-                <i class="fas fa-filter text-primary mr-1"></i> Filter Students with Due Fees
+                <i class="fas fa-filter text-primary mr-2"></i> Find a Student
             </h5>
         </div>
         <div class="tpl-card-body">
             <form action="{{ route('fees.collect') }}" class="tpl-form tpl-filter" method="GET">
+                <div class="find-search">
+                    <label class="font-weight-semibold small text-muted mb-1 d-block" for="admission_no_input">Search by name or admission no. <kbd class="find-key">F2</kbd></label>
+                    <div class="find-box">
+                        <i class="fas fa-search find-icon" aria-hidden="true"></i>
+                        <input type="text" name="search" id="admission_no_input" value="{{ request('search', request('admission_no', $selectedStudent?->admission_no)) }}" placeholder="Start typing a name or admission number…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="find-results" aria-autocomplete="list" class="form-control">
+                        <ul id="find-results" class="find-results" role="listbox" hidden></ul>
+                    </div>
+                    <div class="find-status small text-muted" id="find-status" role="status" aria-live="polite"></div>
+                </div>
                 <div class="row align-items-end">
                     <div class="col-md-3 mb-2">
-                        <label class="font-weight-semibold small text-muted">Class</label>
+                        <label class="font-weight-semibold small text-muted mb-1 d-block" for="class_id">Class</label>
                         <select class="form-control form-control-sm" id="class_id" name="class_id">
                             <option value="">-- All Classes --</option>
                             @foreach($classes as $c)
@@ -271,141 +102,277 @@
                         </select>
                     </div>
                     <div class="col-md-3 mb-2">
-                        <label class="font-weight-semibold small text-muted">Section</label>
+                        <label class="font-weight-semibold small text-muted mb-1 d-block" for="section_id">Section</label>
                         <select class="form-control form-control-sm" id="section_id" name="section_id">
                             <option value="">-- All Sections --</option>
-                            <option value="1" {{ request('section_id') == '1' ? 'selected' : '' }}>A</option>
-                            <option value="2" {{ request('section_id') == '2' ? 'selected' : '' }}>B</option>
+                            @foreach($sections as $sec)
+                                <option value="{{ $sec->id }}" {{ (int) ($found['section_id'] ?? 0) === (int) $sec->id ? 'selected' : '' }}>{{ $sec->label }}</option>
+                            @endforeach
                         </select>
                     </div>
-                    <div class="col-md-4 mb-2">
-                        <label class="font-weight-semibold small text-muted">Search by Admission No or Name</label>
-                        <input type="text" name="admission_no" value="{{ request('admission_no', $selectedStudent?->admission_no) }}" placeholder="e.g. YISADM-008 or Shaurya" class="form-control form-control-sm">
-                    </div>
-                    <div class="col-md-2 mb-2 d-flex">
+                    <div class="col-md-6 mb-2 d-flex">
                         <button class="btn btn-sm tpl-btn-primary flex-grow-1 mr-1" type="submit">
-                            <i class="fas fa-search mr-1"></i> Filter
+                            <i class="fas fa-search mr-1"></i> Find
                         </button>
-                        <a class="btn btn-sm tpl-btn-ghost" href="{{ route('fees.collect') }}">Clear</a>
+                        <a class="btn btn-sm tpl-btn-ghost px-3" href="{{ route('fees.collect') }}">Clear</a>
+                    </div>
+                    <div class="col-12">
+                        <div class="custom-control custom-checkbox">
+                            <input type="checkbox" class="custom-control-input" id="due_only" name="due_only" value="1" {{ request()->boolean('due_only') ? 'checked' : '' }}>
+                            <label class="custom-control-label small text-muted" for="due_only">Only students who owe fees</label>
+                        </div>
                     </div>
                 </div>
             </form>
         </div>
     </div>
 
+    @foreach($found['notes'] ?? [] as $note)
+        <div class="alert alert-warning py-2 small mb-3" role="alert">{{ $note }}</div>
+    @endforeach
+
     {{-- CONDITIONAL DISPLAY: SELECTED STUDENT PROFILE vs FILTERED LIST vs EMPTY PROMPT --}}
     @if($selectedStudent)
-        {{-- 1. PREMIUM STUDENT CARD --}}
-        <div class="premium-student-card mb-4 mt-2">
-            <div class="d-flex w-100 flex-column flex-xl-row align-items-center align-items-xl-start" style="z-index: 1;">
-                {{-- Avatar & View Profile Button --}}
-                <div class="d-flex flex-column align-items-center mb-3 mb-xl-0 mr-xl-4" style="min-width: 110px;">
-                    <img src="{{ $selectedStudent->photo ?: 'https://demo.multischoolerp.com/storage/student_photos/oMEBEbWPcFz9XdpwLbwCK1JtyjYL6NkAEfhgs5go.png' }}" 
-                         alt="Student Photo" 
-                         class="premium-student-photo mb-2"
-                         onerror="this.src='https://ui-avatars.com/api/?name={{ urlencode($selectedStudent->first_name . ' ' . $selectedStudent->last_name) }}&background=2563eb&color=fff'">
-                    <a href="{{ route('students.show', $selectedStudent->id) }}" target="_blank" class="btn btn-xs btn-outline-primary rounded-pill font-weight-bold px-3 shadow-sm" title="Open Full Profile in New Tab">
-                        <i class="fas fa-external-link-alt mr-1"></i> View Profile
+        {{-- Session Scope Switcher Bar & Shift Register Badge (Exact match to demo) --}}
+        <div class="pos-session-bar d-flex flex-wrap justify-content-between align-items-center pt-1 pb-1">
+            <div class="btn-group btn-group-sm">
+                <a class="btn {{ request('fees_scope') !== 'session' ? 'btn-primary' : 'btn-outline-secondary' }} px-3 py-1.5 font-weight-bold" href="{{ route('fees.collect', ['admission_no' => $selectedStudent->admission_no]) }}">
+                    <i class="fas fa-history mr-1"></i> All years
+                </a>
+                <a class="btn {{ request('fees_scope') === 'session' ? 'btn-primary' : 'btn-outline-secondary' }} px-3 py-1.5 font-weight-bold" href="{{ route('fees.collect', ['admission_no' => $selectedStudent->admission_no, 'fees_scope' => 'session']) }}">
+                    <i class="fas fa-filter mr-1"></i> This session
+                </a>
+            </div>
+            <div class="d-flex align-items-center">
+                @if(isset($activeShift) && $activeShift)
+                    <a href="{{ route('fees.shifts') }}" class="btn btn-sm btn-outline-success font-weight-bold d-inline-flex align-items-center shadow-xs mr-3" title="View Shift Register">
+                        <span class="badge badge-success mr-2 py-1 px-1.5"><i class="fas fa-cash-register mr-1"></i> Shift #{{ $activeShift->id }} Open</span>
+                        <span class="text-dark small">Drawer: <strong>₹{{ number_format($activeShift->expected_cash, 2) }}</strong></span>
                     </a>
-                </div>
-
-                {{-- Student Identity & Meta Grid --}}
-                <div class="premium-student-info pr-xl-4 mb-3 mb-xl-0" style="border-right: 1px dashed #e2e8f0;">
-                    <h2 class="student-name-title">
-                        {{ $selectedStudent->first_name }} {{ $selectedStudent->last_name }}
-                    </h2>
-                    <div class="student-badge-class">
-                        <i class="fas fa-graduation-cap mr-1"></i>
-                        {{ $selectedStudent->latestEnrollment->schoolClass->name ?? 'Nursery' }} ({{ $selectedStudent->latestEnrollment->section->name ?? 'A' }})
-                    </div>
-                    <div class="student-meta-grid mt-2">
-                        <div class="meta-item">
-                            <span class="meta-label"><i class="fas fa-calendar-alt text-muted mr-1"></i> Session</span>
-                            <span class="meta-value font-weight-bold text-primary">2026-2027</span>
-                        </div>
-                        <div class="meta-item">
-                            <span class="meta-label"><i class="fas fa-id-card text-muted mr-1"></i> Admission No</span>
-                            <span class="meta-value font-mono">{{ $selectedStudent->admission_no }}</span>
-                        </div>
-                        <div class="meta-item">
-                            <span class="meta-label"><i class="fas fa-hashtag text-muted mr-1"></i> Roll Number</span>
-                            <span class="meta-value">{{ $selectedStudent->roll_no ?? '8' }}</span>
-                        </div>
-                        <div class="meta-item">
-                            <span class="meta-label"><i class="fas fa-user-tie text-muted mr-1"></i> Father Name</span>
-                            <span class="meta-value">{{ $selectedStudent->guardian->father_name ?? 'Suresh Mishra' }}</span>
-                        </div>
-                        <div class="meta-item">
-                            <span class="meta-label"><i class="fas fa-phone-alt text-muted mr-1"></i> Mobile Number</span>
-                            <span class="meta-value">{{ $selectedStudent->guardian->father_phone ?? '9876500015' }}</span>
-                        </div>
-                        <div class="meta-item">
-                            <span class="meta-label"><i class="fas fa-birthday-cake text-muted mr-1"></i> Date of Birth</span>
-                            <span class="meta-value">{{ $selectedStudent->dob ? \Carbon\Carbon::parse($selectedStudent->dob)->format('d M, Y') : '22 Nov, 2021' }}</span>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Financial Metrics Pills --}}
-                <div class="financial-pills pl-xl-4 ml-xl-auto">
-                    <div class="finance-pill assigned">
-                        <span>Total Assigned</span>
-                        <span>₹{{ number_format($totalAssigned > 0 ? $totalAssigned : 48700, 2) }}</span>
-                    </div>
-                    <div class="finance-pill paid">
-                        <span>Total Paid</span>
-                        <span>₹{{ number_format($totalPaid > 0 ? $totalPaid : 14000, 2) }}</span>
-                    </div>
-                    <div class="finance-pill concession">
-                        <span>Concession</span>
-                        <span>₹{{ number_format($totalConcession > 0 ? $totalConcession : 6500, 2) }}</span>
-                    </div>
-                    <div class="finance-pill fine">
-                        <span>Fine</span>
-                        <span>₹{{ number_format($totalFine, 2) }}</span>
-                    </div>
-                    <div class="finance-pill due">
-                        <span>Balance Due</span>
-                        <span>₹{{ number_format($balanceDue > 0 ? $balanceDue : 28200, 2) }}</span>
-                    </div>
-                    <div class="finance-pill wallet">
-                        <span>Wallet Balance</span>
-                        <span>₹{{ number_format($walletBalance, 2) }}</span>
-                    </div>
-                </div>
+                @else
+                    <a href="{{ route('fees.shifts') }}" class="btn btn-sm btn-outline-secondary font-weight-bold d-inline-flex align-items-center shadow-xs mr-3" title="Manage Shift Drawer">
+                        <i class="fas fa-cash-register mr-1 text-muted"></i> <span class="small">Shift Register</span>
+                    </a>
+                @endif
             </div>
         </div>
 
-        {{-- 2. ACTION BAR: COLLECT SELECTED --}}
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <div>
-                <button type="button" class="btn btn-primary font-weight-bold" data-toggle="modal" data-target="#collectFeeModal" onclick="prepareCollectModal()">
-                    <i class="fas fa-check-double mr-1"></i> Collect Selected
-                </button>
+        {{-- SIBLING CONCESSION DETECTION BANNER --}}
+        @foreach($pendingConcessions ?? [] as $pc)
+            <div class="alert alert-info border-info d-flex flex-wrap align-items-center justify-content-between p-3 rounded-xl mb-3 shadow-sm">
+                <div>
+                    <div class="font-weight-bold text-dark"><i class="fas fa-hourglass-half mr-1"></i> Concession waiting for approval: {{ $pc->discount?->label }} — ₹{{ number_format((float) $pc->amount, 2) }}</div>
+                    <div class="small text-muted">Asked by {{ $pc->requester?->name ?? '—' }} on {{ $pc->created_at?->format('d M Y H:i') }}. Reason: {{ $pc->reason }}. Not applied to the balance until approved.</div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center mt-2 mt-md-0" style="gap:6px">
+                    @if(Gate::allows('fees.concession.approve') && (int) $pc->requested_by !== (int) auth()->id())
+                        <form method="POST" action="{{ route('fees.concessions.approve', $pc->id) }}">@csrf<button class="btn btn-sm btn-success font-weight-bold">Approve</button></form>
+                        <form method="POST" action="{{ route('fees.concessions.reject', $pc->id) }}" class="d-flex" style="gap:4px">@csrf
+                            <input name="decision_note" required minlength="3" maxlength="500" placeholder="Why rejected *" class="form-control form-control-sm" style="width:160px">
+                            <button class="btn btn-sm btn-outline-danger font-weight-bold">Reject</button>
+                        </form>
+                    @elseif(Gate::allows('fees.concession.approve'))
+                        <span class="small text-muted">Your request — another approver decides.</span>
+                    @else
+                        <span class="badge badge-info">Awaiting approval</span>
+                    @endif
+                    @if((int) $pc->requested_by === (int) auth()->id())
+                        <form method="POST" action="{{ route('fees.concessions.cancel', $pc->id) }}" onsubmit="return confirm('Withdraw this request?')">@csrf<button class="btn btn-sm btn-link text-muted">Withdraw</button></form>
+                    @endif
+                </div>
             </div>
-            <div class="text-muted small">
-                Click on any fee group header to expand or collapse installment dues.
+        @endforeach
+
+        @if(isset($detectedSiblings) && $detectedSiblings->count() > 0)
+            <div class="pos-sibling-banner alert alert-warning border-warning d-flex flex-wrap align-items-center justify-content-between p-3 rounded-xl mb-4 shadow-sm">
+                <div class="d-flex align-items-center">
+                    <div class="mr-3 bg-warning text-white rounded-circle p-2 d-flex align-items-center justify-content-center shadow-xs" style="width: 42px; height: 42px; min-width: 42px;">
+                        <i class="fas fa-user-friends font-weight-bold"></i>
+                    </div>
+                    <div>
+                        <div class="font-weight-bold text-dark mb-0.5">
+                            Sibling Auto-Detected:
+                            @foreach($detectedSiblings as $sib)
+                                <span class="badge badge-light border text-dark font-weight-bold ml-1">
+                                    {{ $sib->first_name }} {{ $sib->last_name }} ({{ $sib->latestEnrollment->schoolClass->name ?? 'Class' }})
+                                </span>
+                            @endforeach
+                        </div>
+                        <div class="text-muted small">
+                            Same parent phone number on record.
+                            @if($siblingDiscount) The school's sibling discount is {{ $siblingDiscount->label }}{{ $siblingDiscount->needs_approval ? ' (needs approval)' : '' }}.
+                            @else No sibling discount type is set up — add one in Discounts & Concessions. @endif
+                        </div>
+                    </div>
+                </div>
+                @if($siblingDiscount)
+                <button type="button" class="btn btn-sm btn-warning font-weight-bold shadow-xs px-3 mt-2 mt-md-0" onclick="quickApplySiblingConcession({{ $siblingDiscount->id }})">
+                    <i class="fas fa-tags mr-1"></i> Give {{ $siblingDiscount->label }}
+                </button>
+                @endif
+            </div>
+        @endif
+
+        {{-- STUDENT BAR: who this is, what is due now, the numbers behind it --}}
+        @php
+            $enr = $selectedStudent->latestEnrollment;
+            $dueNow = round((float) $balanceDue + (float) $totalFine, 2);
+            $openItems = $groupedAllocations->flatten(1)->filter(fn ($a) => $a->balance > 0 || (float) ($fineDue[$a->id] ?? 0) > 0)->count();
+            $settledItems = $groupedAllocations->flatten(1)->count() - $openItems;
+        @endphp
+        <section class="pos-student-bar" id="student-bar" aria-label="Student and amount due">
+            <div class="psb-identity">
+                @if($selectedStudent->photo)
+                    <img src="{{ $selectedStudent->photo }}" alt="" class="psb-avatar">
+                @else
+                    <div class="psb-avatar psb-avatar-initials" aria-hidden="true">{{ strtoupper(mb_substr($selectedStudent->first_name, 0, 1) . mb_substr((string) $selectedStudent->last_name, 0, 1)) }}</div>
+                @endif
+                <div class="psb-who">
+                    <h2 class="psb-name">
+                        {{ $selectedStudent->first_name }} {{ $selectedStudent->last_name }}
+                        @if($selectedStudent->status !== 'active')<span class="badge badge-secondary ml-1">Left · {{ $selectedStudent->status }}</span>@endif
+                    </h2>
+                    <div class="psb-sub">
+                        <span class="font-mono font-weight-bold" id="psb-admission">{{ $selectedStudent->admission_no }}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{{ $enr?->schoolClass?->name ?? '—' }}{{ $enr?->section ? ' (' . $enr->section->name . ')' : '' }}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>Roll {{ $selectedStudent->roll_no ?? '—' }}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>Session {{ \App\Models\AcademicSession::currentName() }}</span>
+                    </div>
+                    <div class="psb-links">
+                        <a href="{{ route('students.show', $selectedStudent->id) }}" target="_blank" rel="noopener"><i class="fas fa-external-link-alt mr-1"></i>Profile</a>
+                        <a href="{{ route('fees.statement', $selectedStudent->id) }}" target="_blank" rel="noopener"><i class="fas fa-file-invoice mr-1"></i>Statement</a>
+                        <details class="psb-more">
+                            <summary>Parent &amp; contact</summary>
+                            <div class="psb-more-grid">
+                                <span>Father</span><strong>{{ $selectedStudent->guardian?->father_name ?: '—' }}</strong>
+                                <span>Mobile</span><strong class="font-mono">{{ $selectedStudent->guardian?->father_phone ?: '—' }}</strong>
+                                <span>Date of birth</span><strong>{{ $selectedStudent->dob ? \Carbon\Carbon::parse($selectedStudent->dob)->format('d M, Y') : '—' }}</strong>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+            </div>
+
+            <div class="psb-due {{ $dueNow > 0 ? 'has-due' : 'is-clear' }}" id="due-now" data-due="{{ number_format($dueNow, 2, '.', '') }}">
+                <span class="psb-due-label">{{ $dueNow > 0 ? 'Due now' : 'Nothing due' }}</span>
+                <span class="psb-due-amount font-mono">₹{{ number_format($dueNow, 2) }}</span>
+                @if($dueNow > 0)
+                    <span class="psb-due-note">Fees ₹{{ number_format($balanceDue, 2) }}@if($totalFine > 0) + late fine ₹{{ number_format($totalFine, 2) }}@endif · {{ $openItems }} item{{ $openItems === 1 ? '' : 's' }}</span>
+                @else
+                    <span class="psb-due-note"><i class="fas fa-check-circle mr-1"></i>All fees are settled</span>
+                @endif
+                @if($creditBalance > 0)
+                    <span class="psb-credit" title="Money held for this student; see Fee credit below">Credit ₹{{ number_format($creditBalance, 2) }}</span>
+                @endif
+            </div>
+
+            <dl class="psb-stats" aria-label="Totals for this student">
+                <div><dt>Assigned</dt><dd class="font-mono">₹{{ number_format($totalAssigned, 2) }}</dd></div>
+                <div><dt>Paid</dt><dd class="font-mono text-success">₹{{ number_format($totalPaid, 2) }}</dd></div>
+                <div><dt>Concession</dt><dd class="font-mono">₹{{ number_format($totalConcession, 2) }}</dd></div>
+                <div><dt>Late fine</dt><dd class="font-mono {{ $totalFine > 0 ? 'text-danger' : '' }}">₹{{ number_format($totalFine, 2) }}</dd></div>
+            </dl>
+        </section>
+
+        {{-- FEE CREDIT: advance / overpayment kept for the student --}}
+        <details class="card border mb-3 shadow-sm" id="fee-credit-card" style="border-radius: 10px;" {{ $creditBalance > 0 ? 'open' : '' }}>
+            <summary class="d-flex flex-wrap align-items-center justify-content-between px-4 py-2">
+                <span class="font-weight-bold text-dark">
+                    <i class="fas fa-piggy-bank text-info mr-1"></i> Fee credit held:
+                    <span class="font-mono {{ $creditBalance > 0 ? 'text-info' : 'text-muted' }}" id="credit-balance">₹{{ number_format($creditBalance, 2) }}</span>
+                </span>
+                <span class="text-muted small">Receive an advance · use credit on dues · refund</span>
+            </summary>
+            <div class="card-body pt-1 pb-3 px-4">
+                <p class="text-muted small mb-2">Money paid ahead or beyond the fees. Spend it on dues, or <a href="{{ route('fees.refunds', ['admission_no' => $selectedStudent->admission_no]) }}" class="font-weight-bold">refund it</a>.</p>
+                <div class="form-row">
+                    <div class="col-lg-6 mb-2">
+                        <form action="{{ route('fees.credit.advance') }}" method="POST" class="form-inline">
+                            @csrf
+                            <input type="hidden" name="student_id" value="{{ $selectedStudent->id }}">
+                            <input type="hidden" name="idempotency_key" value="{{ \Illuminate\Support\Str::uuid() }}">
+                            <label class="small font-weight-bold mr-2">Receive advance</label>
+                            <input type="number" step="0.01" min="0.01" name="amount" required placeholder="₹" class="form-control form-control-sm mr-1" style="width: 100px;">
+                            <select name="payment_mode" class="form-control form-control-sm mr-1">
+                                @foreach(array_keys(config('fees.payment_modes')) as $m)<option value="{{ $m }}">{{ $m }}</option>@endforeach
+                            </select>
+                            <button class="btn btn-sm btn-info font-weight-bold">Receive</button>
+                        </form>
+                    </div>
+                    @if($creditBalance > 0)
+                    <div class="col-lg-6 mb-2">
+                        <form action="{{ route('fees.credit.apply') }}" method="POST" class="form-inline" onsubmit="return confirm('Pay the oldest unpaid fees from this credit? No cash is taken.')">
+                            @csrf
+                            <input type="hidden" name="student_id" value="{{ $selectedStudent->id }}">
+                            <label class="small font-weight-bold mr-2">Use credit on dues</label>
+                            <input type="number" step="0.01" min="0.01" max="{{ min($creditBalance, max($balanceDue, 0.01)) }}" name="amount" required value="{{ min($creditBalance, $balanceDue) > 0 ? number_format(min($creditBalance, $balanceDue), 2, '.', '') : '' }}" class="form-control form-control-sm mr-1" style="width: 100px;">
+                            <button class="btn btn-sm btn-outline-info font-weight-bold" {{ $balanceDue > 0 ? '' : 'disabled' }}>Apply</button>
+                        </form>
+                    </div>
+                    @endif
+                </div>
+                @if($creditEntries->count())
+                    <div class="small text-muted mt-1" id="credit-history">
+                        @foreach($creditEntries as $ce)
+                            <div>
+                                {{ \Carbon\Carbon::parse($ce->created_at)->format('d M Y') }} — {{ \App\Services\Fees\FeeCredit::LABELS[$ce->entry_type] ?? $ce->entry_type }}
+                                <span class="font-mono {{ $ce->amount > 0 ? 'text-success' : 'text-danger' }}">{{ $ce->amount > 0 ? '+' : '−' }}₹{{ number_format(abs($ce->amount), 2) }}</span>
+                                @if($ce->batch)<span class="font-mono">{{ $ce->batch }}</span>@endif
+                                @if($ce->entry_type === 'applied' && $creditEntries->where('batch', $ce->batch)->where('entry_type', 'applied_reversed')->isEmpty() && $creditEntries->where('batch', $ce->batch)->first()->id === $ce->id)
+                                    <form action="{{ route('fees.credit.reverse') }}" method="POST" class="d-inline" onsubmit="return confirm('Undo this use of credit? Those fees become unpaid again.')">@csrf<input type="hidden" name="batch" value="{{ $ce->batch }}"><button class="btn btn-link btn-xs p-0 ml-1">Undo</button></form>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </details>
+
+        {{-- FEES: what is owed, open groups first --}}
+        <section class="pos-dues" id="pos-dues" aria-label="Fees">
+        <div class="pos-dues-head d-flex justify-content-between align-items-center">
+            <h3 class="pos-dues-title">Fees
+                <span class="pos-dues-count">{{ $openItems }} to pay · {{ $settledItems }} settled</span>
+            </h3>
+            <div class="group-controls-bar">
+                <button type="button" class="btn btn-xs btn-outline-secondary js-expand-all px-2.5 py-1" id="expand-all-groups" onclick="expandAllGroups()">
+                    <i class="fas fa-expand-alt mr-1"></i> Expand all
+                </button>
+                <button type="button" class="btn btn-xs btn-outline-secondary js-collapse-all px-2.5 py-1" id="collapse-all-groups" onclick="collapseAllGroups()">
+                    <i class="fas fa-compress-alt mr-1"></i> Collapse all
+                </button>
             </div>
         </div>
 
         {{-- 3. COLLAPSIBLE FEE GROUPS --}}
-        <div class="fee-groups-container">
-            @php $groupIdx = 0; @endphp
+        <div class="fee-groups-container pos-fee-groups">
+            @php
+                $groupIdx = 0;
+                $today = \Carbon\Carbon::today();
+                $mayWaive = \Illuminate\Support\Facades\Gate::allows('fees.concession');
+                $mayRemove = \Illuminate\Support\Facades\Gate::allows('fees.configure');
+                $statusLabels = ['waived' => 'Waived', 'carried' => 'Moved to arrears', 'written_off' => 'Written off'];
+            @endphp
             @forelse($groupedAllocations as $groupName => $items)
                 @php
-                    $isSettled = $items->every(fn($i) => in_array($i->status, ['paid', 'waived']));
-                    $unpaidCount = $items->whereIn('status', ['unpaid', 'partial', 'Pending'])->count();
-                    $waivedCount = $items->where('status', 'waived')->count();
+                    $owes = fn ($a) => $a->balance > 0 || (float) ($fineDue[$a->id] ?? 0) > 0;
+                    $toPay = $items->filter($owes)->count();
+                    $isSettled = $toPay === 0;
+                    $clearedCount = $items->filter(fn ($a) => $a->isAdjustedAway())->count();
+                    $groupDue = $items->sum(fn ($a) => $a->balance + (float) ($fineDue[$a->id] ?? 0));
                     $headerClass = $isSettled ? 'group-fully-paid' : 'group-has-due';
                     $groupIdx++;
                 @endphp
-                <div class="fee-group-wrapper mb-3">
+                <div class="fee-group-wrapper">
                     {{-- Header Bar --}}
-                    <div class="fee-group-header {{ $headerClass }} expanded d-flex justify-content-between align-items-center"
-                         id="feeGroupHeader{{ $groupIdx }}" 
+                    <div class="fee-group-header {{ $headerClass }} {{ $isSettled ? '' : 'expanded' }} d-flex justify-content-between align-items-center"
+                         id="feeGroupHeader{{ $groupIdx }}"
                          onclick="toggleFeeGroupBody({{ $groupIdx }})">
-                        <div class="d-flex align-items-center">
-                            <i class="fas fa-chevron-right group-chevron mr-2" id="chevron{{ $groupIdx }}" style="transform: rotate(90deg);"></i>
+                        <div class="d-flex align-items-center flex-wrap">
+                            <i class="fas fa-chevron-right group-chevron mr-2" id="chevron{{ $groupIdx }}" style="transform: rotate({{ $isSettled ? 0 : 90 }}deg);"></i>
                             @if($isSettled)
                                 <i class="fas fa-check-circle text-success mr-2"></i>
                             @else
@@ -413,104 +380,153 @@
                             @endif
                             <span class="group-title">{{ $groupName }}</span>
                             @if($isSettled)
-                                <span class="badge badge-success ml-2 font-weight-bold">
-                                    <i class="fas fa-check-circle mr-1"></i> SETTLED ({{ $items->count() }})
+                                <span class="badge badge-success ml-2 font-weight-bold px-2.5 py-1">
+                                    <i class="fas fa-check mr-1"></i> SETTLED ({{ $items->count() }})
                                 </span>
                             @else
-                                <span class="badge badge-danger ml-2 font-weight-bold">{{ $unpaidCount }} unpaid</span>
+                                <span class="badge badge-danger ml-2 font-weight-bold px-2.5 py-1">{{ $toPay }} to pay</span>
                             @endif
-                            @if($waivedCount > 0)
-                                <span class="badge badge-secondary ml-2 font-weight-semibold" title="Cleared by a discount or waiver">{{ $waivedCount }} waived</span>
+                            @if($clearedCount > 0)
+                                <span class="badge badge-secondary ml-2 font-weight-semibold" title="Cleared by a discount, waiver, carry forward or write-off">{{ $clearedCount }} cleared</span>
                             @endif
                         </div>
                         <div class="d-flex align-items-center">
                             @if(!$isSettled)
-                                <button type="button" class="btn btn-sm btn-outline-info apply-discount-btn" 
+                                <span class="group-due font-mono" title="Still to pay in this group, late fine included">₹{{ number_format($groupDue, 2) }} due</span>
+                                @can('fees.concession')
+                                <button type="button" class="btn btn-sm btn-outline-info apply-discount-btn font-weight-bold shadow-2xs px-3 py-1 ml-3"
                                         onclick="event.stopPropagation(); openDiscountModal('{{ $groupName }}', {{ $items->first()->id }})">
                                     <i class="fas fa-percent mr-1"></i> Apply Discount
                                 </button>
+                                @endcan
                             @endif
                         </div>
                     </div>
 
                     {{-- Group Table Body --}}
-                    <div class="fee-group-body" id="feeGroupBody{{ $groupIdx }}">
+                    <div class="fee-group-body" id="feeGroupBody{{ $groupIdx }}" @if($isSettled) style="display: none;" @endif>
                         <div class="table-responsive">
-                            <table class="table table-hover table-sm mb-0">
-                                <thead class="bg-light text-muted small">
+                            <table class="table fee-table mb-0">
+                                <thead>
                                     <tr>
-                                        <th style="width: 32px;" class="text-center">
+                                        <th class="col-check text-center">
                                             @if(!$isSettled)
-                                                <input type="checkbox" class="check-all" onchange="toggleGroupCheckboxes(this, {{ $groupIdx }})">
+                                                <input type="checkbox" class="check-all" onchange="toggleGroupCheckboxes(this, {{ $groupIdx }})" title="Select all in this group" aria-label="Select all fees in {{ $groupName }}">
                                             @endif
                                         </th>
-                                        <th>Fees Type</th>
-                                        <th>Due Date</th>
-                                        <th>Status</th>
-                                        <th>Amount</th>
-                                        <th>Paid</th>
-                                        <th>Discount</th>
-                                        <th>Fine</th>
+                                        <th>Fee</th>
+                                        <th>Due</th>
+                                        <th class="text-right">Amount</th>
+                                        <th class="text-right">Paid</th>
                                         <th class="text-right">Balance</th>
+                                        <th class="col-menu"><span class="sr-only">Actions</span></th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($items as $alloc)
                                         @php
-                                            $feeAmt = $alloc->feeMaster?->amount ?? $alloc->final_amount;
-                                            $paidForThis = $alloc->payments->sum('amount_paid');
-                                            if ($alloc->status === 'paid' && $paidForThis == 0) $paidForThis = $feeAmt;
-                                            $discAmt = $alloc->discount_amount ?? 0;
-                                            $bal = max(0, $feeAmt - $paidForThis - $discAmt);
-                                            $isPaid = in_array($alloc->status, ['paid', 'waived']);
-                                            $rowClass = $alloc->status === 'waived' ? 'table-success text-muted' : ($isPaid ? 'table-light' : 'table-danger font-weight-bold');
+                                            $name = $alloc->feeMaster?->feeType?->name ?? 'Fee';
+                                            $gross = $alloc->gross_amount;
+                                            $paidForThis = (float) $alloc->paid_amount;
+                                            $discAmt = (float) ($alloc->discount_amount ?? 0);
+                                            $bal = $alloc->balance;
+                                            $rowFine = (float) ($fineDue[$alloc->id] ?? 0);
+                                            $rowOwes = $bal > 0 || $rowFine > 0;
+                                            $dueDate = $alloc->feeMaster?->due_date ? \Carbon\Carbon::parse($alloc->feeMaster->due_date)->startOfDay() : null;
+                                            $days = $dueDate ? $today->diffInDays($dueDate, false) : null;   // negative = late
+                                            $cleared = $statusLabels[$alloc->status] ?? null;
+                                            if ($cleared) { $pill = 'cleared'; $pillText = $cleared; $edge = 'cleared'; }
+                                            elseif ($rowOwes && $bal <= 0) { $pill = 'unpaid'; $pillText = 'Fine due'; $edge = 'late'; }
+                                            elseif ($alloc->status === 'partial') { $pill = 'partial'; $pillText = 'Partial'; $edge = ($days !== null && $days < 0) ? 'late' : 'partial'; }
+                                            elseif ($rowOwes) { $pill = 'unpaid'; $pillText = 'Unpaid'; $edge = ($days !== null && $days < 0) ? 'late' : 'open'; }
+                                            else { $pill = 'paid'; $pillText = 'Paid'; $edge = 'paid'; }
+                                            $canRemove = $mayRemove && $paidForThis == 0 && (float) $alloc->fine_paid == 0 && $alloc->payments->isEmpty();
+                                            $canWaive = $mayWaive && $rowFine > 0;
                                         @endphp
-                                        <tr class="{{ $rowClass }}">
-                                            <td class="text-center">
-                                                @if(!$isPaid && $bal > 0)
-                                                    <input type="checkbox" class="fee-item-checkbox group-item-{{ $groupIdx }}" 
-                                                           data-item-id="{{ $alloc->id }}" 
-                                                           data-fee-name="{{ $alloc->feeMaster?->feeType?->name ?? 'Fee Installment' }}" 
-                                                           data-due-amount="{{ $bal }}" 
-                                                           data-fine="0">
+                                        <tr class="fee-row edge-{{ $edge }}">
+                                            <td class="col-check text-center">
+                                                @if($rowOwes)
+                                                    <input type="checkbox" class="fee-item-checkbox group-item-{{ $groupIdx }}"
+                                                           data-item-id="{{ $alloc->id }}"
+                                                           data-fee-name="{{ $name }}"
+                                                           data-due-amount="{{ $bal }}"
+                                                           data-fine="{{ $rowFine }}"
+                                                           data-due-date="{{ $dueDate?->toDateString() ?? '9999-12-31' }}"
+                                                           aria-label="Select {{ $name }}"
+                                                           onchange="updateCollectButtonState()">
                                                 @endif
                                             </td>
-                                            <td>
-                                                {{ $alloc->feeMaster?->feeType?->name ?? 'Tuition Fee' }}
-                                                @if($paidForThis > 0)
-                                                    <span class="badge badge-light border text-muted ml-1 small">({{ $alloc->payments->count() ?: 1 }})</span>
+                                            <td class="fee-name-cell">
+                                                <div class="fee-name">{{ $name }}</div>
+                                                <div class="fee-sub">
+                                                    <span class="status-pill status-{{ $pill }}">{{ $pillText }}</span>
+                                                    @if($alloc->needs_review)
+                                                        <span class="review-chip" title="Marked paid by the old system without a matching payment record. Check against the receipt book.">Review</span>
+                                                    @endif
+                                                    @if($alloc->payments->count() > 0)
+                                                        <button type="button" class="receipts-link" onclick="event.stopPropagation(); toggleDepositRows('{{ $alloc->id }}')" title="Show the receipts for this fee">
+                                                            {{ $alloc->payments->count() }} {{ $alloc->payments->count() === 1 ? 'receipt' : 'receipts' }}
+                                                        </button>
+                                                    @endif
+                                                </div>
+                                            </td>
+                                            <td data-label="Due" class="fee-due">
+                                                <span class="fee-due-date">{{ $dueDate ? $dueDate->format('d M Y') : 'No due date' }}</span>
+                                                @if($rowOwes && $days !== null)
+                                                    @if($days < 0)
+                                                        <span class="due-chip late">{{ abs($days) }} {{ abs($days) === 1 ? 'day' : 'days' }} late</span>
+                                                    @elseif($days === 0)
+                                                        <span class="due-chip soon">due today</span>
+                                                    @elseif($days <= 7)
+                                                        <span class="due-chip soon">in {{ $days }} {{ $days === 1 ? 'day' : 'days' }}</span>
+                                                    @endif
                                                 @endif
                                             </td>
-                                            <td>{{ $alloc->feeMaster?->due_date ? \Carbon\Carbon::parse($alloc->feeMaster->due_date)->format('d M, Y') : '05 Jan, 2026' }}</td>
-                                            <td>
-                                                @if($alloc->status === 'waived')
-                                                    <span class="badge badge-secondary" title="Cleared by a concession">Waived</span>
-                                                @elseif($alloc->status === 'paid' || $bal == 0)
-                                                    <span class="badge badge-success">Paid</span>
-                                                @elseif($alloc->status === 'partial')
-                                                    <span class="badge badge-warning">Partial</span>
-                                                @else
-                                                    <span class="badge badge-danger">Unpaid</span>
+                                            <td data-label="Amount" class="text-right font-mono">
+                                                ₹{{ number_format($gross, 2) }}
+                                                @if($discAmt > 0)<small class="cell-sub">− ₹{{ number_format($discAmt, 2) }} concession</small>@endif
+                                            </td>
+                                            <td data-label="Paid" class="text-right font-mono {{ $paidForThis > 0 ? 'text-success' : 'text-muted' }}">₹{{ number_format($paidForThis, 2) }}</td>
+                                            <td data-label="Balance" class="text-right font-mono fee-balance {{ $rowOwes ? '' : 'is-zero' }}">
+                                                ₹{{ number_format($bal + $rowFine, 2) }}
+                                                @if($rowFine > 0)<small class="cell-sub text-danger">incl. ₹{{ number_format($rowFine, 2) }} late fine</small>@endif
+                                            </td>
+                                            <td class="col-menu">
+                                                @if($canWaive || $canRemove)
+                                                    <details class="row-menu">
+                                                        <summary aria-label="More actions for {{ $name }}" title="More actions"><i class="fas fa-ellipsis-v"></i></summary>
+                                                        <div class="row-menu-list" role="menu">
+                                                            @if($canWaive)
+                                                                <button type="button" role="menuitem" onclick="openWaiveModal({{ $alloc->id }}, @js($name), {{ $rowFine }})"><i class="fas fa-hand-holding-heart text-warning mr-2"></i>Waive late fine</button>
+                                                            @endif
+                                                            @if($canRemove)
+                                                                <button type="button" role="menuitem" class="js-remove-item danger" data-action="{{ route('fees.items.remove', $alloc->id) }}" data-name="{{ $name }}"><i class="fas fa-trash-alt mr-2"></i>Remove this fee</button>
+                                                            @endif
+                                                        </div>
+                                                    </details>
                                                 @endif
                                             </td>
-                                            <td>₹{{ number_format($feeAmt, 2) }}</td>
-                                            <td>₹{{ number_format($paidForThis, 2) }}</td>
-                                            <td>
-                                                ₹{{ number_format($discAmt, 2) }}
-                                                @if($discAmt > 0)
-                                                    <i class="fas fa-info-circle text-muted ml-1 small" title="Discount applied"></i>
-                                                @endif
-                                            </td>
-                                            <td>
-                                                ₹0.00
-                                                @if(!$isPaid)
-                                                    <button type="button" class="btn btn-xs btn-link p-0 text-muted ml-1" onclick="openWaiveModal({{ $alloc->id }}, '{{ $alloc->feeMaster?->feeType?->name }}', 0)" title="Waive Fine">
-                                                        <i class="fas fa-hand-holding-heart"></i>
-                                                    </button>
-                                                @endif
-                                            </td>
-                                            <td class="text-right">₹{{ number_format($bal, 2) }}</td>
                                         </tr>
+
+                                        {{-- Receipts of this fee (hidden until "N receipts" is clicked) --}}
+                                        @foreach($alloc->payments as $dep)
+                                            <tr class="deposit-history-row deposit-history-{{ $alloc->id }}" style="display: none;">
+                                                <td colspan="3" class="pl-4 text-muted">
+                                                    <i class="fas fa-level-up-alt fa-rotate-90 text-slate-400 mr-2"></i>
+                                                    <span class="font-mono text-primary font-weight-bold">Receipt {{ $dep->invoice_no }}</span>
+                                                </td>
+                                                <td colspan="2" class="text-muted small">
+                                                    <i class="fas fa-money-bill-wave text-success mr-1"></i>
+                                                    {{ $dep->payment_method }} on {{ $dep->payment_date ? \Carbon\Carbon::parse($dep->payment_date)->format('d M Y') : '—' }}
+                                                </td>
+                                                <td class="text-right font-mono font-weight-bold text-success">−₹{{ number_format((float) $dep->pivot->amount, 2) }}</td>
+                                                <td class="text-right">
+                                                    <a class="btn btn-xs btn-secondary px-2.5 py-1 rounded shadow-2xs" href="{{ route('fees.receipt', $dep->id) }}" target="_blank" title="Print receipt" aria-label="Print receipt {{ $dep->invoice_no }}">
+                                                        <i class="fas fa-print"></i>
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        @endforeach
                                     @endforeach
                                 </tbody>
                             </table>
@@ -518,57 +534,91 @@
                     </div>
                 </div>
             @empty
-                <div class="card p-4 text-center text-muted">
+                <div class="card p-5 text-center text-muted rounded-xl">
                     <p class="mb-0">No active fee groups or allocations assigned to this student.</p>
                 </div>
             @endforelse
         </div>
 
-        {{-- 4. OVERALL PAYMENT HISTORY (Exact match to demo) --}}
-        <div class="card card-secondary mt-5" style="border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-            <div class="card-header bg-light py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between">
-                <h5 class="card-title mb-0 font-weight-bold" style="font-size: 1rem; color: #1e293b;">
-                    <i class="fas fa-history text-secondary mr-1"></i> Overall Payment History
-                </h5>
-                <span class="badge badge-light border text-muted">{{ $paymentHistory->count() }} Payments Recorded</span>
+        @can('fees.collect')
+        <div class="pos-paybar" id="pos-paybar" role="region" aria-label="Take payment">
+            <div class="pos-paybar-sum" aria-live="polite">
+                <span id="paybar-count">No fees ticked</span>
+                <strong id="paybar-total" class="font-mono">₹0.00</strong>
             </div>
-            <div class="card-body p-0">
+            <div class="pos-paybar-actions">
+                <button type="button" class="btn btn-link btn-sm" onclick="openFifoLumpSumModal()" title="Pay an amount; it is spread over the oldest unpaid fees first">Pay a lump sum…</button>
+                <button type="button" class="btn btn-outline-primary font-weight-bold px-3 py-2" id="pay-all-btn" onclick="payAllDue()" {{ $openItems > 0 ? '' : 'disabled' }}>
+                    <i class="fas fa-layer-group mr-1"></i> Pay all due ₹{{ number_format($dueNow, 2) }}
+                </button>
+                <button type="button" class="btn btn-primary font-weight-bold px-4 py-2" id="collect-selected-btn" data-toggle="modal" data-target="#collectFeeModal" onclick="prepareCollectModal()" disabled>
+                    <i class="fas fa-check-double mr-1"></i> Pay selected
+                </button>
+            </div>
+        </div>
+        @endcan
+        </section>
+
+        {{-- PAYMENT HISTORY --}}
+        <div class="tpl-card no-hover pos-history-card shadow-sm">
+            <div class="tpl-card-head d-flex align-items-center justify-content-between">
+                <h5 class="tpl-card-title">
+                    <i class="fas fa-history text-secondary mr-2"></i> Payment history
+                </h5>
+                <span class="badge badge-light border text-muted px-2.5 py-1 font-weight-bold font-mono">
+                    {{ $paymentHistory->count() }} Payments Recorded
+                </span>
+            </div>
+            <div class="tpl-card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-bordered table-striped mb-0 text-dark">
-                        <thead class="thead-light small">
+                    <table class="table table-hover mb-0 text-dark">
+                        <thead class="bg-light text-muted small">
                             <tr>
-                                <th>Receipt No</th>
-                                <th>Payment Date</th>
-                                <th>Amount Paid</th>
-                                <th>Payment Mode</th>
-                                <th>Fee Group</th>
-                                <th class="text-right">Action</th>
+                                <th style="padding: 12px 18px;">Receipt No</th>
+                                <th style="padding: 12px 18px;">Payment Date</th>
+                                <th style="padding: 12px 18px;">Amount Paid</th>
+                                <th style="padding: 12px 18px;">Payment Mode</th>
+                                <th style="padding: 12px 18px;">Fee Group</th>
+                                <th style="padding: 12px 18px;" class="text-right pr-4">Action</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($paymentHistory as $pay)
-                                <tr>
-                                    <td class="font-weight-bold text-primary font-mono">{{ $pay->invoice_no }}</td>
-                                    <td>{{ $pay->payment_date ? \Carbon\Carbon::parse($pay->payment_date)->format('d M Y, h:i:s A') : '12 Oct 2026, 01:15:48 AM' }}</td>
-                                    <td class="font-weight-bold text-success">₹{{ number_format($pay->amount_paid, 2) }}</td>
-                                    <td>
+                                <tr class="{{ $pay->isVoided() ? 'text-muted' : '' }}" @if($pay->isVoided()) style="text-decoration: line-through; opacity: .65;" @endif>
+                                    <td style="padding: 13px 18px;" class="font-weight-bold text-primary font-mono">
+                                        {{ $pay->invoice_no }}
+                                        @if($pay->isVoided())
+                                            <span class="badge badge-danger ml-1" style="text-decoration: none;" title="{{ \App\Models\FeePayment::VOID_REASONS[$pay->void_reason] ?? $pay->void_reason }}{{ $pay->void_note ? ': ' . $pay->void_note : '' }} — {{ $pay->voidedBy?->name ?? 'unknown' }}, {{ $pay->voided_at?->format('d M Y H:i') }}">VOID</span>
+                                        @endif
+                                    </td>
+                                    <td style="padding: 13px 18px;">{{ $pay->payment_date ? \Carbon\Carbon::parse($pay->payment_date)->format('d M Y') : '—' }}</td>
+                                    <td style="padding: 13px 18px;" class="font-weight-bold text-success font-mono">₹{{ number_format($pay->amount_paid, 2) }}</td>
+                                    <td style="padding: 13px 18px;">
                                         <span class="badge badge-light border font-weight-bold px-2 py-1">{{ $pay->payment_method }}</span>
                                     </td>
-                                    <td>{{ $pay->allocation?->feeMaster?->feeType?->feeGroup?->name ?? '4th Installment Fees 2026-2027' }}</td>
-                                    <td class="text-right">
-                                        <a href="{{ route('fees.receipt', $pay->id) }}" target="_blank" class="btn btn-xs btn-secondary px-2">
+                                    <td style="padding: 13px 18px;">{{ $pay->fee_group_names ?? '—' }}</td>
+                                    <td style="padding: 13px 18px;" class="text-right pr-4">
+                                        <a href="{{ route('fees.receipt', $pay->id) }}" target="_blank" class="btn btn-xs btn-secondary px-2.5 py-1 rounded shadow-2xs">
                                             <i class="fas fa-print mr-1"></i> Print
                                         </a>
-                                        <button type="button" class="btn btn-xs btn-danger ml-1 px-2" 
-                                                onclick="openRevertModal({{ $pay->id }}, '{{ $pay->invoice_no }}', '₹{{ number_format($pay->amount_paid, 2) }}')">
+                                        @unless($pay->isVoided())
+                                        @can('fees.void')
+                                        <button type="button" class="btn btn-xs btn-danger ml-1 px-2.5 py-1 rounded shadow-2xs js-revert-deposit"
+                                                data-action="{{ route('fees.revert-payment', $pay->id) }}"
+                                                data-receipt="{{ $pay->invoice_no }}"
+                                                data-amount="₹{{ number_format($pay->amount_paid, 2) }}"
+                                                title="Revert Payment">
                                             <i class="fas fa-trash-restore mr-1"></i> Revert
                                         </button>
+                                        @endcan
+                                        @endunless
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="text-center py-4 text-muted">
-                                        <i class="fas fa-inbox mr-1"></i> No past payment receipts found for this student.
+                                    <td colspan="6" class="text-center py-5 text-muted">
+                                        <i class="fas fa-inbox fa-2x mb-2 d-block text-slate-300"></i>
+                                        No past payment receipts found for this student.
                                     </td>
                                 </tr>
                             @endforelse
@@ -580,36 +630,35 @@
 
     @elseif($filteredStudents->count() > 0)
         {{-- FILTERED STUDENT DUE LIST TABLE (When filtering by Class / Section without direct student) --}}
-        <div class="tpl-card no-hover">
+        <div class="tpl-card no-hover pos-filtered-list-card">
             <div class="tpl-card-head d-flex justify-content-between align-items-center">
                 <h5 class="tpl-card-title">
-                    <i class="fas fa-users text-primary mr-1"></i> Students Due List ({{ $filteredStudents->count() }} found)
+                    <i class="fas fa-users text-primary mr-2"></i> Students{{ $found['scope'] ? ' in ' . $found['scope'] : '' }} ({{ method_exists($filteredStudents, 'total') ? $filteredStudents->total() : $filteredStudents->count() }} found)
                 </h5>
             </div>
             <div class="table-responsive">
-                <table class="table table-hover table-striped mb-0">
-                    <thead class="thead-light small">
+                <table class="table table-hover mb-0">
+                    <thead class="bg-light text-muted small">
                         <tr>
-                            <th>Admission No</th>
-                            <th>Student Name</th>
-                            <th>Class (Section)</th>
-                            <th>Total Due Amount</th>
-                            <th class="text-right">Action</th>
+                            <th style="padding: 12px 18px;">Admission No</th>
+                            <th style="padding: 12px 18px;">Student Name</th>
+                            <th style="padding: 12px 18px;">Class (Section)</th>
+                            <th style="padding: 12px 18px;">Total Due Amount</th>
+                            <th style="padding: 12px 18px;" class="text-right pr-4">Action</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($filteredStudents as $fst)
                             @php
-                                $due = $fst->feeAllocations->whereIn('status', ['unpaid', 'partial'])->sum('final_amount');
-                                if ($due <= 0) $due = 28200;
+                                $due = $fst->feeAllocations->sum(fn ($a) => $a->balance);
                             @endphp
                             <tr>
-                                <td class="font-mono font-weight-bold">{{ $fst->admission_no }}</td>
-                                <td class="font-weight-bold">{{ $fst->first_name }} {{ $fst->last_name }}</td>
-                                <td>{{ $fst->latestEnrollment->schoolClass->name ?? 'Nursery' }} ({{ $fst->latestEnrollment->section->name ?? 'A' }})</td>
-                                <td class="font-weight-bold text-danger">₹{{ number_format($due, 2) }}</td>
-                                <td class="text-right">
-                                    <a href="{{ route('fees.collect', ['admission_no' => $fst->admission_no]) }}" class="btn btn-sm tpl-btn-primary">
+                                <td style="padding: 13px 18px;" class="font-mono font-weight-bold text-primary">{{ $fst->admission_no }}</td>
+                                <td style="padding: 13px 18px;" class="font-weight-bold">{{ $fst->first_name }} {{ $fst->last_name }}</td>
+                                <td style="padding: 13px 18px;">{{ $fst->latestEnrollment?->schoolClass?->name ?? '—' }}{{ $fst->latestEnrollment?->section ? ' (' . $fst->latestEnrollment->section->name . ')' : '' }}</td>
+                                <td style="padding: 13px 18px;" class="font-weight-bold font-mono {{ $due > 0.004 ? 'text-danger' : 'text-success' }}">{{ $due > 0.004 ? '₹' . number_format($due, 2) : 'No dues' }}</td>
+                                <td style="padding: 13px 18px;" class="text-right pr-4">
+                                    <a href="{{ route('fees.collect', ['admission_no' => $fst->admission_no]) }}" class="btn btn-sm tpl-btn-primary font-weight-bold px-3 py-1.5 shadow-xs">
                                         <i class="fas fa-cash-register mr-1"></i> Collect Fees
                                     </a>
                                 </td>
@@ -618,22 +667,28 @@
                     </tbody>
                 </table>
             </div>
+            @if(method_exists($filteredStudents, 'hasPages') && $filteredStudents->hasPages())
+                <div class="px-4 py-3 border-top small" id="student-list-pages">{{ $filteredStudents->links() }}</div>
+            @endif
         </div>
     @else
         {{-- EMPTY STATE PROMPT --}}
-        <div class="card p-5 text-center border-0 shadow-sm" style="border-radius: 12px; background: #ffffff;">
-            <div class="mx-auto mb-3" style="width: 64px; height: 64px; border-radius: 50%; background: #ecfdf5; display: flex; align-items: center; justify-content: center;">
-                <i class="fas fa-cash-register text-success" style="font-size: 1.8rem;"></i>
+        <div class="card p-5 text-center border-0 shadow-sm pos-empty-state-card" style="border-radius: 14px; background: #ffffff;">
+            <div class="mx-auto mb-3" style="width: 70px; height: 70px; border-radius: 50%; background: #ecfdf5; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);">
+                <i class="fas fa-cash-register text-success" style="font-size: 2rem;"></i>
             </div>
-            <h4 class="font-weight-bold text-dark mb-1">Search or Select Student to Begin Fee Billing</h4>
-            <p class="text-muted small max-w-md mx-auto mb-3">
-                Enter an Admission Number (e.g. <code>YISADM-008</code>) or filter by Class above to load full fee dues, scholarships, and payment history.
-            </p>
-            <div class="d-flex justify-content-center">
-                <a href="{{ route('fees.collect', ['admission_no' => 'YISADM-008']) }}" class="btn btn-sm btn-outline-primary px-3 py-1.5 font-weight-bold" style="border-radius: 20px;">
-                    <i class="fas fa-user-graduate mr-1"></i> Quick Load: Shaurya Mishra (YISADM-008)
-                </a>
-            </div>
+            @if(in_array($found['state'] ?? 'prompt', ['empty', 'outside'], true))
+                <h4 class="font-weight-bold text-dark mb-1" id="finder-message-title">{{ ($found['state'] ?? '') === 'outside' ? 'This student is not in the chosen class' : 'No student found' }}</h4>
+                <p class="text-muted small mx-auto mb-3" id="finder-message">{{ $found['message'] }}</p>
+                <div class="d-flex justify-content-center">
+                    <a href="{{ route('fees.collect') }}" class="btn btn-sm btn-outline-primary px-4 py-2 font-weight-bold shadow-xs" style="border-radius: 20px;">Clear filters</a>
+                </div>
+            @else
+                <h4 class="font-weight-bold text-dark mb-1">Search or Select Student to Begin Fee Billing</h4>
+                <p class="text-muted small max-w-md mx-auto mb-0">
+                    Type an admission number or name, or choose a class (and section) above to list its students.
+                </p>
+            @endif
         </div>
     @endif
 </div>
@@ -642,360 +697,19 @@
 {{-- 🔥 MODALS IMPLEMENTATION (Exact match to demo)                            --}}
 {{-- ========================================================================= --}}
 
-{{-- 1. COLLECT FEE MODAL --}}
-<div class="modal fade" id="collectFeeModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-        <div class="modal-content" style="border-radius: 12px; border: none; box-shadow: 0 20px 40px rgba(0,0,0,0.15);">
-            <div class="modal-header border-bottom-0 pb-0">
-                <h5 class="modal-title font-weight-bold text-dark">
-                    <i class="fas fa-cash-register text-primary mr-1"></i> Collect Fees
-                </h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <form action="{{ route('fees.collect.store') }}" method="POST">
-                @csrf
-                <input type="hidden" name="student_id" value="{{ $selectedStudent?->id }}">
-                <div class="modal-body pt-2">
-                    <div class="row">
-                        <div class="form-group col-md-4">
-                            <label class="font-weight-semibold small text-muted">Payment Date</label>
-                            <input type="date" name="payment_date" id="collect-payment-date" value="{{ date('Y-m-d') }}" class="form-control form-control-sm" required>
-                            <small class="form-text text-muted">Late fines are worked out for this date.</small>
-                        </div>
-                        <div class="form-group col-md-4">
-                            <label class="font-weight-semibold small text-muted">Payment Mode</label>
-                            <select name="payment_mode" id="payment_mode_select" class="form-control form-control-sm" required onchange="toggleTxnRef(this.value)">
-                                <option value="Cash" selected>Cash</option>
-                                <option value="Card / POS">Card / POS</option>
-                                <option value="QR / UPI">QR / UPI</option>
-                                <option value="Cheque">Cheque</option>
-                                <option value="Bank Transfer">Bank Transfer</option>
-                                <option value="Other">Other</option>
-                            </select>
-                            <div class="mt-2 text-info">
-                                <div class="custom-control custom-checkbox">
-                                    <input type="checkbox" class="custom-control-input" id="useWallet" name="use_wallet" value="1">
-                                    <label class="custom-control-label small" for="useWallet">Use Wallet Balance (₹ 0.00)</label>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="form-group col-md-4">
-                            <label class="font-weight-semibold small text-muted">Deposit To (Account)</label>
-                            <select name="target_bank_account_id" class="form-control form-control-sm" required>
-                                <option value="1" selected>Cash Account (Cash)</option>
-                                <option value="2">SBI Bank Account (384591239845) (Bank)</option>
-                                <option value="3">HDFC Operations Account (50100234589) (Bank)</option>
-                            </select>
-                        </div>
+@include('fees.partials.collect_modals')
 
-                        <div class="form-group col-md-12" id="transaction_id_container" style="display: none;">
-                            <label class="font-weight-semibold small text-muted">Reference No. / Cheque No. / Transaction ID</label>
-                            <input type="text" name="transaction_id" placeholder="Enter details (Optional)" class="form-control form-control-sm">
-                        </div>
-
-                        <div class="form-group col-md-4">
-                            <label class="font-weight-semibold small text-muted">School Receipt No.</label>
-                            <input type="text" name="school_receipt_no" placeholder="Manual Receipt (Optional)" class="form-control form-control-sm">
-                        </div>
-                        <div class="form-group col-md-8">
-                            <label class="font-weight-semibold small text-muted">Special Note</label>
-                            <textarea name="special_note" rows="1" placeholder="Any remarks... (Optional)" class="form-control form-control-sm"></textarea>
-                        </div>
-                    </div>
-
-                    {{-- Selected items breakdown table --}}
-                    <div class="border rounded mb-3 overflow-hidden">
-                        <table class="table table-sm mb-0">
-                            <thead class="bg-light small">
-                                <tr>
-                                    <th>Fee Type</th>
-                                    <th>Amount Due</th>
-                                    <th>Paying</th>
-                                    <th>Discount</th>
-                                    <th>Fine</th>
-                                </tr>
-                            </thead>
-                            <tbody id="payment-details-body">
-                                <tr>
-                                    <td class="font-weight-semibold" id="modal-fee-name">Monthly Fees 2026-2027</td>
-                                    <td id="modal-due-amt">₹2,000.00</td>
-                                    <td>
-                                        <input type="number" name="amount_paid" id="modal-paying-input" value="2000" step="0.01" class="form-control form-control-sm font-weight-bold text-success" style="width: 120px;" oninput="updateTotalPayable(this.value)">
-                                    </td>
-                                    <td>₹0.00</td>
-                                    <td>₹0.00</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-                        <h4 class="mb-0 font-weight-bold text-dark" style="font-size: 1.2rem;">
-                            Total Payable: <span id="total-payable" class="text-success">₹2,000.00</span>
-                        </h4>
-                    </div>
-                </div>
-                <div class="modal-footer border-top-0 pt-0">
-                    <button type="button" class="btn btn-sm tpl-btn-ghost" data-dismiss="modal">Close</button>
-                    <button type="submit" name="action" value="save" class="btn btn-sm tpl-btn-ghost font-weight-semibold">Save Payment</button>
-                    <button type="submit" name="action" value="save_print" class="btn btn-sm tpl-btn-primary font-weight-bold">
-                        <i class="fas fa-print mr-1"></i> Save &amp; Print Receipt
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-{{-- 2. APPLY DISCOUNT MODAL --}}
-<div class="modal fade" id="applyDiscountModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content" style="border-radius: 12px; border: none; box-shadow: 0 20px 40px rgba(0,0,0,0.15);">
-            <div class="modal-header border-bottom-0 pb-0">
-                <h5 class="modal-title font-weight-bold text-dark">
-                    <i class="fas fa-percent text-info mr-1"></i> Apply Discount
-                </h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <form action="{{ route('fees.apply-discount') }}" method="POST">
-                @csrf
-                <input type="hidden" name="student_fee_id" id="discount_student_fee_id">
-                <div class="modal-body pt-2">
-                    <p class="mb-3 text-muted">
-                        Applying discount for: <strong id="discount_fee_group_name" class="text-dark">Fee Group</strong>
-                    </p>
-                    <div class="form-group mb-0">
-                        <label class="font-weight-semibold small text-muted">Select Discount Type</label>
-                        <select name="fee_discount_id" id="fee_discount_id" class="form-control" required>
-                            <option value="">-- Select Discount --</option>
-                            @foreach($discounts as $d)
-                                <option value="{{ $d->id }}">{{ $d->name }} ({{ $d->type === 'percentage' ? $d->amount . '%' : '₹' . number_format($d->amount, 2) }})</option>
-                            @endforeach
-                            <option value="999">Transport Opted Out (10.00%)</option>
-                            <option value="998" selected>SIBLING (50.00%)</option>
-                            <option value="997">N/C (100.00%)</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="modal-footer border-top-0 pt-0">
-                    <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-sm btn-primary font-weight-bold">Apply Discount</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-{{-- 3. WAIVE FINE MODAL --}}
-<div class="modal fade" id="waiveFineModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content" style="border-radius: 12px; border: none; box-shadow: 0 20px 40px rgba(0,0,0,0.15);">
-            <div class="modal-header border-bottom-0 pb-0">
-                <h5 class="modal-title font-weight-bold text-dark">
-                    <i class="fas fa-hand-holding-heart text-warning mr-1"></i> Waive Late Fine
-                </h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <form action="{{ route('fees.waive-fine') }}" method="POST">
-                @csrf
-                <input type="hidden" name="student_fee_item_id" id="waive_item_id">
-                <div class="modal-body pt-2">
-                    <p class="mb-2 text-muted">
-                        Late fine still to pay on <strong id="waive_fee_name" class="text-dark">Fee Item</strong>: <strong id="waive_fine_text" class="text-danger">₹0.00</strong>
-                    </p>
-                    <div class="form-group mb-3">
-                        <label class="font-weight-semibold small text-muted">Amount to waive</label>
-                        <input type="number" name="amount" id="waive_amount" step="0.01" min="0.01" value="100.00" class="form-control" required>
-                        <small class="form-text text-muted">Waive all of it, or part.</small>
-                    </div>
-                    <div class="form-group mb-3">
-                        <label class="font-weight-semibold small text-muted">Reason</label>
-                        <select name="reason" id="waive_reason" class="form-control" required>
-                            <option value="management_approval">Approved by principal / management</option>
-                            <option value="payment_delay">Bank or online payment delay</option>
-                            <option value="school_error">School error (wrong due date or amount)</option>
-                            <option value="first_late">First late payment</option>
-                            <option value="hardship">Family hardship</option>
-                            <option value="staff_ward">Staff child</option>
-                            <option value="other">Other (write a note)</option>
-                        </select>
-                    </div>
-                    <div class="form-group mb-0">
-                        <label class="font-weight-semibold small text-muted">Note</label>
-                        <input type="text" name="note" id="waive_note" placeholder="Needed for Other" class="form-control">
-                    </div>
-                </div>
-                <div class="modal-footer border-top-0 pt-0">
-                    <button type="button" class="btn btn-sm tpl-btn-ghost" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-sm tpl-btn-primary font-weight-bold">Waive Fine</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-{{-- 4. REVERT PAYMENT MODAL --}}
-<div class="modal fade" id="revertPaymentModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content" style="border-radius: 12px; border: none; box-shadow: 0 20px 40px rgba(0,0,0,0.15);">
-            <form action="" id="revertPaymentForm" method="POST">
-                @csrf
-                <div class="modal-header border-bottom-0 pb-0">
-                    <h5 class="modal-title font-weight-bold text-danger">
-                        <i class="fas fa-trash-restore mr-1"></i> Revert Payment
-                    </h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body pt-2">
-                    <div class="alert alert-danger py-2 small">
-                        <i class="fas fa-exclamation-triangle mr-1"></i>
-                        Reverting receipt <strong id="revertReceiptNo">YIS-0020</strong> (<strong id="revertAmount">₹5,000.00</strong>) restores the dues, removes the amount from the bank balance and adjusts the wallet. <strong>This cannot be undone.</strong>
-                    </div>
-                    <div class="form-group mb-3">
-                        <label class="font-weight-semibold small text-muted">Reason <span class="text-danger">*</span></label>
-                        <select name="revert_reason" id="revert_reason" class="form-control" required>
-                            <option value="">-- Select a reason --</option>
-                            <option value="wrong_amount">Wrong amount entered</option>
-                            <option value="wrong_student">Posted to the wrong student</option>
-                            <option value="duplicate">Duplicate entry</option>
-                            <option value="cheque_bounced">Cheque bounced / payment failed</option>
-                            <option value="wrong_mode">Wrong payment mode or account</option>
-                            <option value="wrong_fee_head">Applied to the wrong fee head</option>
-                            <option value="parent_request">Cancelled at parent's request</option>
-                            <option value="other">Other</option>
-                        </select>
-                    </div>
-                    <div class="form-group mb-0">
-                        <label class="font-weight-semibold small text-muted">Note (optional)</label>
-                        <textarea name="revert_note" id="revert_note" rows="2" placeholder="Anything the school should know later" class="form-control"></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer border-top-0 pt-0">
-                    <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-sm btn-danger font-weight-bold">
-                        <i class="fas fa-trash-restore mr-1"></i> Revert Payment
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-{{-- Interactive POS JavaScript Engine --}}
 <script>
-    function toggleFeeGroupBody(idx) {
-        var body = document.getElementById('feeGroupBody' + idx);
-        var chevron = document.getElementById('chevron' + idx);
-        var header = document.getElementById('feeGroupHeader' + idx);
-        if (body.style.display === 'none') {
-            body.style.display = 'block';
-            if (chevron) chevron.style.transform = 'rotate(90deg)';
-            if (header) header.classList.add('expanded');
-        } else {
-            body.style.display = 'none';
-            if (chevron) chevron.style.transform = 'rotate(0deg)';
-            if (header) header.classList.remove('expanded');
-        }
-    }
-
-    function toggleGroupCheckboxes(masterCheckbox, groupIdx) {
-        var checkboxes = document.querySelectorAll('.group-item-' + groupIdx);
-        checkboxes.forEach(function(cb) {
-            cb.checked = masterCheckbox.checked;
-        });
-    }
-
-    function toggleTxnRef(mode) {
-        var c = document.getElementById('transaction_id_container');
-        if (c) {
-            if (mode === 'Cash') {
-                c.style.display = 'none';
-            } else {
-                c.style.display = 'block';
-            }
-        }
-    }
-
-    function prepareCollectModal() {
-        var checked = document.querySelectorAll('.fee-item-checkbox:checked');
-        var tbody = document.getElementById('payment-details-body');
-        var total = 0;
-
-        if (checked.length > 0) {
-            tbody.innerHTML = '';
-            checked.forEach(function(cb) {
-                var feeName = cb.getAttribute('data-fee-name') || 'Fee Item';
-                var dueAmt = parseFloat(cb.getAttribute('data-due-amount') || 0);
-                total += dueAmt;
-
-                var tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td class="font-weight-semibold">${feeName}</td>
-                    <td>₹${dueAmt.toFixed(2)}</td>
-                    <td>
-                        <input type="number" name="paying_items[${cb.getAttribute('data-item-id')}]" value="${dueAmt.toFixed(2)}" step="0.01" class="form-control form-control-sm font-weight-bold text-success" style="width: 120px;" oninput="recalcModalTotal()">
-                    </td>
-                    <td>₹0.00</td>
-                    <td>₹0.00</td>
-                `;
-                tbody.appendChild(tr);
-            });
-            document.getElementById('total-payable').innerText = '₹' + total.toFixed(2);
-        } else {
-            // Default first due item
-            document.getElementById('total-payable').innerText = '₹2,000.00';
-        }
-    }
-
-    function recalcModalTotal() {
-        var inputs = document.querySelectorAll('input[name^="paying_items"]');
-        var sum = 0;
-        inputs.forEach(function(inp) {
-            sum += parseFloat(inp.value || 0);
-        });
-        document.getElementById('total-payable').innerText = '₹' + sum.toFixed(2);
-    }
-
-    function updateTotalPayable(val) {
-        var num = parseFloat(val || 0);
-        document.getElementById('total-payable').innerText = '₹' + num.toFixed(2);
-    }
-
-    function openDiscountModal(groupName, feeId) {
-        document.getElementById('discount_fee_group_name').innerText = groupName;
-        document.getElementById('discount_student_fee_id').value = feeId;
-        $('#applyDiscountModal').modal('show');
-    }
-
-    function openWaiveModal(itemId, feeName, fineAmount) {
-        document.getElementById('waive_item_id').value = itemId;
-        document.getElementById('waive_fee_name').innerText = feeName;
-        document.getElementById('waive_fine_text').innerText = '₹' + parseFloat(fineAmount || 0).toFixed(2);
-        $('#waiveFineModal').modal('show');
-    }
-
-    function openRevertModal(paymentId, receiptNo, amount) {
-        document.getElementById('revertReceiptNo').innerText = receiptNo;
-        document.getElementById('revertAmount').innerText = amount;
-        document.getElementById('revertPaymentForm').action = '/school/collect-fees/revert/' + paymentId;
-        $('#revertPaymentModal').modal('show');
-    }
-
-    function toggleRapidMode() {
-        var btn = document.getElementById('rapidModeBtn');
-        if (btn) {
-            btn.classList.toggle('btn-warning');
-            btn.classList.toggle('text-dark');
-            alert('⚡ Rapid Mode (Tally Style) Active! Shortcuts: [F2: Quick Search, F4: Cash Payment, F9: Save & Print Receipt]');
-        }
-    }
+    window.COLLECT = {
+        upiVpa: @json(config('fees.upi.vpa')),
+        upiName: @json(config('fees.upi.payee_name') ?: ($school->name ?? 'School')),
+        fineQuoteUrl: @json(route('fees.fine-quote')),
+        sectionsUrl: @json(url('/school/get-sections')),
+        collectUrl: @json(route('fees.collect')),
+        suggestUrl: @json(route('fees.student-suggestions')),
+        waterfall: @json(config('fees.waterfall')),
+        creditLabel: @json('fee credit')
+    };
 </script>
+<script src="{{ asset('js/collect-fees.js') }}?v={{ @filemtime(public_path('js/collect-fees.js')) }}"></script>
 @endsection

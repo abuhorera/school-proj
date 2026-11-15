@@ -213,7 +213,7 @@ class SurveyController extends Controller
 
         $survey = Survey::create([
             'school_id' => 1,
-            'academic_session_id' => 1,
+            'academic_session_id' => \App\Models\AcademicSession::currentId(),
             'title' => $preset['title'],
             'description' => $preset['description'],
             'slug' => Str::slug($preset['title']) . '-' . rand(100, 999),
@@ -263,7 +263,7 @@ class SurveyController extends Controller
 
         $survey = Survey::create([
             'school_id' => 1,
-            'academic_session_id' => 1,
+            'academic_session_id' => \App\Models\AcademicSession::currentId(),
             'title' => $request->input('title'),
             'description' => $request->input('description'),
             'slug' => Str::slug($request->input('title')) . '-' . rand(100, 999),

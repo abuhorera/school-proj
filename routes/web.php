@@ -4,6 +4,16 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\FeeController;
+use App\Http\Controllers\ExternalPaymentController;
+use App\Http\Controllers\BankDepositController;
+use App\Http\Controllers\YearEndController;
+use App\Http\Controllers\WriteOffController;
+use App\Http\Controllers\CreditController;
+use App\Http\Controllers\ImportController;
+use App\Http\Controllers\DataReviewController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\RefundController;
+use App\Http\Controllers\GatewayWebhookController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\StaffController;
@@ -34,6 +44,13 @@ use App\Http\Controllers\HostelController;
 use App\Http\Controllers\HelpCenterController;
 use App\Http\Controllers\AssetManagementController;
 use App\Http\Controllers\EngagementController;
+use App\Http\Controllers\AlumniController;
+use App\Http\Controllers\LabController;
+use App\Http\Controllers\CanteenController;
+use App\Http\Controllers\CourseController;
+
+// Payment gateway callbacks: no login, no CSRF; the signature is checked in the controller.
+Route::post('/webhooks/razorpay', [GatewayWebhookController::class, 'razorpay'])->middleware('throttle:120,1')->name('webhooks.razorpay');
 
 // Root redirect
 Route::get('/', function () {
@@ -41,11 +58,10 @@ Route::get('/', function () {
 });
 
 // Authentication & Demo Logins
-Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login']);
+Route::get('/login', [AuthController::class, 'showLogin'])->middleware('guest')->name('login');
+Route::post('/login', [AuthController::class, 'login'])->middleware(['guest', 'throttle:100,1']);
 Route::get('/demo-login/{role}', [AuthController::class, 'demoLogin'])->name('demo.login');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-Route::get('/logout', [AuthController::class, 'logout']);
 
 // Theme Switcher Route
 Route::get('/set-theme/{theme}', function ($theme) {
@@ -53,8 +69,9 @@ Route::get('/set-theme/{theme}', function ($theme) {
 })->name('theme.set');
 
 // Protected School ERP Routes
-Route::prefix('school')->group(function () {
+Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/audit-log', [\App\Http\Controllers\AuditLogController::class, 'index'])->name('audit.index');
 
     // =========================================================================
     // 🔥 COMPLETE 16 FINANCE & FEES SUB-MODULES (Exact match to demo)
@@ -63,6 +80,10 @@ Route::prefix('school')->group(function () {
     Route::get('/fees-dashboard', [FeeController::class, 'dashboard'])->name('fees.dashboard');
     Route::get('/collect-fees', [FeeController::class, 'collect'])->name('fees.collect');
     Route::get('/fees/collect', [FeeController::class, 'collect']); // alias
+    Route::get('/collect-fees/fine-quote', [FeeController::class, 'fineQuote'])->name('fees.fine-quote');
+    Route::get('/collect-fees/rapid/student-suggestions', [FeeController::class, 'studentSuggestions'])->name('fees.student-suggestions');
+    Route::get('/collect-fees/data', [FeeController::class, 'collectFeesData'])->name('fees.collect.data');
+    Route::get('/get-sections/{class_id}', [FeeController::class, 'getSections'])->name('fees.get-sections');
     Route::post('/collect-fees/pay', [FeeController::class, 'storePayment'])->name('fees.pay');
     Route::post('/collect-fees/store', [FeeController::class, 'storePayment'])->name('fees.collect.store');
     Route::post('/apply-discount', [FeeController::class, 'applyDiscount'])->name('fees.apply-discount');
@@ -74,17 +95,88 @@ Route::prefix('school')->group(function () {
     Route::get('/transactions', [FeeController::class, 'transactions'])->name('fees.transactions');
     Route::get('/online-payments', [FeeController::class, 'onlinePayments'])->name('fees.online');
     Route::get('/fee-challans', [FeeController::class, 'challans'])->name('fees.challans');
+    Route::post('/fee-challans', [ExternalPaymentController::class, 'generateChallan'])->name('fees.challans.generate');
+    Route::get('/fee-challans/{id}/print', [ExternalPaymentController::class, 'printChallan'])->name('fees.challans.print');
+    Route::post('/fee-challans/{id}/paid', [ExternalPaymentController::class, 'markChallanPaid'])->name('fees.challans.paid');
+    Route::post('/fee-challans/{id}/cancel', [ExternalPaymentController::class, 'cancelChallan'])->name('fees.challans.cancel');
+    Route::post('/fees/external/{type}/{id}/post', [ExternalPaymentController::class, 'post'])->whereIn('type', ['online', 'challan'])->name('fees.external.post');
+    Route::post('/fees/external/{type}/{id}/link', [ExternalPaymentController::class, 'link'])->whereIn('type', ['online', 'challan'])->name('fees.external.link');
+    Route::post('/fees/external/{type}/{id}/settle', [ExternalPaymentController::class, 'settle'])->whereIn('type', ['online', 'challan'])->name('fees.external.settle');
     Route::get('/assign-fees', [FeeController::class, 'assignFees'])->name('fees.assign');
-    Route::get('/fees-carry-forward', [FeeController::class, 'carryForward'])->name('fees.carry-forward');
+    Route::post('/assign-fees', [FeeController::class, 'storeAssignFees'])->name('fees.assign.store');
+    Route::get('/fees-carry-forward', [YearEndController::class, 'index'])->name('fees.carry-forward');
+    Route::post('/fees-carry-forward', [YearEndController::class, 'run'])->name('fees.carry-forward.run');
+    Route::post('/fees/sessions/{id}/lock', [YearEndController::class, 'lock'])->name('fees.sessions.lock');
+    Route::post('/fees/sessions/{id}/unlock', [YearEndController::class, 'unlock'])->name('fees.sessions.unlock');
+    Route::post('/fees/credit/advance', [CreditController::class, 'advance'])->name('fees.credit.advance');
+    Route::post('/fees/credit/apply', [CreditController::class, 'apply'])->name('fees.credit.apply');
+    Route::post('/fees/credit/reverse', [CreditController::class, 'reverse'])->name('fees.credit.reverse');
+    Route::get('/fees/refunds', [RefundController::class, 'index'])->name('fees.refunds');
+    Route::post('/fees/refunds', [RefundController::class, 'store'])->name('fees.refunds.store');
+    Route::post('/fees/refunds/{id}/approve', [RefundController::class, 'approve'])->name('fees.refunds.approve');
+    Route::post('/fees/refunds/{id}/reject', [RefundController::class, 'reject'])->name('fees.refunds.reject');
+    Route::post('/fees/refunds/{id}/cancel', [RefundController::class, 'cancel'])->name('fees.refunds.cancel');
+    Route::get('/fees/write-offs', [WriteOffController::class, 'index'])->name('fees.write-offs');
+    Route::post('/fees/write-offs', [WriteOffController::class, 'store'])->name('fees.write-offs.store');
+    Route::post('/fees/write-offs/{id}/approve', [WriteOffController::class, 'approve'])->name('fees.write-offs.approve');
+    Route::post('/fees/write-offs/{id}/reject', [WriteOffController::class, 'reject'])->name('fees.write-offs.reject');
+    Route::post('/fees/write-offs/{id}/cancel', [WriteOffController::class, 'cancel'])->name('fees.write-offs.cancel');
     Route::get('/fee-groups', [FeeController::class, 'feeGroups'])->name('fees.groups');
+    Route::post('/fee-groups', [FeeController::class, 'storeFeeGroup'])->name('fees.groups.store');
+    Route::post('/fee-groups/{id}/update', [FeeController::class, 'updateFeeGroup'])->name('fees.groups.update');
+    Route::put('/fee-groups/{id}', [FeeController::class, 'updateFeeGroup']);
+    Route::post('/fee-groups/{id}/delete', [FeeController::class, 'deleteFeeGroup'])->name('fees.groups.delete');
+    Route::delete('/fee-groups/{id}', [FeeController::class, 'deleteFeeGroup']);
+    Route::post('/fee-groups/{id}/clone', [FeeController::class, 'cloneFeeGroup'])->name('fees.groups.clone');
+    Route::post('/fee-groups/{id}/assign', [FeeController::class, 'quickAssignFeeGroup'])->name('fees.groups.assign');
+    Route::get('/fee-groups/{id}/data', [FeeController::class, 'getFeeGroupData'])->name('fees.groups.data');
+    Route::post('/fee-groups/{id}/copy-to-session', [FeeController::class, 'copyFeeGroupToSession'])->name('fees.groups.copy-session');
+    Route::get('/fee-groups/{id}/assign-preview', [FeeController::class, 'assignPreview'])->name('fees.groups.assign-preview');
+    Route::post('/fee-masters/{id}/revise', [FeeController::class, 'revisePrice'])->name('fees.masters.revise');
+    Route::post('/student-fee-items/{id}/remove', [FeeController::class, 'removeFeeItem'])->name('fees.items.remove');
+    Route::post('/fee-heads', [FeeController::class, 'storeFeeHead'])->name('fees.heads.store');
     Route::get('/fee-discounts', [FeeController::class, 'feeDiscounts'])->name('fees.discounts');
+    Route::post('/fee-discounts', [FeeController::class, 'storeDiscount'])->name('fees.discounts.store');
+    Route::post('/fee-discounts/{id}', [FeeController::class, 'updateDiscount'])->name('fees.discounts.update');
+    Route::post('/fee-discounts/{id}/toggle', [FeeController::class, 'toggleDiscount'])->name('fees.discounts.toggle');
+    Route::post('/fee-concessions/{id}/approve', [FeeController::class, 'approveConcession'])->name('fees.concessions.approve');
+    Route::post('/fee-concessions/{id}/reject', [FeeController::class, 'rejectConcession'])->name('fees.concessions.reject');
+    Route::post('/fee-concessions/{id}/cancel', [FeeController::class, 'cancelConcession'])->name('fees.concessions.cancel');
     Route::get('/fee-types', [FeeController::class, 'feeTypes'])->name('fees.types');
     Route::get('/due-slips', [FeeController::class, 'dueSlips'])->name('fees.due-slips');
+    Route::post('/due-slips/generate', [FeeController::class, 'generateDueSlips'])->name('fees.due-slips.generate');
+    Route::get('/due-slips/print', [FeeController::class, 'printDueSlips'])->name('fees.due-slips.print');
+    Route::post('/fees/reminders', [FeeController::class, 'sendReminders'])->name('fees.reminders');
+    Route::get('/fees/students/{id}/statement', [FeeController::class, 'studentStatement'])->name('fees.statement');
     Route::get('/due-slips/history', [FeeController::class, 'dueSlipHistory'])->name('fees.due-slips-history');
     Route::get('/fee-audit', [FeeController::class, 'feeAudit'])->name('fees.audit');
-    Route::get('/fee-imports', [FeeController::class, 'feeImports'])->name('fees.imports');
+    Route::get('/fees/reports', [ReportController::class, 'index'])->name('fees.reports');
+    Route::get('/fees/reports/export/{key}', [ReportController::class, 'export'])->name('fees.reports.export');
+    Route::get('/fees/data-review', [DataReviewController::class, 'index'])->name('fees.data-review');
+    Route::post('/fees/data-review/mark', [DataReviewController::class, 'mark'])->name('fees.data-review.mark');
+    Route::post('/fees/data-review/receipts/{id}/apply', [DataReviewController::class, 'applyReceipt'])->name('fees.data-review.apply');
+    Route::get('/fee-imports', [ImportController::class, 'index'])->name('fees.imports');
+    Route::get('/fee-imports/template/{type}', [ImportController::class, 'template'])->name('fees.imports.template');
+    Route::post('/fee-imports/check', [ImportController::class, 'check'])->name('fees.imports.check');
+    Route::get('/fee-imports/{id}', [ImportController::class, 'show'])->whereNumber('id')->name('fees.imports.show');
+    Route::post('/fee-imports/{id}/import', [ImportController::class, 'import'])->whereNumber('id')->name('fees.imports.import');
+    Route::post('/fee-imports/{id}/rollback', [ImportController::class, 'rollback'])->whereNumber('id')->name('fees.imports.rollback');
+    Route::post('/fee-imports/{id}/discard', [ImportController::class, 'discard'])->whereNumber('id')->name('fees.imports.discard');
     Route::get('/fee-fine-rules', [FeeController::class, 'fineRules'])->name('fees.fine-rules');
+    Route::post('/fee-fine-rules', [FeeController::class, 'storeFineRule'])->name('fees.fine-rules.store');
+    Route::post('/fee-fine-rules/{id}', [FeeController::class, 'updateFineRule'])->name('fees.fine-rules.update');
+    Route::post('/fee-fine-rules/{id}/toggle', [FeeController::class, 'toggleFineRule'])->name('fees.fine-rules.toggle');
+    Route::post('/fee-fine-rules/{id}/delete', [FeeController::class, 'deleteFineRule'])->name('fees.fine-rules.delete');
     Route::get('/fees/receipt/{id}', [FeeController::class, 'receipt'])->name('fees.receipt');
+    Route::post('/fees/receipts/{id}/send-whatsapp', [FeeController::class, 'sendWhatsAppReceipt'])->name('fees.receipt.whatsapp');
+    Route::get('/fees/deposits', [BankDepositController::class, 'index'])->name('fees.deposits');
+    Route::post('/fees/deposits', [BankDepositController::class, 'store'])->name('fees.deposits.store');
+    Route::get('/fees/shifts', [FeeController::class, 'shiftRegister'])->name('fees.shifts');
+    Route::post('/fees/shifts/open', [FeeController::class, 'openShift'])->name('fees.shifts.open');
+    Route::post('/fees/shifts/{id}/close', [FeeController::class, 'closeShift'])->name('fees.shifts.close');
+    Route::post('/fees/shifts/{id}/force-close', [FeeController::class, 'forceCloseShift'])->name('fees.shifts.force-close');
+    Route::get('/fees/shifts/{id}/z-report', [FeeController::class, 'zReport'])->name('fees.shifts.z-report');
+    Route::get('/fees/students/{student_id}/siblings', [FeeController::class, 'siblingSuggestions'])->name('fees.siblings');
 
     // =========================================================================
     // 🔥 COMPLETE ACCOUNTS & BOOKKEEPING SUITE (Exact match to demo)
@@ -432,6 +524,10 @@ Route::prefix('school')->group(function () {
     Route::get('/student-dashboard', [StudentController::class, 'dashboard'])->name('students.dashboard');
     Route::get('/students/create', [StudentController::class, 'create'])->name('students.create');
     Route::post('/students', [StudentController::class, 'store'])->name('students.store');
+    Route::get('/students/generate-numbers', [StudentController::class, 'generateNumbers'])->name('students.generate-numbers');
+    Route::get('/students/field-check', [StudentController::class, 'fieldCheck'])->name('students.field-check');
+    Route::get('/search-parents', [StudentController::class, 'searchParents'])->name('students.search-parents');
+    Route::delete('/students/documents/{id}', [StudentController::class, 'deleteDocument'])->name('students.delete-document');
     Route::get('/students', [StudentController::class, 'index'])->name('students.index');
     Route::get('/students-face-search', [StudentController::class, 'faceSearch'])->name('students.face-search');
     Route::get('/parents', [StudentController::class, 'parents'])->name('students.parents');
@@ -893,9 +989,9 @@ Route::prefix('school')->group(function () {
         Route::get('/engagement', [ModulesController::class, 'engagement'])->name('engagement');
         Route::get('/cctv', [ModulesController::class, 'cctv'])->name('cctv');
         Route::get('/alumni', [ModulesController::class, 'alumni'])->name('alumni');
-        Route::get('/labs', [ModulesController::class, 'labs'])->name('labs');
-        Route::get('/canteen', [ModulesController::class, 'canteen'])->name('canteen');
-        Route::get('/courses', [ModulesController::class, 'courses'])->name('courses');
+        Route::get('/labs', [LabController::class, 'index'])->name('labs');
+        Route::get('/canteen', function() { return redirect()->route('canteen.dashboard'); })->name('canteen');
+        Route::get('/courses', function() { return redirect()->route('courses.dashboard'); })->name('courses');
         Route::get('/reports', [ModulesController::class, 'reports'])->name('reports');
     });
 
@@ -1302,49 +1398,277 @@ Route::prefix('school')->group(function () {
     Route::get('/cctv/cameras', function() { return redirect()->route('modules.cctv', ['tab' => 'cameras']); });
     Route::get('/cctv/logs', function() { return redirect()->route('modules.cctv', ['tab' => 'logs']); });
 
-    Route::get('/alumni/dashboard', [ModulesController::class, 'alumni']);
-    Route::get('/alumni', function() { return redirect()->route('modules.alumni', ['tab' => 'directory']); });
-    Route::get('/alumni/guide', function() { return redirect()->route('modules.alumni', ['tab' => 'guide']); });
-    Route::get('/alumni/events', function() { return redirect()->route('modules.alumni', ['tab' => 'events']); });
-    Route::get('/alumni/checkin', function() { return redirect()->route('modules.alumni', ['tab' => 'checkin']); });
+    // Alumni Management Suite
+    Route::prefix('alumni')->group(function () {
+        Route::get('/dashboard', [AlumniController::class, 'dashboard'])->name('alumni.dashboard');
+        Route::put('/settings', [AlumniController::class, 'updateSettings'])->name('alumni.settings');
+        Route::post('/sync', [AlumniController::class, 'sync'])->name('alumni.sync');
+        Route::get('/export', [AlumniController::class, 'export'])->name('alumni.export');
+        Route::get('/guide', [AlumniController::class, 'guide'])->name('alumni.guide');
+        Route::get('/checkin', [AlumniController::class, 'checkin'])->name('alumni.checkin');
 
-    Route::get('/labs', [ModulesController::class, 'labs']);
-    Route::get('/labs/sessions', function() { return redirect()->route('modules.labs', ['tab' => 'sessions']); });
-    Route::get('/labs/incidents', function() { return redirect()->route('modules.labs', ['tab' => 'incidents']); });
-    Route::get('/labs/guide', function() { return redirect()->route('modules.labs', ['tab' => 'guide']); });
-    Route::get('/labs/issues', function() { return redirect()->route('modules.labs', ['tab' => 'issues']); });
-    Route::get('/labs/batches', function() { return redirect()->route('modules.labs', ['tab' => 'batches']); });
-    Route::get('/labs/reports', function() { return redirect()->route('modules.labs', ['tab' => 'reports']); });
+        // Events
+        Route::prefix('events')->group(function () {
+            Route::get('/', [AlumniController::class, 'events'])->name('alumni.events');
+            Route::get('/create', [AlumniController::class, 'createEvent'])->name('alumni.events.create');
+            Route::post('/', [AlumniController::class, 'storeEvent'])->name('alumni.events.store');
+            Route::get('/{id}', [AlumniController::class, 'showEvent'])->name('alumni.events.show');
+            Route::get('/{id}/edit', [AlumniController::class, 'editEvent'])->name('alumni.events.edit');
+            Route::put('/{id}', [AlumniController::class, 'updateEvent'])->name('alumni.events.update');
+            Route::delete('/{id}', [AlumniController::class, 'destroyEvent'])->name('alumni.events.destroy');
+            Route::post('/{id}/publish', [AlumniController::class, 'publishEvent'])->name('alumni.events.publish');
+            Route::post('/{id}/complete', [AlumniController::class, 'completeEvent'])->name('alumni.events.complete');
+            Route::post('/{id}/cancel', [AlumniController::class, 'cancelEvent'])->name('alumni.events.cancel');
+            Route::post('/{id}/rsvps', [AlumniController::class, 'storeRsvp'])->name('alumni.events.rsvps.store');
+            Route::get('/{id}/export', [AlumniController::class, 'exportEvent'])->name('alumni.events.export');
+            Route::get('/{id}/poster', [AlumniController::class, 'posterEvent'])->name('alumni.events.poster');
 
-    Route::get('/canteen', [ModulesController::class, 'canteen']);
-    Route::get('/canteen/pos', function() { return redirect()->route('modules.canteen', ['tab' => 'pos']); });
-    Route::get('/canteen/wallets', function() { return redirect()->route('modules.canteen', ['tab' => 'wallets']); });
-    Route::get('/canteen/transactions', function() { return redirect()->route('modules.canteen', ['tab' => 'transactions']); });
-    Route::get('/canteen/topups', function() { return redirect()->route('modules.canteen', ['tab' => 'topups']); });
-    Route::get('/canteen/products', function() { return redirect()->route('modules.canteen', ['tab' => 'products']); });
-    Route::get('/canteen/stock', function() { return redirect()->route('modules.canteen', ['tab' => 'stock']); });
-    Route::get('/canteen/outlets', function() { return redirect()->route('modules.canteen', ['tab' => 'outlets']); });
-    Route::get('/canteen/shifts', function() { return redirect()->route('modules.canteen', ['tab' => 'shifts']); });
-    Route::get('/canteen/refunds', function() { return redirect()->route('modules.canteen', ['tab' => 'refunds']); });
-    Route::get('/canteen/leavers', function() { return redirect()->route('modules.canteen', ['tab' => 'leavers']); });
-    Route::get('/canteen/reports', function() { return redirect()->route('modules.canteen', ['tab' => 'reports']); });
-    Route::get('/canteen/accounts', function() { return redirect()->route('modules.canteen', ['tab' => 'accounts']); });
-    Route::get('/canteen/settlements', function() { return redirect()->route('modules.canteen', ['tab' => 'settlements']); });
-    Route::get('/canteen/settings', function() { return redirect()->route('modules.canteen', ['tab' => 'settings']); });
-    Route::get('/canteen/guide', function() { return redirect()->route('modules.canteen', ['tab' => 'guide']); });
-    Route::get('/canteen/my-wallet', function() { return redirect()->route('modules.canteen', ['tab' => 'my-wallet']); });
+            // Desk Check-in Endpoints
+            Route::get('/{id}/desk', [AlumniController::class, 'desk'])->name('alumni.events.desk');
+            Route::get('/{id}/desk/search', [AlumniController::class, 'deskSearch'])->name('alumni.events.desk.search');
+            Route::post('/{id}/desk/checkin', [AlumniController::class, 'deskCheckin'])->name('alumni.events.desk.checkin');
+            Route::post('/{id}/desk/undo', [AlumniController::class, 'deskUndo'])->name('alumni.events.desk.undo');
+            Route::post('/{id}/desk/walk-in', [AlumniController::class, 'deskWalkin'])->name('alumni.events.desk.walkin');
+        });
 
-    Route::get('/courses/dashboard', [ModulesController::class, 'courses']);
-    Route::get('/courses', function() { return redirect()->route('modules.courses', ['tab' => 'courses']); });
-    Route::get('/courses/marking', function() { return redirect()->route('modules.courses', ['tab' => 'marking']); });
-    Route::get('/courses/learn', function() { return redirect()->route('modules.courses', ['tab' => 'learn']); });
-    Route::get('/courses/reports', function() { return redirect()->route('modules.courses', ['tab' => 'reports']); });
-    Route::get('/courses/certificates', function() { return redirect()->route('modules.courses', ['tab' => 'certificates']); });
-    Route::get('/courses/orders', function() { return redirect()->route('modules.courses', ['tab' => 'orders']); });
-    Route::get('/courses/coupons', function() { return redirect()->route('modules.courses', ['tab' => 'coupons']); });
-    Route::get('/courses/categories', function() { return redirect()->route('modules.courses', ['tab' => 'categories']); });
-    Route::get('/courses/settings', function() { return redirect()->route('modules.courses', ['tab' => 'settings']); });
-    Route::get('/courses/guide', function() { return redirect()->route('modules.courses', ['tab' => 'guide']); });
+        // Directory
+        Route::get('/', [AlumniController::class, 'index'])->name('alumni.index');
+        Route::get('/create', [AlumniController::class, 'create'])->name('alumni.create');
+        Route::post('/', [AlumniController::class, 'store'])->name('alumni.store');
+        Route::get('/{id}', [AlumniController::class, 'show'])->name('alumni.show');
+        Route::get('/{id}/edit', [AlumniController::class, 'edit'])->name('alumni.edit');
+        Route::put('/{id}', [AlumniController::class, 'update'])->name('alumni.update');
+        Route::delete('/{id}', [AlumniController::class, 'destroy'])->name('alumni.destroy');
+        Route::post('/{id}/verify', [AlumniController::class, 'verify'])->name('alumni.verify');
+        Route::post('/{id}/archive', [AlumniController::class, 'archive'])->name('alumni.archive');
+        Route::post('/{id}/restore', [AlumniController::class, 'restore'])->name('alumni.restore');
+        Route::post('/leavers/{id}', [AlumniController::class, 'addLeaver'])->name('alumni.add_leaver');
+    });
+
+    // Lab Management Suite
+    Route::prefix('labs')->name('labs.')->group(function () {
+        Route::get('/', [LabController::class, 'index'])->name('index');
+        Route::post('/', [LabController::class, 'store'])->name('store');
+        
+        // Batches
+        Route::get('/batches', [LabController::class, 'batches'])->name('batches');
+        Route::post('/batches/{id}', [LabController::class, 'batchesDestroy'])->name('batches.destroy');
+        Route::delete('/batches/{id}', [LabController::class, 'batchesDestroy']);
+        Route::post('/{id}/batches/split', [LabController::class, 'batchesSplit'])->name('batches.split');
+        Route::post('/{id}/batches/save', [LabController::class, 'batchesSave'])->name('batches.save');
+        Route::post('/{id}/batches/add', [LabController::class, 'batchesAdd'])->name('batches.add');
+
+        // Practical Register (Sessions)
+        Route::get('/sessions', [LabController::class, 'sessions'])->name('sessions');
+        Route::get('/sessions/create', [LabController::class, 'sessionsCreate'])->name('sessions.create');
+        Route::post('/sessions', [LabController::class, 'sessionsStore'])->name('sessions.store');
+        Route::get('/sessions/{id}/edit', [LabController::class, 'sessionsEdit'])->name('sessions.edit');
+        Route::put('/sessions/{id}', [LabController::class, 'sessionsUpdate'])->name('sessions.update');
+        Route::delete('/sessions/{id}', [LabController::class, 'sessionsDestroy'])->name('sessions.destroy');
+
+        // Issue Desk
+        Route::get('/issues', [LabController::class, 'issues'])->name('issues');
+        Route::get('/issues/create', [LabController::class, 'issuesCreate'])->name('issues.create');
+        Route::post('/issues', [LabController::class, 'issuesStore'])->name('issues.store');
+        Route::post('/issues/slip/{slipNo}/receive-all', [LabController::class, 'issuesReceiveAll'])->name('issues.receive_all');
+        Route::post('/issues/{id}/receive', [LabController::class, 'issuesReceive'])->name('issues.receive');
+
+        // Incidents
+        Route::get('/incidents', [LabController::class, 'incidents'])->name('incidents');
+        Route::get('/incidents/report', [LabController::class, 'incidentsReport'])->name('incidents.report');
+        Route::post('/incidents', [LabController::class, 'incidentsStore'])->name('incidents.store');
+        Route::get('/incidents/{id}', [LabController::class, 'incidentsShow'])->name('incidents.show');
+        Route::post('/incidents/{id}/close', [LabController::class, 'incidentsClose'])->name('incidents.close');
+
+        // Reports & Guide
+        Route::get('/reports', [LabController::class, 'reports'])->name('reports');
+        Route::get('/guide', [LabController::class, 'guide'])->name('guide');
+
+        // Individual Lab
+        Route::get('/{id}', [LabController::class, 'show'])->name('show');
+        Route::get('/{id}/edit', [LabController::class, 'edit'])->name('edit');
+        Route::put('/{id}', [LabController::class, 'update'])->name('update');
+        Route::post('/{id}/toggle-active', [LabController::class, 'toggleActive'])->name('toggle_active');
+        Route::get('/{id}/rules', [LabController::class, 'rules'])->name('rules');
+
+        // Equipment items
+        Route::post('/{id}/items', [LabController::class, 'itemsStore'])->name('items.store');
+        Route::put('/{id}/items/{itemId}', [LabController::class, 'itemsUpdate'])->name('items.update');
+        Route::delete('/{id}/items/{itemId}', [LabController::class, 'itemsDestroy'])->name('items.destroy');
+    });
+
+    Route::prefix('canteen')->name('canteen.')->group(function () {
+        Route::get('/', [CanteenController::class, 'dashboard'])->name('dashboard');
+        Route::get('/pos', [CanteenController::class, 'pos'])->name('pos');
+        Route::post('/pos/identify', [CanteenController::class, 'posIdentify'])->name('pos.identify');
+        Route::get('/pos/search', [CanteenController::class, 'posSearch'])->name('pos.search');
+        Route::match(['GET', 'POST'], '/pos/holder', [CanteenController::class, 'posHolder'])->name('pos.holder');
+        Route::post('/pos/sale', [CanteenController::class, 'posSale'])->name('pos.sale');
+        Route::get('/pos/recent', [CanteenController::class, 'posRecent'])->name('pos.recent');
+        Route::post('/pos/products/{id}/sold-out', [CanteenController::class, 'posSoldOut'])->name('pos.soldOut');
+        Route::post('/pos/orders/{id}/void', [CanteenController::class, 'posVoid'])->name('pos.void');
+        Route::post('/pos/topup', [CanteenController::class, 'posTopup'])->name('pos.topup');
+        Route::get('/pos/orders/{id}/receipt', [CanteenController::class, 'posReceipt'])->name('pos.receipt');
+
+        // Wallets
+        Route::get('/wallets', [CanteenController::class, 'wallets'])->name('wallets');
+        Route::post('/wallets/open', [CanteenController::class, 'walletOpen'])->name('wallets.open');
+        Route::get('/wallets/{id}', [CanteenController::class, 'walletShow'])->name('wallets.show');
+        Route::post('/wallets/{id}/freeze', [CanteenController::class, 'walletFreeze'])->name('wallets.freeze');
+        Route::post('/wallets/{id}/pin', [CanteenController::class, 'walletPin'])->name('wallets.pin');
+        Route::post('/wallets/{id}/limits', [CanteenController::class, 'walletLimits'])->name('wallets.limits');
+        Route::post('/wallets/{id}/cards', [CanteenController::class, 'walletCards'])->name('wallets.cards');
+        Route::post('/wallets/{id}/adjust', [CanteenController::class, 'walletAdjust'])->name('wallets.adjust');
+        Route::post('/wallets/{id}/topup', [CanteenController::class, 'walletTopup'])->name('wallets.topup');
+
+        // Transactions & Top-ups
+        Route::get('/transactions', [CanteenController::class, 'transactions'])->name('transactions');
+        Route::get('/topups', [CanteenController::class, 'topups'])->name('topups');
+
+        // Refunds
+        Route::get('/refunds', [CanteenController::class, 'refunds'])->name('refunds');
+        Route::post('/refunds', [CanteenController::class, 'refundStore'])->name('refunds.store');
+
+        // Leavers
+        Route::get('/leavers', [CanteenController::class, 'leavers'])->name('leavers');
+        Route::post('/leavers/check', [CanteenController::class, 'leaversCheck'])->name('leavers.check');
+        Route::post('/leavers/{id}/pay-back', [CanteenController::class, 'leaversPayBack'])->name('leavers.payBack');
+        Route::post('/leavers/{id}/transfer', [CanteenController::class, 'leaversTransfer'])->name('leavers.transfer');
+        Route::post('/leavers/{id}/forfeit', [CanteenController::class, 'leaversForfeit'])->name('leavers.forfeit');
+
+        // Products & Categories
+        Route::get('/products', [CanteenController::class, 'products'])->name('products');
+        Route::post('/products', [CanteenController::class, 'productStore'])->name('products.store');
+        Route::post('/products/{id}', [CanteenController::class, 'productUpdate'])->name('products.update');
+        Route::put('/products/{id}', [CanteenController::class, 'productUpdate']);
+        Route::delete('/products/{id}', [CanteenController::class, 'productDestroy'])->name('products.destroy');
+        Route::post('/products/{id}/toggle', [CanteenController::class, 'productToggle'])->name('products.toggle');
+        Route::post('/categories', [CanteenController::class, 'categoryStore'])->name('categories.store');
+        Route::post('/categories/{id}', [CanteenController::class, 'categoryUpdate'])->name('categories.update');
+
+        // Stock
+        Route::get('/stock', [CanteenController::class, 'stock'])->name('stock');
+        Route::post('/stock/waste', [CanteenController::class, 'stockWaste'])->name('stock.waste');
+        Route::post('/stock/transfer', [CanteenController::class, 'stockTransfer'])->name('stock.transfer');
+
+        // Outlets & Counters
+        Route::get('/outlets', [CanteenController::class, 'outlets'])->name('outlets');
+        Route::post('/outlets', [CanteenController::class, 'outletStore'])->name('outlets.store');
+        Route::post('/outlets/{id}/counters', [CanteenController::class, 'counterStore'])->name('counters.store');
+        Route::post('/outlets/{id}/staff', [CanteenController::class, 'outletStaffStore'])->name('outlets.staff');
+        Route::post('/counters/{id}', [CanteenController::class, 'counterUpdate'])->name('counters.update');
+
+        // Shifts & Day Sheet
+        Route::get('/shifts', [CanteenController::class, 'shifts'])->name('shifts');
+        Route::get('/shifts/{id}', [CanteenController::class, 'shiftShow'])->name('shifts.show');
+        Route::post('/shifts/{id}/close', [CanteenController::class, 'shiftClose'])->name('shifts.close');
+
+        // Reports / Canteen 360
+        Route::get('/reports', [CanteenController::class, 'reports'])->name('reports');
+        Route::get('/reports/export-excel', [CanteenController::class, 'reportsExportExcel'])->name('reports.exportExcel');
+        Route::get('/reports/export-pdf', [CanteenController::class, 'reportsExportPdf'])->name('reports.exportPdf');
+
+        // Accounts
+        Route::get('/accounts', [CanteenController::class, 'accounts'])->name('accounts');
+        Route::post('/accounts/post', [CanteenController::class, 'accountsPost'])->name('accounts.post');
+
+        // Settlements
+        Route::get('/settlements', [CanteenController::class, 'settlements'])->name('settlements');
+        Route::post('/settlements', [CanteenController::class, 'settlementStore'])->name('settlements.store');
+        Route::post('/settlements/{id}/pay', [CanteenController::class, 'settlementPay'])->name('settlements.pay');
+
+        // Settings
+        Route::get('/settings', [CanteenController::class, 'settings'])->name('settings');
+        Route::post('/settings', [CanteenController::class, 'settingsSave'])->name('settings.save');
+        Route::put('/settings', [CanteenController::class, 'settingsSave']);
+
+        // Guide
+        Route::get('/guide', [CanteenController::class, 'guide'])->name('guide');
+
+        // My Wallet
+        Route::get('/my-wallet', [CanteenController::class, 'myWallet'])->name('myWallet');
+    });
+
+    // Online Courses & LMS Ecosystem
+    Route::prefix('courses')->name('courses.')->group(function () {
+        // 1. Dashboard
+        Route::get('/dashboard', [CourseController::class, 'dashboard'])->name('dashboard');
+        
+        // 2. All Courses
+        Route::get('/', [CourseController::class, 'index'])->name('index');
+        Route::post('/', [CourseController::class, 'store'])->name('store');
+        
+        // 3. Marking Queue
+        Route::get('/marking', [CourseController::class, 'marking'])->name('marking');
+        Route::post('/marking/{id}', [CourseController::class, 'markSubmission'])->name('marking.grade');
+        
+        // 4. My Learning
+        Route::get('/learn', [CourseController::class, 'learn'])->name('learn');
+        
+        // 5. Reports / Courses 360
+        Route::get('/reports', [CourseController::class, 'reports'])->name('reports');
+        Route::get('/reports/export', [CourseController::class, 'exportReports'])->name('reports.export');
+        
+        // 6. Certificates
+        Route::get('/certificates', [CourseController::class, 'certificates'])->name('certificates');
+        Route::post('/certificates/action', [CourseController::class, 'certificateAction'])->name('certificates.action');
+        Route::get('/certificates/{id}/print', [CourseController::class, 'printCertificate'])->name('certificates.print');
+        
+        // 7. Orders & Cashier Desk
+        Route::get('/orders', [CourseController::class, 'orders'])->name('orders');
+        Route::get('/orders/new', [CourseController::class, 'createOrder'])->name('orders.create');
+        Route::post('/orders', [CourseController::class, 'storeOrder'])->name('orders.store');
+        Route::get('/orders/{id}/receipt', [CourseController::class, 'receiptOrder'])->name('orders.receipt');
+        Route::post('/orders/{id}/refund', [CourseController::class, 'refundOrder'])->name('orders.refund');
+        
+        // 8. Coupons
+        Route::get('/coupons', [CourseController::class, 'coupons'])->name('coupons');
+        Route::post('/coupons', [CourseController::class, 'storeCoupon'])->name('coupons.store');
+        Route::post('/coupons/{id}/toggle', [CourseController::class, 'toggleCoupon'])->name('coupons.toggle');
+        Route::delete('/coupons/{id}', [CourseController::class, 'destroyCoupon'])->name('coupons.destroy');
+        
+        // 9. Categories
+        Route::get('/categories', [CourseController::class, 'categories'])->name('categories');
+        Route::post('/categories', [CourseController::class, 'storeCategory'])->name('categories.store');
+        Route::put('/categories/{id}', [CourseController::class, 'updateCategory'])->name('categories.update');
+        Route::delete('/categories/{id}', [CourseController::class, 'destroyCategory'])->name('categories.destroy');
+        
+        // 10. Settings & Accounts Integration
+        Route::get('/settings', [CourseController::class, 'settings'])->name('settings');
+        Route::post('/settings', [CourseController::class, 'saveSettings'])->name('settings.save');
+        Route::post('/settings/post-accounts', [CourseController::class, 'postAccounts'])->name('settings.postAccounts');
+        
+        // 11. Guide
+        Route::get('/guide', [CourseController::class, 'guide'])->name('guide');
+        
+        // Course Builder & Lifecycle
+        Route::get('/{id}/edit', [CourseController::class, 'edit'])->name('edit');
+        Route::put('/{id}', [CourseController::class, 'update'])->name('update');
+        Route::post('/{id}/publish', [CourseController::class, 'togglePublish'])->name('publish');
+        Route::post('/{id}/duplicate', [CourseController::class, 'duplicate'])->name('duplicate');
+        Route::post('/{id}/archive', [CourseController::class, 'archive'])->name('archive');
+        Route::delete('/{id}', [CourseController::class, 'destroy'])->name('destroy');
+        
+        // Curriculum - Sections & Lessons
+        Route::post('/{id}/sections', [CourseController::class, 'storeSection'])->name('sections.store');
+        Route::put('/sections/{sectionId}', [CourseController::class, 'updateSection'])->name('sections.update');
+        Route::delete('/sections/{sectionId}', [CourseController::class, 'destroySection'])->name('sections.destroy');
+        Route::post('/{id}/lessons', [CourseController::class, 'storeLesson'])->name('lessons.store');
+        Route::put('/lessons/{lessonId}', [CourseController::class, 'updateLesson'])->name('lessons.update');
+        Route::delete('/lessons/{lessonId}', [CourseController::class, 'destroyLesson'])->name('lessons.destroy');
+        
+        // Learners Enrolment & Bulk Actions
+        Route::post('/{id}/enrol', [CourseController::class, 'enrolLearners'])->name('enrol');
+        Route::post('/{id}/learners/action', [CourseController::class, 'learnerAction'])->name('learners.action');
+        
+        // Player & Preview
+        Route::get('/{id}/preview/{lessonId?}', [CourseController::class, 'preview'])->name('preview');
+    });
 
     Route::get('/reports', [ModulesController::class, 'reports']);
 });
+
+// Public Alumni Event RSVP Portal
+Route::get('/alumni-event/{token}', [AlumniController::class, 'publicEvent'])->name('alumni.public_event');
+Route::post('/alumni-event/{token}', [AlumniController::class, 'storePublicRsvp'])->name('alumni.public_event.store');
+

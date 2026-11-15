@@ -12,12 +12,12 @@
                 <span>Arrears & Outstanding Ledger</span>
             </div>
             <h1 class="text-2xl font-bold text-slate-800">Search Due Fees</h1>
-            <p class="text-xs text-slate-500 mt-1">Filter unpaid student accounts by class, section or fee group. Send automated WhatsApp reminders.</p>
+            <p class="text-xs text-slate-500 mt-1">Filter unpaid student accounts by class, section, fee group or how late they are. Queue parent reminders and print statements.</p>
         </div>
         <div class="flex items-center space-x-2">
-            <button onclick="alert('Sending bulk WhatsApp payment link reminders to all due students!')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center space-x-1.5">
+            <button type="submit" form="bulkReminderForm" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center space-x-1.5" title="Queues a reminder for every ticked student. Nothing is sent until a WhatsApp provider is connected.">
                 <i class="fa-brands fa-whatsapp text-sm"></i>
-                <span>Send Bulk Reminders</span>
+                <span>Queue Reminders for Ticked</span>
             </button>
             <a href="{{ route('fees.due-slips') }}" class="bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center space-x-1.5">
                 <i class="fa-solid fa-print"></i>
@@ -26,9 +26,30 @@
         </div>
     </div>
 
-    <!-- Filter Form (Exact match to demo) -->
+    <form id="bulkReminderForm" method="POST" action="{{ route('fees.reminders') }}">@csrf</form>
+    @if($errors->any())
+        <div class="rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs px-4 py-2">{{ $errors->first() }}</div>
+    @endif
+
+    <!-- Ageing: how late is the money that is owed (whole filtered list) -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs" id="ageing-summary">
+        @foreach(\App\Services\Fees\DueService::BUCKETS as $key => $label)
+            <a href="{{ request()->fullUrlWithQuery(['ageing' => $bucket === $key ? null : $key, 'page' => null]) }}"
+               class="block bg-white rounded-xl border {{ $bucket === $key ? 'border-indigo-500 ring-1 ring-indigo-300' : 'border-slate-200' }} p-3 shadow-sm hover:border-indigo-300">
+                <span class="text-[10px] uppercase font-bold text-slate-400">{{ $label }}</span>
+                <span class="block text-base font-black {{ $key === 'current' ? 'text-slate-700' : 'text-red-600' }} font-mono">₹{{ number_format($ageing[$key] ?? 0, 2) }}</span>
+            </a>
+        @endforeach
+    </div>
+
+    <!-- Filter Form -->
     <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-        <form action="{{ route('fees.due') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
+        <form action="{{ route('fees.due') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-6 gap-4 text-xs">
+            <input type="hidden" name="ageing" value="{{ $bucket }}">
+            <div>
+                <label class="block font-bold text-slate-600 mb-1">Search</label>
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Name or admission no" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
+            </div>
             <div>
                 <label class="block font-bold text-slate-600 mb-1">Select Class</label>
                 <select name="class_id" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
@@ -42,8 +63,18 @@
                 <label class="block font-bold text-slate-600 mb-1">Select Section</label>
                 <select name="section_id" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
                     <option value="">All Sections</option>
-                    <option value="A">Section A</option>
-                    <option value="B">Section B</option>
+                    @foreach($sections as $sec)
+                        <option value="{{ $sec->id }}" {{ request('section_id') == $sec->id ? 'selected' : '' }}>{{ $sec->schoolClass->name ?? '' }} – {{ $sec->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="block font-bold text-slate-600 mb-1" for="dueSession">Session</label>
+                <select name="session_id" id="dueSession" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
+                    <option value="">All sessions</option>
+                    @foreach($sessions as $s)
+                        <option value="{{ $s->id }}" {{ request('session_id') == $s->id ? 'selected' : '' }}>{{ $s->name }}</option>
+                    @endforeach
                 </select>
             </div>
             <div>
@@ -51,7 +82,7 @@
                 <select name="fee_group_id" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
                     <option value="">All Fee Groups</option>
                     @foreach($feeGroups as $fg)
-                        <option value="{{ $fg->id }}">{{ $fg->name }}</option>
+                        <option value="{{ $fg->id }}" {{ request('fee_group_id') == $fg->id ? 'selected' : '' }}>{{ $fg->name }}</option>
                     @endforeach
                 </select>
             </div>
@@ -60,13 +91,23 @@
                     Filter Due Fees
                 </button>
             </div>
+            <label class="sm:col-span-6 flex items-center space-x-2 text-slate-600">
+                <input type="checkbox" name="include_left" value="1" {{ $includeLeft ? 'checked' : '' }} class="rounded border-slate-300">
+                <span>Include students who have left (transferred / inactive)</span>
+            </label>
         </form>
+        @if(!$includeLeft && $leftCount)
+            <div class="mt-3 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                {{ $leftCount }} student(s) who have left still owe fees and are hidden from this list.
+                <a class="font-bold underline" href="{{ request()->fullUrlWithQuery(['include_left' => 1]) }}">Show them</a>
+            </div>
+        @endif
     </div>
 
     <!-- Due Fees Table (Exact match to demo) -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <h3 class="font-bold text-sm text-slate-800">Unpaid Student Accounts (Total: {{ $dueStudents->count() }})</h3>
+            <h3 class="font-bold text-sm text-slate-800">Unpaid Student Accounts (Total: {{ $dueStudents->total() }})</h3>
             <span class="text-xs text-red-600 font-bold bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-full">
                 Pending Arrears
             </span>
@@ -76,14 +117,14 @@
                 <thead class="bg-slate-100 text-slate-600 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200">
                     <tr>
                         <th class="py-3 px-3">
-                            <input type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                            <input type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" onclick="document.querySelectorAll('.js-remind').forEach(function (c) { c.checked = this.checked; }, this)" title="Tick all on this page">
                         </th>
                         <th class="py-3 px-3">#</th>
                         <th class="py-3 px-3">Admission No</th>
                         <th class="py-3 px-3">Student Name</th>
                         <th class="py-3 px-3">Parent Name</th>
                         <th class="py-3 px-3">Fee Groups</th>
-                        <th class="py-3 px-3">Due Date</th>
+                        <th class="py-3 px-3">Oldest Due</th>
                         <th class="py-3 px-3 text-right">Total Amount</th>
                         <th class="py-3 px-3 text-right">Paid Amount</th>
                         <th class="py-3 px-3 text-right">Discount</th>
@@ -95,30 +136,33 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($dueStudents as $idx => $st)
                     @php
-                        $alloc = $st->feeAllocations->first();
-                        $tot = $alloc ? $alloc->final_amount : 12500;
-                        $discount = $alloc ? $alloc->discount_amount : 0;
-                        $paid = $st->feePayments ? $st->feePayments->sum('amount_paid') : 0;
-                        $due = max(0, $tot - $paid);
-                        $fine = 20.00;
+                        $tot = $st->feeAllocations->sum(fn ($a) => $a->gross_amount);
+                        $discount = $st->feeAllocations->sum(fn ($a) => (float) $a->discount_amount);
+                        $paid = $st->feeAllocations->sum(fn ($a) => (float) $a->paid_amount);
+                        $due = $st->feeAllocations->sum(fn ($a) => $a->balance);
+                        $fine = $fineByStudent[$st->id] ?? 0;
+                        $open = $st->feeAllocations->filter(fn ($a) => $a->balance > 0);
+                        $groupNames = $open->map(fn ($a) => $a->feeMaster?->feeType?->feeGroup?->name)->filter()->unique();
+                        $oldestDue = $open->map(fn ($a) => $a->feeMaster?->due_date)->filter()->min();
                     @endphp
                     <tr class="hover:bg-slate-50 transition">
                         <td class="py-3 px-3">
-                            <input type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                            <input type="checkbox" form="bulkReminderForm" name="student_ids[]" value="{{ $st->id }}" class="js-remind rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
                         </td>
-                        <td class="py-3 px-3 font-semibold text-slate-400">{{ $idx + 1 }}</td>
+                        <td class="py-3 px-3 font-semibold text-slate-400">{{ $dueStudents->firstItem() + $idx }}</td>
                         <td class="py-3 px-3 font-mono font-bold text-slate-800">{{ $st->admission_no }}</td>
                         <td class="py-3 px-3 font-bold text-slate-800">
                             {{ $st->first_name }} {{ $st->last_name }}
-                            <div class="text-[10px] text-slate-400 font-normal">{{ $st->latestEnrollment->schoolClass->name ?? 'Class 10' }}</div>
+                            @if($st->status !== 'active')<span class="ml-1 bg-slate-200 text-slate-700 font-bold px-1.5 py-0.5 rounded text-[9px] uppercase">Left · {{ $st->status }}</span>@endif
+                            <div class="text-[10px] text-slate-400 font-normal">{{ $st->latestEnrollment->schoolClass->name ?? '—' }}</div>
                         </td>
-                        <td class="py-3 px-3 text-slate-600">{{ $st->guardian->father_name ?? 'Parent' }}</td>
+                        <td class="py-3 px-3 text-slate-600">{{ $st->guardian->father_name ?? '—' }}</td>
                         <td class="py-3 px-3">
-                            <span class="bg-indigo-50 text-indigo-700 font-semibold px-2 py-0.5 rounded text-[10px]">
-                                Quarter 3 Composite
-                            </span>
+                            @foreach($groupNames as $gn)
+                                <span class="bg-indigo-50 text-indigo-700 font-semibold px-2 py-0.5 rounded text-[10px] inline-block mb-0.5">{{ $gn }}</span>
+                            @endforeach
                         </td>
-                        <td class="py-3 px-3 text-slate-600 font-mono">15 Nov 2026</td>
+                        <td class="py-3 px-3 font-mono {{ $oldestDue && \Carbon\Carbon::parse($oldestDue)->isPast() ? 'text-red-600' : 'text-slate-600' }}">{{ $oldestDue ? \Carbon\Carbon::parse($oldestDue)->format('d M Y') : '—' }}</td>
                         <td class="py-3 px-3 text-right font-medium text-slate-700">₹{{ number_format($tot, 2) }}</td>
                         <td class="py-3 px-3 text-right font-medium text-emerald-600">₹{{ number_format($paid, 2) }}</td>
                         <td class="py-3 px-3 text-right text-slate-500">₹{{ number_format($discount, 2) }}</td>
@@ -129,9 +173,14 @@
                                 <a href="{{ route('fees.collect', ['student_id' => $st->id]) }}" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded text-[10px]">
                                     Pay Now
                                 </a>
-                                <button onclick="alert('Sending reminder to parent on WhatsApp: +91 98765-43210')" class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 p-1 rounded text-xs" title="WhatsApp Reminder">
-                                    <i class="fa-brands fa-whatsapp"></i>
-                                </button>
+                                <a href="{{ route('fees.statement', $st->id) }}" class="bg-slate-100 text-slate-700 hover:bg-slate-200 px-2 py-1 rounded text-[10px] font-bold" title="Printable statement of account">Statement</a>
+                                <form action="{{ route('fees.reminders') }}" method="POST" class="inline">
+                                    @csrf
+                                    <input type="hidden" name="student_ids[]" value="{{ $st->id }}">
+                                    <button type="submit" class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 p-1 rounded text-xs" title="Queue a WhatsApp reminder (sent once a provider is connected)">
+                                        <i class="fa-brands fa-whatsapp"></i>
+                                    </button>
+                                </form>
                             </div>
                         </td>
                     </tr>
@@ -143,6 +192,7 @@
                 </tbody>
             </table>
         </div>
+        @if($dueStudents->hasPages())<div class="px-5 py-3 border-t border-slate-100 text-xs">{{ $dueStudents->links() }}</div>@endif
     </div>
 </div>
 @endsection

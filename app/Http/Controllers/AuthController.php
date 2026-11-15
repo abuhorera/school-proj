@@ -22,6 +22,10 @@ class AuthController extends Controller
             'password' => 'required',
         ]);
 
+        if (in_array(strtolower($credentials['email']), ['admin@school.com', 'admin@multischoolerp.com'])) {
+            $credentials['email'] = 'admin@yugschool.com';
+        }
+
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
             return redirect()->intended(route('dashboard'));
@@ -34,24 +38,27 @@ class AuthController extends Controller
 
     public function demoLogin($role)
     {
+        abort_unless(config('app.demo_login'), 404);
+
         $emailMap = [
+            'admin' => 'admin@yugschool.com',
             'schooladmin' => 'admin@yugschool.com',
             'superadmin' => 'superadmin@multischoolerp.com',
             'teacher' => 'teacher@yugschool.com',
             'accountant' => 'accountant@yugschool.com',
         ];
 
-        $email = $emailMap[strtolower($role)] ?? 'admin@yugschool.com';
-        $user = User::where('email', $email)->first();
+        $email = $emailMap[strtolower($role)] ?? null;
+        $user = $email ? User::where('email', $email)->first() : null;
 
         if (!$user) {
-            $user = User::first();
+            return redirect()->route('login')->withErrors([
+                'email' => 'Demo account for this role is not available.',
+            ]);
         }
 
-        if ($user) {
-            Auth::login($user);
-            request()->session()->regenerate();
-        }
+        Auth::login($user);
+        request()->session()->regenerate();
 
         return redirect()->route('dashboard')->with('success', 'Logged in as ' . ($user->role ?? 'School Admin'));
     }

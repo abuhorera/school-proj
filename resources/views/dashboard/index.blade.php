@@ -474,11 +474,6 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 });
-                }
-            }
-        }
-    });
-});
 
 function askAi(query) {
     const box = document.getElementById('aiResponse');

@@ -1,0 +1,367 @@
+/* Collect Fees page styles (moved out of collect.blade.php). */
+    /* ── Unified filter-row sizing ── */
+    .tpl-filter { --ff-field-h: 42px; }
+    .tpl-filter .form-control,
+    .tpl-filter .custom-select,
+    .tpl-filter select.form-control {
+        height: var(--ff-field-h);
+        padding: .45rem .85rem;
+        font-size: 13.5px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        transition: all 0.15s ease-in-out;
+    }
+    .tpl-filter .form-control:focus {
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+    }
+
+    /* ── Common Card Styles & Generous Padding ── */
+    .tpl-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        overflow: hidden;
+    }
+    .tpl-card-head {
+        padding: 14px 20px;
+        border-bottom: 1px solid #e2e8f0;
+        background: #f8fafc;
+        border-radius: 12px 12px 0 0;
+    }
+    .tpl-card-title {
+        font-size: 0.98rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0;
+        display: flex;
+        align-items: center;
+    }
+    .tpl-card-body {
+        padding: 20px;
+    }
+
+    /* ── Premium Student Profile Card ── */
+    .premium-student-card {
+        background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 1.5rem 1.75rem;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.02);
+        position: relative;
+        overflow: hidden;
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .premium-student-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 20px 30px -10px rgba(0, 0, 0, 0.09), 0 10px 15px -5px rgba(0, 0, 0, 0.04);
+    }
+    .premium-student-card::before {
+        content: '';
+        position: absolute;
+        top: 0; right: 0; bottom: 0; left: 0;
+        background: radial-gradient(circle at 100% 0%, rgba(59, 130, 246, 0.07) 0%, transparent 45%);
+        pointer-events: none;
+    }
+    .premium-student-photo {
+        width: 86px;
+        height: 86px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 4px solid #ffffff;
+        box-shadow: 0 10px 20px -5px rgba(0,0,0,0.15), 0 0 0 1px #e2e8f0;
+        z-index: 1;
+    }
+    .premium-student-info {
+        flex-grow: 1;
+        z-index: 1;
+    }
+    .student-name-title {
+        font-size: 1.4rem;
+        font-weight: 800;
+        color: #0f172a;
+        letter-spacing: -0.02em;
+        margin-bottom: 0.25rem;
+    }
+    .student-badge-class {
+        background: #eff6ff;
+        color: #1d4ed8;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 0.85rem;
+        border: 1px solid #bfdbfe;
+        box-shadow: 0 1px 2px rgba(37, 99, 235, 0.05);
+    }
+    .student-meta-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem 1.75rem;
+    }
+    @media (max-width: 991px) {
+        .student-meta-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .meta-item {
+        display: flex;
+        flex-direction: column;
+    }
+    .meta-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #64748b;
+        font-weight: 700;
+        margin-bottom: 0.2rem;
+    }
+    .meta-value {
+        font-size: 0.92rem;
+        color: #334155;
+        font-weight: 600;
+    }
+
+    /* ── Desktop vs Mobile Responsive Layout for Student Card ── */
+    @media (min-width: 1200px) {
+        .premium-student-info {
+            border-right: 1px dashed #cbd5e1;
+            padding-right: 2rem;
+        }
+        .financial-pills {
+            padding-left: 2rem;
+            margin-left: auto;
+            min-width: 360px;
+        }
+    }
+    @media (max-width: 1199.98px) {
+        .premium-student-info {
+            border-right: none !important;
+            padding-right: 0 !important;
+            margin-bottom: 1.5rem;
+            width: 100%;
+        }
+        .financial-pills {
+            border-top: 1px dashed #cbd5e1;
+            padding-top: 1.5rem;
+            padding-left: 0 !important;
+            width: 100%;
+        }
+    }
+
+    /* ── Financial Metrics Pills (6 Summary Cards) ── */
+    .financial-pills {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.85rem 1rem;
+        z-index: 1;
+    }
+    @media (max-width: 576px) {
+        .financial-pills {
+            grid-template-columns: 1fr;
+        }
+    }
+    .finance-pill {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 0.8rem 1.1rem;
+        border-radius: 10px;
+        font-weight: 700;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.03);
+        border: 1px solid transparent;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .finance-pill:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 12px rgba(0,0,0,0.06);
+    }
+    .finance-pill span:first-child {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 800;
+        opacity: 0.85;
+        margin-bottom: 0.3rem;
+    }
+    .finance-pill span:last-child {
+        font-size: 1.25rem;
+        font-weight: 900;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        line-height: 1.1;
+    }
+    .finance-pill.assigned { background: #f8fafc; color: #334155; border-color: #cbd5e1; }
+    .finance-pill.paid { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; box-shadow: 0 4px 10px rgba(34, 197, 94, 0.12); }
+    .finance-pill.concession { background: #fefce8; color: #a16207; border-color: #fde68a; box-shadow: 0 4px 10px rgba(234, 179, 8, 0.1); }
+    .finance-pill.fine { background: #fff7ed; color: #c2410c; border-color: #fed7aa; box-shadow: 0 4px 10px rgba(249, 115, 22, 0.1); }
+    .finance-pill.due { background: #fef2f2; color: #b91c1c; border-color: #fecaca; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.15); }
+
+    /* ── Collapsible Fee Group Containers & Card Rhythm ── */
+    .fee-group-wrapper {
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+        margin-bottom: 1.75rem;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+        background: #ffffff;
+    }
+
+    /* ── POS Page Section Spacing & Margins ── */
+    .pos-notifications {
+        margin-bottom: 1.25rem;
+    }
+    .pos-top-bar {
+        margin-bottom: 1rem;
+    }
+    .pos-filter-card {
+        margin-top: 0.75rem;
+        margin-bottom: 1.75rem;
+    }
+    .pos-session-bar {
+        margin-top: 1.5rem;
+        margin-bottom: 1.25rem;
+    }
+    .pos-sibling-banner {
+        margin-top: 1.25rem;
+        margin-bottom: 1.75rem;
+    }
+    .pos-student-card {
+        margin-top: 1.5rem;
+        margin-bottom: 2rem;
+    }
+    .pos-action-controls {
+        margin-top: 2rem;
+        margin-bottom: 1.5rem;
+    }
+    .pos-fee-groups {
+        margin-top: 1.25rem;
+        margin-bottom: 2.5rem;
+    }
+    .pos-history-card {
+        margin-top: 2.75rem !important;
+        margin-bottom: 2.5rem;
+    }
+    .pos-filtered-list-card {
+        margin-top: 1.75rem;
+        margin-bottom: 2.5rem;
+    }
+    .pos-empty-state-card {
+        margin-top: 2rem;
+        margin-bottom: 2.5rem;
+    }
+    .fee-group-header {
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 14px 20px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        user-select: none;
+    }
+    .fee-group-header:hover {
+        background: #f1f5f9;
+    }
+    .fee-group-header.group-fully-paid {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+        border-left: 5px solid #22c55e;
+    }
+    .fee-group-header.group-fully-paid:hover { background: #dcfce7; }
+    .fee-group-header.group-has-due {
+        background: #ffffff;
+        border-left: 5px solid #ef4444;
+    }
+    .fee-group-header.group-has-due:hover { background: #fdf2f2; }
+    .fee-group-header .group-chevron {
+        transition: transform 0.25s ease;
+        font-size: 11px;
+        color: #64748b;
+    }
+    .fee-group-header.expanded .group-chevron { transform: rotate(90deg); }
+    .fee-group-header .group-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #1e293b;
+        margin: 0;
+    }
+    .fee-group-body {
+        background: #ffffff;
+        overflow: hidden;
+    }
+    .fee-group-body table th {
+        padding: 12px 18px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .fee-group-body table td {
+        padding: 13px 18px;
+        font-size: 0.88rem;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+    }
+    .deposit-history-row td {
+        padding: 11px 18px !important;
+        background-color: #f8fafc !important;
+        border-bottom: 1px dashed #e2e8f0 !important;
+        font-size: 0.82rem;
+    }
+
+    .group-controls-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .tpl-btn-primary {
+        background: #db2777;
+        color: #ffffff;
+        border: 1px solid #db2777;
+        border-radius: 8px;
+        font-weight: 600;
+        padding: 0.45rem 1rem;
+        transition: all 0.2s;
+    }
+    .tpl-btn-primary:hover {
+        background: #be185d;
+        color: #ffffff;
+    }
+    .tpl-btn-ghost {
+        background: #ffffff;
+        color: #475569;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 0.45rem 1rem;
+        transition: all 0.2s;
+    }
+    .tpl-btn-ghost:hover {
+        background: #f8fafc;
+        color: #0f172a;
+    }
+
+    /* Modal Generous Padding */
+    .modal-content {
+        border-radius: 14px;
+        border: none;
+        box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+        overflow: hidden;
+    }
+    .modal-header {
+        padding: 16px 24px;
+        border-bottom: 1px solid #f1f5f9;
+        background: #ffffff;
+    }
+    .modal-body {
+        padding: 20px 24px;
+    }
+    .modal-footer {
+        padding: 14px 24px;
+        border-top: 1px solid #f1f5f9;
+        background: #f8fafc;
+    }

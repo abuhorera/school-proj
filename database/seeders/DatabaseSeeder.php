@@ -30,46 +30,53 @@ use App\Models\Event;
 use App\Models\GatePass;
 use Carbon\Carbon;
 
+/**
+ * Demo data for development.
+ *
+ * Every write here is keyed on a natural key (a code, an email, an admission number) so
+ * the seeder can be run again without duplicating anything and without failing. It used
+ * to use create() throughout, which made a second `db:seed` abort on
+ * "UNIQUE constraint failed: schools.code" — see tests/Feature/SeederIdempotencyTest.php.
+ *
+ * This is NOT a production baseline: it creates a fictional school, demo logins whose
+ * password is "password", fake students and fake receipts. See
+ * docs/DUMMY_DATA_CLEANUP_PLAN.md §5.2 for the production seeder this is not.
+ */
 class DatabaseSeeder extends Seeder
 {
     public function run()
     {
-        // 1. Create School
-        $school = School::create([
-            'name' => 'YUG INTERNATIONAL SCHOOL',
-            'code' => 'YIS-2026',
-            'email' => 'info@yugschool.com',
-            'phone' => '+91 98765 43210',
-            'address' => 'Plot 42, Institutional Area, Knowledge Park',
-            'currency' => '₹',
-            'status' => 'active',
-        ]);
+        // 1. Create School — keyed on its code
+        $school = School::firstOrCreate(
+            ['code' => 'YIS-2026'],
+            [
+                'name' => 'YUG INTERNATIONAL SCHOOL',
+                'email' => 'info@yugschool.com',
+                'phone' => '+91 98765 43210',
+                'address' => 'Plot 42, Institutional Area, Knowledge Park',
+                'currency' => '₹',
+                'status' => 'active',
+            ]
+        );
 
         // 2. Branches
-        $branchMain = Branch::create([
-            'school_id' => $school->id,
-            'name' => 'Main Campus',
-            'code' => 'YIS-MAIN',
-            'city' => 'New Delhi',
-            'phone' => '+91 98765 43210',
-        ]);
+        $branchMain = Branch::firstOrCreate(
+            ['school_id' => $school->id, 'code' => 'YIS-MAIN'],
+            ['name' => 'Main Campus', 'city' => 'New Delhi', 'phone' => '+91 98765 43210']
+        );
 
-        Branch::create([
-            'school_id' => $school->id,
-            'name' => 'North City Branch',
-            'code' => 'YIS-NORTH',
-            'city' => 'North Delhi',
-            'phone' => '+91 98765 43211',
-        ]);
+        Branch::firstOrCreate(
+            ['school_id' => $school->id, 'code' => 'YIS-NORTH'],
+            ['name' => 'North City Branch', 'city' => 'North Delhi', 'phone' => '+91 98765 43211']
+        );
 
-        // 3. Academic Session
-        $session = AcademicSession::create([
-            'school_id' => $school->id,
-            'name' => '2026-2027',
-            'start_date' => '2026-04-01',
-            'end_date' => '2027-03-31',
-            'is_current' => true,
-        ]);
+        // 3. Academic Session. Only one session may be current, so any other is cleared
+        // first — two current sessions make AcademicSession::currentId() hide half the fees.
+        $session = AcademicSession::firstOrCreate(
+            ['school_id' => $school->id, 'name' => '2026-2027'],
+            ['start_date' => '2026-04-01', 'end_date' => '2027-03-31']
+        );
+        $session->makeCurrent();
 
         // 4. Classes & Sections
         $classList = [
@@ -91,15 +98,15 @@ class DatabaseSeeder extends Seeder
         $classes = [];
         $sections = [];
         foreach ($classList as $cData) {
-            $c = SchoolClass::create([
-                'school_id' => $school->id,
-                'name' => $cData['name'],
-                'numeric_level' => $cData['level'],
-            ]);
+            $c = SchoolClass::firstOrCreate(
+                ['school_id' => $school->id, 'name' => $cData['name']],
+                ['numeric_level' => $cData['level']]
+            );
             $classes[$cData['name']] = $c;
 
-            $secA = Section::create(['class_id' => $c->id, 'name' => 'Section A', 'capacity' => 40]);
-            $secB = Section::create(['class_id' => $c->id, 'name' => 'Section B', 'capacity' => 40]);
+            // Keyed on (class, name): a re-run must not give the class a third Section A.
+            $secA = Section::firstOrCreate(['class_id' => $c->id, 'name' => 'Section A'], ['capacity' => 40]);
+            $secB = Section::firstOrCreate(['class_id' => $c->id, 'name' => 'Section B'], ['capacity' => 40]);
             $sections[$cData['name']] = [$secA, $secB];
         }
 
@@ -117,54 +124,41 @@ class DatabaseSeeder extends Seeder
 
         $subjects = [];
         foreach ($subjectNames as $sData) {
-            $s = Subject::create([
-                'school_id' => $school->id,
-                'name' => $sData['name'],
-                'code' => $sData['code'],
-                'type' => $sData['type'],
-            ]);
+            $s = Subject::firstOrCreate(
+                ['school_id' => $school->id, 'code' => $sData['code']],
+                ['name' => $sData['name'], 'type' => $sData['type']]
+            );
             $subjects[] = $s;
         }
 
-        // Attach subjects to Class 10 & Class 9
+        // Attach subjects to Class 10, 9 & 8. attach() would add a second pivot row on
+        // every re-run (class_subjects has no unique key), so sync without detaching.
         foreach ([$classes['Class 10'], $classes['Class 9'], $classes['Class 8']] as $cl) {
-            foreach ($subjects as $sb) {
-                $cl->subjects()->attach($sb->id);
-            }
+            $cl->subjects()->syncWithoutDetaching(collect($subjects)->pluck('id')->all());
         }
 
-        // 6. Users & Staff
-        $adminUser = User::create([
-            'name' => 'School Admin',
-            'email' => 'admin@yugschool.com',
-            'role' => 'SCHOOL_ADMIN',
-            'school_id' => $school->id,
-            'password' => Hash::make('password'),
-        ]);
+        // 6. Users & Staff — keyed on email, which is unique on the table.
+        // The password is only set when the user is first created, so a re-run never
+        // resets a password someone has since changed.
+        $adminUser = User::firstOrCreate(
+            ['email' => 'admin@yugschool.com'],
+            ['name' => 'School Admin', 'role' => 'SCHOOL_ADMIN', 'school_id' => $school->id, 'password' => Hash::make('password')]
+        );
 
-        $superUser = User::create([
-            'name' => 'Platform Owner',
-            'email' => 'superadmin@multischoolerp.com',
-            'role' => 'SUPERADMIN',
-            'school_id' => null,
-            'password' => Hash::make('password'),
-        ]);
+        $superUser = User::firstOrCreate(
+            ['email' => 'superadmin@multischoolerp.com'],
+            ['name' => 'Platform Owner', 'role' => 'SUPERADMIN', 'school_id' => null, 'password' => Hash::make('password')]
+        );
 
-        $teacherUser = User::create([
-            'name' => 'Sunita Sharma',
-            'email' => 'teacher@yugschool.com',
-            'role' => 'TEACHER',
-            'school_id' => $school->id,
-            'password' => Hash::make('password'),
-        ]);
+        $teacherUser = User::firstOrCreate(
+            ['email' => 'teacher@yugschool.com'],
+            ['name' => 'Sunita Sharma', 'role' => 'TEACHER', 'school_id' => $school->id, 'password' => Hash::make('password')]
+        );
 
-        $accountantUser = User::create([
-            'name' => 'Rajesh Verma',
-            'email' => 'accountant@yugschool.com',
-            'role' => 'ACCOUNTANT',
-            'school_id' => $school->id,
-            'password' => Hash::make('password'),
-        ]);
+        $accountantUser = User::firstOrCreate(
+            ['email' => 'accountant@yugschool.com'],
+            ['name' => 'Rajesh Verma', 'role' => 'ACCOUNTANT', 'school_id' => $school->id, 'password' => Hash::make('password')]
+        );
 
         // Staff members (7 Staff members matching ERP demo)
         $staffMembers = [
@@ -259,7 +253,10 @@ class DatabaseSeeder extends Seeder
         $staffModels = [];
         foreach ($staffMembers as $sData) {
             $sData['school_id'] = $school->id;
-            $staffModels[] = Staff::create($sData);
+            $staffModels[] = Staff::firstOrCreate(
+                ['school_id' => $school->id, 'employee_id' => $sData['employee_id']],
+                $sData
+            );
         }
 
         // 7. Seed Students & Guardians
@@ -408,136 +405,121 @@ class DatabaseSeeder extends Seeder
 
         $allStudents = [];
         foreach ($studentSeeds as $stData) {
-            $student = Student::create([
-                'school_id' => $school->id,
-                'admission_no' => $stData['admission_no'],
-                'roll_no' => $stData['roll_no'],
-                'first_name' => $stData['first_name'],
-                'last_name' => $stData['last_name'],
-                'gender' => $stData['gender'],
-                'dob' => $stData['dob'],
-                'blood_group' => $stData['blood_group'],
-                'admission_date' => '2026-04-05',
-                'status' => 'active',
-            ]);
+            $student = Student::firstOrCreate(
+                ['school_id' => $school->id, 'admission_no' => $stData['admission_no']],
+                [
+                    'roll_no' => $stData['roll_no'],
+                    'first_name' => $stData['first_name'],
+                    'last_name' => $stData['last_name'],
+                    'gender' => $stData['gender'],
+                    'dob' => $stData['dob'],
+                    'blood_group' => $stData['blood_group'],
+                    'admission_date' => '2026-04-05',
+                    'status' => 'active',
+                ]
+            );
 
-            Guardian::create([
-                'student_id' => $student->id,
-                'father_name' => $stData['father'],
-                'father_phone' => $stData['phone'],
-                'mother_name' => 'Mrs. ' . $stData['last_name'],
-                'emergency_contact' => $stData['phone'],
-                'address' => $stData['address'],
-            ]);
+            // One guardian record per student.
+            Guardian::firstOrCreate(
+                ['student_id' => $student->id],
+                [
+                    'father_name' => $stData['father'],
+                    'father_phone' => $stData['phone'],
+                    'mother_name' => 'Mrs. ' . $stData['last_name'],
+                    'emergency_contact' => $stData['phone'],
+                    'address' => $stData['address'],
+                ]
+            );
 
             $cl = $classes[$stData['class']];
             $sec = $sections[$stData['class']][$stData['section_idx']];
 
-            StudentEnrollment::create([
-                'student_id' => $student->id,
-                'session_id' => $session->id,
-                'class_id' => $cl->id,
-                'section_id' => $sec->id,
-                'enrolled_at' => '2026-04-05',
-            ]);
+            // One enrollment per student per session.
+            StudentEnrollment::firstOrCreate(
+                ['student_id' => $student->id, 'session_id' => $session->id],
+                ['class_id' => $cl->id, 'section_id' => $sec->id, 'enrolled_at' => '2026-04-05']
+            );
 
             $allStudents[] = $student;
         }
 
-        // 8. Fee Setup & Dues
-        $tuitionGroup = FeeGroup::create([
-            'school_id' => $school->id,
-            'name' => 'Tuition Fees 2026-27',
-            'description' => 'Standard quarterly academic tuition fee',
-        ]);
+        // 8. Fee Setup & Dues. A fee group belongs to a session, so that is part of the key.
+        $tuitionGroup = FeeGroup::firstOrCreate(
+            ['school_id' => $school->id, 'name' => 'Tuition Fees 2026-27'],
+            ['session_id' => $session->id, 'description' => 'Standard quarterly academic tuition fee']
+        );
 
-        $annualGroup = FeeGroup::create([
-            'school_id' => $school->id,
-            'name' => 'Annual Charges',
-            'description' => 'Development, Library & Laboratory charges',
-        ]);
+        $annualGroup = FeeGroup::firstOrCreate(
+            ['school_id' => $school->id, 'name' => 'Annual Charges'],
+            ['session_id' => $session->id, 'description' => 'Development, Library & Laboratory charges']
+        );
 
-        $feeTypeQ1 = FeeType::create([
-            'fee_group_id' => $tuitionGroup->id,
-            'name' => 'Quarter 1 Tuition Fee',
-            'code' => 'TUI-Q1',
-        ]);
+        $feeTypeQ1 = FeeType::firstOrCreate(
+            ['fee_group_id' => $tuitionGroup->id, 'code' => 'TUI-Q1'],
+            ['name' => 'Quarter 1 Tuition Fee']
+        );
 
-        $feeTypeQ2 = FeeType::create([
-            'fee_group_id' => $tuitionGroup->id,
-            'name' => 'Quarter 2 Tuition Fee',
-            'code' => 'TUI-Q2',
-        ]);
+        $feeTypeQ2 = FeeType::firstOrCreate(
+            ['fee_group_id' => $tuitionGroup->id, 'code' => 'TUI-Q2'],
+            ['name' => 'Quarter 2 Tuition Fee']
+        );
 
-        $feeTypeAnnual = FeeType::create([
-            'fee_group_id' => $annualGroup->id,
-            'name' => 'Annual Development & IT Charges',
-            'code' => 'ANN-DEV',
-        ]);
+        $feeTypeAnnual = FeeType::firstOrCreate(
+            ['fee_group_id' => $annualGroup->id, 'code' => 'ANN-DEV'],
+            ['name' => 'Annual Development & IT Charges']
+        );
 
-        // Fee Masters
-        $fmQ1 = FeeMaster::create([
-            'school_id' => $school->id,
-            'session_id' => $session->id,
-            'fee_type_id' => $feeTypeQ1->id,
-            'class_id' => null,
-            'amount' => 18500,
-            'due_date' => '2026-05-15',
-            'fine_amount' => 500,
-        ]);
+        // Fee Masters: one price per (session, fee type, class).
+        $fmQ1 = FeeMaster::firstOrCreate(
+            ['session_id' => $session->id, 'fee_type_id' => $feeTypeQ1->id, 'class_id' => null],
+            ['school_id' => $school->id, 'amount' => 18500, 'due_date' => '2026-05-15', 'fine_amount' => 500]
+        );
 
-        $fmQ2 = FeeMaster::create([
-            'school_id' => $school->id,
-            'session_id' => $session->id,
-            'fee_type_id' => $feeTypeQ2->id,
-            'class_id' => null,
-            'amount' => 18500,
-            'due_date' => '2026-09-15',
-            'fine_amount' => 500,
-        ]);
+        $fmQ2 = FeeMaster::firstOrCreate(
+            ['session_id' => $session->id, 'fee_type_id' => $feeTypeQ2->id, 'class_id' => null],
+            ['school_id' => $school->id, 'amount' => 18500, 'due_date' => '2026-09-15', 'fine_amount' => 500]
+        );
 
-        $fmAnnual = FeeMaster::create([
-            'school_id' => $school->id,
-            'session_id' => $session->id,
-            'fee_type_id' => $feeTypeAnnual->id,
-            'class_id' => null,
-            'amount' => 25000,
-            'due_date' => '2026-04-30',
-            'fine_amount' => 1000,
-        ]);
+        $fmAnnual = FeeMaster::firstOrCreate(
+            ['session_id' => $session->id, 'fee_type_id' => $feeTypeAnnual->id, 'class_id' => null],
+            ['school_id' => $school->id, 'amount' => 25000, 'due_date' => '2026-04-30', 'fine_amount' => 1000]
+        );
 
-        // Allocations & Payments for students
+        // Allocations & Payments for students. (student_id, fee_master_id) is unique on the
+        // table, so create() here would throw on a re-run rather than duplicate.
         foreach ($allStudents as $idx => $st) {
             // Allocate Q1
-            $allocQ1 = StudentFeeAllocation::create([
-                'student_id' => $st->id,
-                'fee_master_id' => $fmQ1->id,
-                'discount_amount' => ($idx % 3 == 0) ? 1500 : 0,
-                'final_amount' => ($idx % 3 == 0) ? 17000 : 18500,
-                'status' => ($idx < 6) ? 'paid' : 'unpaid',
-            ]);
+            $allocQ1 = StudentFeeAllocation::firstOrCreate(
+                ['student_id' => $st->id, 'fee_master_id' => $fmQ1->id],
+                [
+                    'discount_amount' => ($idx % 3 == 0) ? 1500 : 0,
+                    'final_amount' => ($idx % 3 == 0) ? 17000 : 18500,
+                    'status' => ($idx < 6) ? 'paid' : 'unpaid',
+                ]
+            );
 
             if ($idx < 6) {
-                FeePayment::create([
-                    'student_id' => $st->id,
-                    'allocation_id' => $allocQ1->id,
-                    'invoice_no' => 'INV-2026-' . str_pad($st->id * 10 + 1, 5, '0', STR_PAD_LEFT),
-                    'amount_paid' => $allocQ1->final_amount,
-                    'payment_method' => ($idx % 2 == 0) ? 'UPI' : 'Cash',
-                    'transaction_id' => ($idx % 2 == 0) ? 'UPI/' . rand(10000000, 99999999) : null,
-                    'payment_date' => Carbon::now()->subDays(rand(1, 20))->format('Y-m-d'),
-                    'received_by' => $accountantUser->id,
-                ]);
+                // Keyed on the receipt number, which is unique on the table. The payment
+                // date and transaction id are random, so they are only set on first create.
+                FeePayment::firstOrCreate(
+                    ['invoice_no' => 'INV-2026-' . str_pad($st->id * 10 + 1, 5, '0', STR_PAD_LEFT)],
+                    [
+                        'student_id' => $st->id,
+                        'allocation_id' => $allocQ1->id,
+                        'amount_paid' => $allocQ1->final_amount,
+                        'payment_method' => ($idx % 2 == 0) ? 'UPI' : 'Cash',
+                        'transaction_id' => ($idx % 2 == 0) ? 'UPI/' . rand(10000000, 99999999) : null,
+                        'payment_date' => Carbon::now()->subDays(rand(1, 20))->format('Y-m-d'),
+                        'received_by' => $accountantUser->id,
+                    ]
+                );
             }
 
             // Allocate Q2 (mostly unpaid to show realistic pending dues)
-            StudentFeeAllocation::create([
-                'student_id' => $st->id,
-                'fee_master_id' => $fmQ2->id,
-                'discount_amount' => 0,
-                'final_amount' => 18500,
-                'status' => 'unpaid',
-            ]);
+            StudentFeeAllocation::firstOrCreate(
+                ['student_id' => $st->id, 'fee_master_id' => $fmQ2->id],
+                ['discount_amount' => 0, 'final_amount' => 18500, 'status' => 'unpaid']
+            );
         }
 
         // 9. Attendance (Today & past 7 days)
@@ -547,60 +529,38 @@ class DatabaseSeeder extends Seeder
             foreach ($allStudents as $sIdx => $st) {
                 // Today: keep status unfinalized or high attendance
                 $status = ($sIdx == 3) ? 'absent' : (($sIdx == 7) ? 'late' : 'present');
-                Attendance::create([
-                    'school_id' => $school->id,
-                    'student_id' => $st->id,
-                    'type' => 'student',
-                    'date' => $date,
-                    'status' => $status,
-                ]);
+                // One attendance mark per person per day.
+                Attendance::firstOrCreate(
+                    ['student_id' => $st->id, 'type' => 'student', 'date' => $date],
+                    ['school_id' => $school->id, 'status' => $status]
+                );
             }
 
             foreach ($staffModels as $sf) {
-                Attendance::create([
-                    'school_id' => $school->id,
-                    'staff_id' => $sf->id,
-                    'type' => 'staff',
-                    'date' => $date,
-                    'status' => 'present',
-                ]);
+                Attendance::firstOrCreate(
+                    ['staff_id' => $sf->id, 'type' => 'staff', 'date' => $date],
+                    ['school_id' => $school->id, 'status' => 'present']
+                );
             }
         }
 
         // 10. Exams & Schedules & Marks
-        $midterm = Exam::create([
-            'school_id' => $school->id,
-            'session_id' => $session->id,
-            'name' => 'Mid-Term Examinations 2026',
-            'type' => 'Term Exam',
-            'start_date' => '2026-09-15',
-            'end_date' => '2026-09-28',
-        ]);
+        $midterm = Exam::firstOrCreate(
+            ['session_id' => $session->id, 'name' => 'Mid-Term Examinations 2026'],
+            ['school_id' => $school->id, 'type' => 'Term Exam', 'start_date' => '2026-09-15', 'end_date' => '2026-09-28']
+        );
 
         $c10 = $classes['Class 10'];
-        $schedMath = ExamSchedule::create([
-            'exam_id' => $midterm->id,
-            'class_id' => $c10->id,
-            'subject_id' => $subjects[0]->id, // Math
-            'exam_date' => '2026-09-16',
-            'start_time' => '09:00:00',
-            'end_time' => '12:00:00',
-            'room_no' => 'Exam Hall 1',
-            'max_marks' => 100,
-            'pass_marks' => 35,
-        ]);
+        // One paper per (exam, class, subject).
+        $schedMath = ExamSchedule::firstOrCreate(
+            ['exam_id' => $midterm->id, 'class_id' => $c10->id, 'subject_id' => $subjects[0]->id], // Math
+            ['exam_date' => '2026-09-16', 'start_time' => '09:00:00', 'end_time' => '12:00:00', 'room_no' => 'Exam Hall 1', 'max_marks' => 100, 'pass_marks' => 35]
+        );
 
-        $schedSci = ExamSchedule::create([
-            'exam_id' => $midterm->id,
-            'class_id' => $c10->id,
-            'subject_id' => $subjects[1]->id, // Science
-            'exam_date' => '2026-09-18',
-            'start_time' => '09:00:00',
-            'end_time' => '12:00:00',
-            'room_no' => 'Exam Hall 1',
-            'max_marks' => 100,
-            'pass_marks' => 35,
-        ]);
+        $schedSci = ExamSchedule::firstOrCreate(
+            ['exam_id' => $midterm->id, 'class_id' => $c10->id, 'subject_id' => $subjects[1]->id], // Science
+            ['exam_date' => '2026-09-18', 'start_time' => '09:00:00', 'end_time' => '12:00:00', 'room_no' => 'Exam Hall 1', 'max_marks' => 100, 'pass_marks' => 35]
+        );
 
         // Enter Marks for Class 10 students
         $class10Students = [$allStudents[1], $allStudents[2], $allStudents[8]];
@@ -608,92 +568,79 @@ class DatabaseSeeder extends Seeder
         $marksMath = [94, 88, 76];
         $marksSci = [91, 85, 79];
 
+        // One mark per student per paper.
         foreach ($class10Students as $i => $c10St) {
-            ExamMark::create([
-                'exam_schedule_id' => $schedMath->id,
-                'student_id' => $c10St->id,
-                'marks_obtained' => $marksMath[$i],
-                'grade' => $grades[$i],
-                'remarks' => 'Excellent problem solving ability',
-            ]);
+            ExamMark::firstOrCreate(
+                ['exam_schedule_id' => $schedMath->id, 'student_id' => $c10St->id],
+                ['marks_obtained' => $marksMath[$i], 'grade' => $grades[$i], 'remarks' => 'Excellent problem solving ability']
+            );
 
-            ExamMark::create([
-                'exam_schedule_id' => $schedSci->id,
-                'student_id' => $c10St->id,
-                'marks_obtained' => $marksSci[$i],
-                'grade' => $grades[$i],
-                'remarks' => 'Good conceptual understanding',
-            ]);
+            ExamMark::firstOrCreate(
+                ['exam_schedule_id' => $schedSci->id, 'student_id' => $c10St->id],
+                ['marks_obtained' => $marksSci[$i], 'grade' => $grades[$i], 'remarks' => 'Good conceptual understanding']
+            );
         }
 
-        // 11. Notices & Events
-        Notice::create([
-            'school_id' => $school->id,
-            'title' => 'Annual Sports Day & Cultural Carnival 2026',
-            'description' => 'The Annual Sports Day will be held on Nov 25th. All students are invited to register for athletic tracks.',
-            'target_role' => 'all',
-            'published_date' => Carbon::today()->subDays(2)->format('Y-m-d'),
-            'is_active' => true,
-        ]);
+        // 11. Notices & Events — keyed on title, so a re-run updates rather than repeats.
+        $notices = [
+            ['Annual Sports Day & Cultural Carnival 2026', 'The Annual Sports Day will be held on Nov 25th. All students are invited to register for athletic tracks.', 'all', 2],
+            ['Quarter 2 Fee Submission Deadline', 'Parents are requested to clear all Q2 academic dues by November 15 to avoid late fine surcharges.', 'parents', 5],
+            ['National Science Exhibition Nominations', 'Students from Class 6 to 10 with innovative robotics or science models may submit entries to Mr. Amit Choudhary.', 'students', 7],
+        ];
 
-        Notice::create([
-            'school_id' => $school->id,
-            'title' => 'Quarter 2 Fee Submission Deadline',
-            'description' => 'Parents are requested to clear all Q2 academic dues by November 15 to avoid late fine surcharges.',
-            'target_role' => 'parents',
-            'published_date' => Carbon::today()->subDays(5)->format('Y-m-d'),
-            'is_active' => true,
-        ]);
+        foreach ($notices as [$title, $body, $role, $daysAgo]) {
+            Notice::firstOrCreate(
+                ['school_id' => $school->id, 'title' => $title],
+                [
+                    'description' => $body,
+                    'target_role' => $role,
+                    'published_date' => Carbon::today()->subDays($daysAgo)->format('Y-m-d'),
+                    'is_active' => true,
+                ]
+            );
+        }
 
-        Notice::create([
-            'school_id' => $school->id,
-            'title' => 'National Science Exhibition Nominations',
-            'description' => 'Students from Class 6 to 10 with innovative robotics or science models may submit entries to Mr. Amit Choudhary.',
-            'target_role' => 'students',
-            'published_date' => Carbon::today()->subDays(7)->format('Y-m-d'),
-            'is_active' => true,
-        ]);
+        $events = [
+            ['Inter-School Football Championship', 'Tournament between 12 regional high schools on the school sports arena.', 'School Main Sports Arena', 10],
+            ['Parent-Teacher Meeting (PTM Term 1)', 'Discussion on student mid-term progress cards and holistic development evaluation.', 'Auditorium & Classrooms', 14],
+        ];
 
-        Event::create([
-            'school_id' => $school->id,
-            'title' => 'Inter-School Football Championship',
-            'description' => 'Tournament between 12 regional high schools on the school sports arena.',
-            'event_date' => Carbon::today()->addDays(10)->format('Y-m-d'),
-            'location' => 'School Main Sports Arena',
-            'status' => 'upcoming',
-        ]);
+        foreach ($events as [$title, $body, $place, $inDays]) {
+            Event::firstOrCreate(
+                ['school_id' => $school->id, 'title' => $title],
+                [
+                    'description' => $body,
+                    'event_date' => Carbon::today()->addDays($inDays)->format('Y-m-d'),
+                    'location' => $place,
+                    'status' => 'upcoming',
+                ]
+            );
+        }
 
-        Event::create([
-            'school_id' => $school->id,
-            'title' => 'Parent-Teacher Meeting (PTM Term 1)',
-            'description' => 'Discussion on student mid-term progress cards and holistic development evaluation.',
-            'event_date' => Carbon::today()->addDays(14)->format('Y-m-d'),
-            'location' => 'Auditorium & Classrooms',
-            'status' => 'upcoming',
-        ]);
+        // 12. Gate Passes — keyed on the pass number.
+        GatePass::firstOrCreate(
+            ['school_id' => $school->id, 'pass_number' => 'GP-2026-0081'],
+            [
+                'visitor_name' => 'Ramesh Kulkarni',
+                'phone' => '+91 98990 01122',
+                'purpose' => 'Admission Inquiry for KG & Class 1',
+                'person_to_meet' => 'Front Office / Admission Desk',
+                'in_time' => Carbon::now()->subHours(1),
+                'status' => 'inside',
+            ]
+        );
 
-        // 12. Gate Passes
-        GatePass::create([
-            'school_id' => $school->id,
-            'pass_number' => 'GP-2026-0081',
-            'visitor_name' => 'Ramesh Kulkarni',
-            'phone' => '+91 98990 01122',
-            'purpose' => 'Admission Inquiry for KG & Class 1',
-            'person_to_meet' => 'Front Office / Admission Desk',
-            'in_time' => Carbon::now()->subHours(1),
-            'status' => 'inside',
-        ]);
-
-        GatePass::create([
-            'school_id' => $school->id,
-            'pass_number' => 'GP-2026-0082',
-            'visitor_name' => 'Deepak Verma',
-            'phone' => '+91 98990 01133',
-            'purpose' => 'Library Book Delivery (Oxford University Press)',
-            'person_to_meet' => 'Mrs. Meenakshi Sundaram',
-            'in_time' => Carbon::now()->subMinutes(30),
-            'status' => 'inside',
-        ]);
+        GatePass::firstOrCreate(
+            ['school_id' => $school->id, 'pass_number' => 'GP-2026-0082'],
+            [
+                'visitor_name' => 'Deepak Verma',
+                'phone' => '+91 98990 01133',
+                'purpose' => 'Library Book Delivery (Oxford University Press)',
+                'person_to_meet' => 'Mrs. Meenakshi Sundaram',
+                'in_time' => Carbon::now()->subMinutes(30),
+                'status' => 'inside',
+            ]
+        );
 
         $this->call(ModulesSuiteSeeder::class);
     }

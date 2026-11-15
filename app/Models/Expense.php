@@ -7,9 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class Expense extends Model
 {
+    use \App\Models\Concerns\Auditable;
     use HasFactory;
 
-    protected $guarded = [];
+    /** Explicit list: request data can never set other columns (BUGFIX_PLAN E4). */
+    protected $fillable = [
+        'school_id', 'title', 'category', 'amount', 'date', 'invoice_no', 'remarks', 'name',
+        'expense_head_id', 'school_bank_account_id', 'invoice_number', 'description', 'attachment', 'source_type', 'source_id',
+    ];
 
     public function head()
     {

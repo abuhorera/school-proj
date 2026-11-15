@@ -45,6 +45,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | One-Click Demo Logins
+    |--------------------------------------------------------------------------
+    |
+    | Enables the passwordless /demo-login/{role} route and its buttons.
+    | Defaults to on only in the "local" environment; never enable it in
+    | production.
+    |
+    */
+
+    'demo_login' => (bool) env('DEMO_LOGIN', env('APP_ENV', 'production') === 'local'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------
     |

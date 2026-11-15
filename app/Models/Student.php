@@ -77,8 +77,30 @@ class Student extends Model
         return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
+    public function class()
+    {
+        return $this->belongsTo(SchoolClass::class, 'class_id');
+    }
+
+    public function section()
+    {
+        return $this->belongsTo(Section::class, 'section_id');
+    }
+
+    protected $casts = [
+        'dob' => 'date',
+        'admission_date' => 'date',
+        'custom_fields' => 'array',
+        'opening_due_balance' => 'decimal:2',
+    ];
+
+    public function documents()
+    {
+        return $this->hasMany(StudentDocument::class);
+    }
+
     public function getFullNameAttribute()
     {
-        return trim("{$this->first_name} {$this->last_name}");
+        return trim("{$this->first_name} {$this->middle_name} {$this->last_name}");
     }
 }

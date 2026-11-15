@@ -14,6 +14,25 @@ class SurveySeeder extends Seeder
 {
     public function run(): void
     {
+        // This seeder builds six demo surveys together with their questions, responses and
+        // answers. Responses and answers are deliberately many per survey and are randomised,
+        // so there is no natural key to match them on — a second run can only duplicate them.
+        // The surveys themselves have fixed slugs, so one of those is the guard: if the demo
+        // content is already here, there is nothing to do. Re-create it by deleting the
+        // surveys with these slugs first.
+        if (Survey::whereIn('slug', [
+            'parent-satisfaction-term-1',
+            'teacher-evaluation-anonymous',
+            'monthly-wellbeing-pulse',
+            'community-feedback',
+            'nps-pulse-2026',
+            'annual-curriculum-review-2026',
+        ])->exists()) {
+            $this->command?->getOutput()->writeln('  <comment>Demo surveys already present — skipped.</comment>');
+
+            return;
+        }
+
         // 1. Parent Satisfaction (Term 1)
         $s1 = Survey::create([
             'school_id' => 1,

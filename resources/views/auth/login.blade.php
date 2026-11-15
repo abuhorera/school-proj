@@ -76,6 +76,7 @@
         </div>
 
         <!-- 1-Click Demo Profiles (Matching the official demo login screen) -->
+        @if (config('app.demo_login'))
         <div class="space-y-3">
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 text-center">
                 Explore Instant Demo Logins
@@ -130,6 +131,7 @@
                 </div>
             </a>
         </div>
+        @endif
 
     </div>
 

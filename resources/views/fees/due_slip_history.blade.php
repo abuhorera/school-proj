@@ -11,8 +11,8 @@
                 <i class="fa-solid fa-clock-rotate-left"></i>
                 <span>Historical Due Records</span>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Due Slip History & Archive</h1>
-            <p class="text-xs text-slate-500 mt-1">Archive of all generated fee due reminder slips with reprint and messaging logs.</p>
+            <h1 class="text-2xl font-bold text-slate-800">Due Slip History &amp; Archive</h1>
+            <p class="text-xs text-slate-500 mt-1">Every generated due slip. Reprint shows the amounts as they were when the slip was made.</p>
         </div>
         <a href="{{ route('fees.due-slips') }}" class="bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center space-x-1.5">
             <i class="fa-solid fa-plus"></i>
@@ -20,60 +20,62 @@
         </a>
     </div>
 
-    <!-- History Table (Exact match to demo) -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <h3 class="font-bold text-sm text-slate-800">Archived Monthly Due Slips (Total: {{ $history->count() }})</h3>
-            <span class="text-xs text-slate-500">Filter by Month & Class</span>
+        <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <h3 class="font-bold text-sm text-slate-800">Archived Due Slips (Total: {{ $history->total() }})</h3>
+            <form method="GET" action="{{ route('fees.due-slips-history') }}" class="flex items-center space-x-2 text-xs">
+                <select name="month" class="border border-slate-300 rounded-lg p-1.5 bg-white" onchange="this.form.submit()">
+                    <option value="">All months</option>
+                    @foreach($months as $m)<option value="{{ $m }}" {{ request('month') === $m ? 'selected' : '' }}>{{ $m }}</option>@endforeach
+                </select>
+            </form>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
                 <thead class="bg-slate-100 text-slate-600 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200">
                     <tr>
-                        <th class="py-3 px-4">#</th>
                         <th class="py-3 px-4">Slip Code</th>
                         <th class="py-3 px-4">Student</th>
-                        <th class="py-3 px-4">Admission No</th>
-                        <th class="py-3 px-4">Class & Section</th>
+                        <th class="py-3 px-4">Class &amp; Section</th>
                         <th class="py-3 px-4">Month</th>
-                        <th class="py-3 px-4 text-right">Previous Due</th>
-                        <th class="py-3 px-4 text-right">Current Due</th>
+                        <th class="py-3 px-4">Basis</th>
+                        <th class="py-3 px-4 text-right">Arrears</th>
+                        <th class="py-3 px-4 text-right">This Month</th>
                         <th class="py-3 px-4 text-right">Total Due</th>
                         <th class="py-3 px-4">Generated On</th>
                         <th class="py-3 px-4 text-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @forelse($history as $idx => $h)
+                    @forelse($history as $h)
                     <tr class="hover:bg-slate-50 transition">
-                        <td class="py-3 px-4 font-semibold text-slate-400">{{ $idx + 1 }}</td>
                         <td class="py-3 px-4 font-mono font-bold text-amber-700">{{ $h->slip_code }}</td>
-                        <td class="py-3 px-4 font-bold text-slate-800">{{ $h->first_name }} {{ $h->last_name }}</td>
-                        <td class="py-3 px-4 font-mono text-slate-600">{{ $h->admission_no }}</td>
-                        <td class="py-3 px-4 text-slate-700">Class 10-A</td>
-                        <td class="py-3 px-4">
-                            <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-semibold">
-                                {{ $h->month }}
-                            </span>
-                        </td>
+                        <td class="py-3 px-4 font-bold text-slate-800">{{ $h->student?->first_name }} {{ $h->student?->last_name }} <span class="font-mono font-normal text-slate-400">{{ $h->student?->admission_no }}</span></td>
+                        <td class="py-3 px-4 text-slate-700">{{ $h->student?->latestEnrollment?->schoolClass?->name ?? '—' }} {{ $h->student?->latestEnrollment?->section?->name }}</td>
+                        <td class="py-3 px-4"><span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-semibold">{{ $h->month }}</span></td>
+                        <td class="py-3 px-4 text-slate-600">{{ $h->basis }}</td>
                         <td class="py-3 px-4 text-right text-slate-600 font-medium">₹{{ number_format($h->previous_due, 2) }}</td>
                         <td class="py-3 px-4 text-right text-slate-600 font-medium">₹{{ number_format($h->current_due, 2) }}</td>
                         <td class="py-3 px-4 text-right font-bold text-red-600">₹{{ number_format($h->total_due, 2) }}</td>
-                        <td class="py-3 px-4 text-slate-500 font-mono">{{ $h->generated_on }}</td>
-                        <td class="py-3 px-4 text-right">
-                            <button onclick="alert('Reprinting due slip for {{ $h->first_name }}')" class="text-blue-600 hover:text-blue-800 font-semibold mr-2">Reprint</button>
-                            <button onclick="alert('WhatsApp reminder sent to parents!')" class="text-emerald-600 hover:text-emerald-800 font-semibold">WhatsApp</button>
+                        <td class="py-3 px-4 text-slate-500 font-mono">{{ $h->generated_on?->format('Y-m-d') }}</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">
+                            <a href="{{ route('fees.due-slips.print', ['ids' => $h->id]) }}" class="text-blue-600 hover:text-blue-800 font-semibold mr-2">Reprint</a>
+                            <form action="{{ route('fees.reminders') }}" method="POST" class="inline">
+                                @csrf
+                                <input type="hidden" name="student_ids[]" value="{{ $h->student_id }}">
+                                <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold" title="Queues a reminder; sent once a WhatsApp provider is connected">Remind</button>
+                            </form>
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="11" class="text-center py-6 text-slate-400">No due slip generation history yet.</td>
+                        <td colspan="10" class="text-center py-6 text-slate-400">No due slips have been generated yet.</td>
                     </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+        @if($history->hasPages())<div class="px-5 py-3 border-t border-slate-100 text-xs">{{ $history->links() }}</div>@endif
     </div>
 </div>
 @endsection
-

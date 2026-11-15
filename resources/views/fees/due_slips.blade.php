@@ -8,113 +8,106 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
             <div class="text-xs font-semibold text-amber-600 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
-                <i class="fa-solid fa-envelope-open-text"></i>
-                <span>Parent Fee Notification Slips</span>
+                <i class="fa-solid fa-file-invoice"></i>
+                <span>Monthly Billing</span>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Generate Monthly Due Slips</h1>
-            <p class="text-xs text-slate-500 mt-1">Generate 2-per-page printable fee reminder slips to distribute to students for parent payment intimation.</p>
+            <h1 class="text-2xl font-bold text-slate-800">Generate Fee Due Slips</h1>
+            <p class="text-xs text-slate-500 mt-1">One slip per student with what is unpaid: arrears (due before the month) and fees due in the month. Slips are saved and can be reprinted.</p>
         </div>
-        <div class="flex items-center space-x-2">
-            <button onclick="window.print()" class="bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center space-x-1.5">
-                <i class="fa-solid fa-print"></i>
-                <span>Print Batch Due Slips</span>
-            </button>
-            <a href="{{ route('fees.due-slips-history') }}" class="bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center space-x-1.5">
-                <i class="fa-solid fa-clock-rotate-left"></i>
-                <span>Due Slip History</span>
-            </a>
-        </div>
+        <a href="{{ route('fees.due-slips-history') }}" class="bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center space-x-1.5">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            <span>Due Slip History</span>
+        </a>
     </div>
 
-    <!-- Filter Parameters -->
+    @if($errors->any())
+        <div class="rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs px-4 py-2">{{ $errors->first() }}</div>
+    @endif
+
+    <!-- Filter Parameters (changing them reloads the preview below) -->
     <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+        <form action="{{ route('fees.due-slips') }}" method="GET" id="slipFilter" class="grid grid-cols-1 md:grid-cols-5 gap-4 text-xs">
             <div>
-                <label class="block font-bold text-slate-700 mb-1">Billing Month</label>
-                <select class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
-                    <option selected>November 2026</option>
-                    <option>December 2026</option>
-                    <option>January 2027</option>
-                </select>
+                <label class="block font-bold text-slate-700 mb-1" for="slipMonth">Billing Month</label>
+                <input type="month" id="slipMonth" name="month" value="{{ $month->format('Y-m') }}" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
             </div>
             <div>
                 <label class="block font-bold text-slate-700 mb-1">Class</label>
-                <select class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
-                    <option value="">All Classes (Nursery - 10)</option>
+                <select name="class_id" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
+                    <option value="">All Classes</option>
                     @foreach($classes as $c)
-                        <option value="{{ $c->id }}" {{ $c->name == 'Class 10' ? 'selected' : '' }}>{{ $c->name }}</option>
+                        <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
                     @endforeach
                 </select>
             </div>
             <div>
-                <label class="block font-bold text-slate-700 mb-1">Due Slip Basis</label>
-                <select class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
-                    <option selected>Monthly Fee + Arrears</option>
-                    <option>Arrears Only</option>
-                    <option>Current Cycle Only</option>
+                <label class="block font-bold text-slate-700 mb-1">Slip Basis</label>
+                <select name="basis" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
+                    <option value="both" {{ $basis === 'both' ? 'selected' : '' }}>Fees due this month + arrears</option>
+                    <option value="arrears" {{ $basis === 'arrears' ? 'selected' : '' }}>Arrears only</option>
+                    <option value="current" {{ $basis === 'current' ? 'selected' : '' }}>This month only</option>
                 </select>
             </div>
-            <div class="flex items-end">
-                <button onclick="alert('8 Due Slips generated for Class 10')" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 px-4 rounded-lg shadow-sm transition">
-                    Generate Batch Slips
-                </button>
+            <div>
+                <label class="block font-bold text-slate-700 mb-1" for="slipPayBy">Pay By</label>
+                <input type="date" id="slipPayBy" name="pay_by" value="{{ $payBy->toDateString() }}" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
             </div>
-        </div>
+            <div class="flex items-end">
+                <button type="submit" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 px-4 rounded-lg border border-slate-300 transition">Preview</button>
+            </div>
+        </form>
     </div>
 
-    <!-- Printable Due Slips 2-Column Grid (Simulating 2-per-page format) -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-        @foreach($students as $idx => $st)
-        @php
-            $prevDue = ($idx % 2 == 0) ? 3500 : 0;
-            $curDue = 12500;
-            $totDue = $prevDue + $curDue;
-        @endphp
-        <div class="bg-white rounded-xl border-2 border-dashed border-slate-300 p-5 shadow-sm space-y-3">
-            <!-- Header -->
-            <div class="flex items-center justify-between pb-3 border-b border-slate-200">
-                <div>
-                    <h4 class="font-bold text-xs uppercase tracking-wider text-slate-800">{{ $school->name ?? 'YUG INTERNATIONAL SCHOOL' }}</h4>
-                    <span class="text-[10px] text-amber-600 font-bold uppercase">Monthly Fee Due Slip • November 2026</span>
-                </div>
-                <div class="text-right">
-                    <span class="text-[9px] font-mono text-slate-400">Slip Code</span>
-                    <div class="font-mono font-bold text-xs text-slate-800">DS-2026-11-{{ 100 + $idx }}</div>
-                </div>
-            </div>
-
-            <!-- Student Info -->
-            <div class="grid grid-cols-2 gap-2 text-xs">
-                <div>Student: <strong class="text-slate-800">{{ $st->first_name }} {{ $st->last_name }}</strong></div>
-                <div>Adm No: <strong class="font-mono text-slate-800">{{ $st->admission_no }}</strong></div>
-                <div>Class: <strong class="text-slate-800">Class 10 - Section A</strong></div>
-                <div>Roll No: <strong class="text-slate-800">{{ 100 + $idx }}</strong></div>
-            </div>
-
-            <!-- Financial Table -->
-            <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200 text-xs space-y-1">
-                <div class="flex justify-between text-slate-600">
-                    <span>Previous Outstanding Arrears:</span>
-                    <span class="font-semibold text-slate-800">₹{{ number_format($prevDue, 2) }}</span>
-                </div>
-                <div class="flex justify-between text-slate-600">
-                    <span>Current Month Tuition & Labs:</span>
-                    <span class="font-semibold text-slate-800">₹{{ number_format($curDue, 2) }}</span>
-                </div>
-                <div class="pt-1.5 border-t border-slate-200 flex justify-between font-bold text-slate-800">
-                    <span class="text-red-600">Total Net Payable by 15-Nov-2026:</span>
-                    <span class="text-red-600 font-extrabold">₹{{ number_format($totDue, 2) }}</span>
-                </div>
-            </div>
-
-            <!-- Instructions -->
-            <div class="text-[10px] text-slate-400 flex items-center justify-between pt-1">
-                <span>Please deposit fees via UPI QR or at school cash counter before due date.</span>
-                <span class="font-bold text-slate-700">Principal Signature</span>
-            </div>
+    <!-- Preview + generate -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <h3 class="font-bold text-sm text-slate-800">
+                {{ $preview->count() }} student(s) to bill for {{ $month->format('F Y') }}
+                <span class="text-slate-400 font-normal">· total ₹{{ number_format($preview->sum(fn ($r) => $r['slip']['total']), 2) }}</span>
+            </h3>
+            @if($preview->count())
+                <form action="{{ route('fees.due-slips.generate') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="month" value="{{ $month->format('Y-m') }}">
+                    <input type="hidden" name="class_id" value="{{ request('class_id') }}">
+                    <input type="hidden" name="basis" value="{{ $basis }}">
+                    <input type="hidden" name="pay_by" value="{{ $payBy->toDateString() }}">
+                    <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-4 py-2 rounded-lg shadow-sm">
+                        Generate &amp; Print {{ $preview->count() }} Slip(s)
+                    </button>
+                </form>
+            @endif
         </div>
-        @endforeach
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-100 text-slate-600 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200">
+                    <tr>
+                        <th class="py-3 px-4">Student</th>
+                        <th class="py-3 px-4">Class</th>
+                        <th class="py-3 px-4 text-right">Arrears</th>
+                        <th class="py-3 px-4 text-right">This Month</th>
+                        <th class="py-3 px-4 text-right">Total</th>
+                        <th class="py-3 px-4">Slip</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse($preview->take(100) as $row)
+                        @php $st = $row['student']; @endphp
+                        <tr>
+                            <td class="py-2.5 px-4 font-bold text-slate-800">{{ $st->first_name }} {{ $st->last_name }} <span class="font-mono font-normal text-slate-400">{{ $st->admission_no }}</span></td>
+                            <td class="py-2.5 px-4 text-slate-600">{{ $st->latestEnrollment?->schoolClass?->name ?? '—' }} {{ $st->latestEnrollment?->section?->name }}</td>
+                            <td class="py-2.5 px-4 text-right font-mono">₹{{ number_format($row['slip']['previous'], 2) }}</td>
+                            <td class="py-2.5 px-4 text-right font-mono">₹{{ number_format($row['slip']['current'], 2) }}</td>
+                            <td class="py-2.5 px-4 text-right font-mono font-bold text-red-600">₹{{ number_format($row['slip']['total'], 2) }}</td>
+                            <td class="py-2.5 px-4 text-slate-500 font-mono">{{ $existing[$st->id] ?? 'new' }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" class="text-center py-8 text-slate-400">Nobody has anything due for {{ $month->format('F Y') }} with these filters.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+            @if($preview->count() > 100)<div class="px-5 py-2 text-xs text-slate-400">Showing the first 100; all {{ $preview->count() }} are generated.</div>@endif
+        </div>
     </div>
 </div>
 @endsection
-

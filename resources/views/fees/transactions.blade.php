@@ -19,10 +19,12 @@
                 <i class="fa-solid fa-print"></i>
                 <span>Print Ledger</span>
             </button>
-            <button onclick="alert('Exporting transactions to Excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center space-x-1.5">
-                <i class="fa-solid fa-file-excel"></i>
-                <span>Export Excel</span>
-            </button>
+            @can('fees.reports')
+            <a href="{{ route('fees.reports.export', ['key' => 'receipts', 'from' => request('from', now()->startOfMonth()->toDateString()), 'to' => request('to', now()->toDateString()), 'mode' => request('mode')]) }}" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs px-3 py-2 rounded-lg shadow-sm transition flex items-center space-x-1.5" title="Receipts of this month as a CSV file (opens in Excel). Use Fee Reports to change the period.">
+                <i class="fa-solid fa-file-csv"></i>
+                <span>Export CSV</span>
+            </a>
+            @endcan
         </div>
     </div>
 
@@ -66,7 +68,6 @@
                         <th class="py-3 px-4">Student</th>
                         <th class="py-3 px-4">Payment Mode</th>
                         <th class="py-3 px-4 text-right">Amount</th>
-                        <th class="py-3 px-4 text-right">Gateway Charge</th>
                         <th class="py-3 px-4 text-right">Total Paid</th>
                         <th class="py-3 px-4">Status</th>
                         <th class="py-3 px-4">Date</th>
@@ -75,7 +76,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($payments as $idx => $p)
-                    <tr class="hover:bg-slate-50 transition">
+                    <tr class="hover:bg-slate-50 transition {{ $p->isVoided() ? 'opacity-60 line-through' : '' }}">
                         <td class="py-3 px-4 font-semibold text-slate-400">{{ $idx + 1 }}</td>
                         <td class="py-3 px-4">
                             <span class="font-mono font-bold text-blue-600">{{ $p->invoice_no }}</span>
@@ -91,12 +92,17 @@
                             </span>
                         </td>
                         <td class="py-3 px-4 text-right font-semibold text-slate-800">₹{{ number_format($p->amount_paid, 2) }}</td>
-                        <td class="py-3 px-4 text-right text-slate-400">₹0.00</td>
                         <td class="py-3 px-4 text-right font-bold text-emerald-600">₹{{ number_format($p->amount_paid, 2) }}</td>
                         <td class="py-3 px-4">
+                            @if($p->isVoided())
+                            <span class="bg-red-100 text-red-800 font-bold px-2 py-0.5 rounded-full text-[10px] inline-block" style="text-decoration: none;" title="{{ \App\Models\FeePayment::VOID_REASONS[$p->void_reason] ?? $p->void_reason }}">
+                                Void
+                            </span>
+                            @else
                             <span class="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full text-[10px]">
                                 Success
                             </span>
+                            @endif
                         </td>
                         <td class="py-3 px-4 text-slate-600 font-mono">{{ $p->payment_date }}</td>
                         <td class="py-3 px-4 text-right">

@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('flash_handled', '1')
 
 @section('content')
 <div class="px-4 py-3">
@@ -9,6 +10,14 @@
     <div class="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-800 text-sm rounded-xl flex items-center justify-between">
         <span><i class="fa-solid fa-circle-exclamation mr-2 text-rose-600"></i> {{ session('error') }}</span>
         <button onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-700">&times;</button>
+    </div>
+    @endif
+    @if($errors->any())
+    <div class="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-800 text-sm rounded-xl">
+        <i class="fa-solid fa-circle-exclamation mr-2 text-rose-600"></i> Sale not saved:
+        <ul class="list-disc pl-6 mt-1">
+            @foreach($errors->all() as $err)<li>{{ $err }}</li>@endforeach
+        </ul>
     </div>
     @endif
 

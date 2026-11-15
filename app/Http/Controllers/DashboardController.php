@@ -32,7 +32,7 @@ class DashboardController extends Controller
         $attendanceRate = $todayAttendanceCount > 0 ? round(($todayPresentCount / $todayAttendanceCount) * 100, 1) : 0;
 
         $collectedToday = FeePayment::whereDate('payment_date', $today)->sum('amount_paid');
-        $feesDue = StudentFeeAllocation::where('status', '!=', 'paid')->sum('final_amount');
+        $feesDue = StudentFeeAllocation::outstanding()->sum(\DB::raw(StudentFeeAllocation::balanceSql()));
         
         $totalAllocations = StudentFeeAllocation::sum('final_amount');
         $totalCollected = FeePayment::sum('amount_paid');

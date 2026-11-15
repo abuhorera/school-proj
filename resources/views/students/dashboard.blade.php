@@ -16,8 +16,8 @@
         </div>
         <div class="flex items-center space-x-2">
             <a href="{{ route('students.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs transition flex items-center space-x-1.5">
-                <i class="fa-solid fa-user-plus text-xs"></i>
-                <span>Admit New Student</span>
+                <i class="fa-solid fa-user-plus text-xs text-white"></i>
+                <span class="text-white font-bold">Admit New Student</span>
             </a>
             <a href="{{ route('students.face-search') }}" class="bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs transition flex items-center space-x-1.5">
                 <i class="fa-solid fa-camera text-xs"></i>

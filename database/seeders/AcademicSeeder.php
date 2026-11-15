@@ -22,14 +22,17 @@ class AcademicSeeder extends Seeder
         if (!$school) return;
 
         // 1. Academic Sessions
+        // is_current is set through makeCurrent(), which clears the flag on every other
+        // session first. Setting it here directly would make a second session current and
+        // is now refused by a unique index.
         $sCurrent = AcademicSession::updateOrCreate(
             ['name' => '2026-2027 (26-27)', 'school_id' => $school->id],
             [
                 'start_date' => '2026-04-01',
                 'end_date' => '2027-03-25',
-                'is_current' => true
             ]
         );
+        $sCurrent->makeCurrent();
 
         $sPast = AcademicSession::updateOrCreate(
             ['name' => '2025-2026 (25-26)', 'school_id' => $school->id],

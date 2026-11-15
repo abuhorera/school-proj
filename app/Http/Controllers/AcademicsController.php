@@ -106,26 +106,25 @@ class AcademicsController extends Controller
 
         $school = School::first();
 
-        if ($request->boolean('is_current')) {
-            AcademicSession::query()->update(['is_current' => 0]);
-        }
-
-        AcademicSession::create([
+        $session = AcademicSession::create([
             'school_id' => $school ? $school->id : 1,
             'name' => $request->name,
             'start_date' => $request->start_date,
             'end_date' => $request->end_date,
-            'is_current' => $request->boolean('is_current') ? 1 : 0,
+            'is_current' => 0,
         ]);
+
+        // makeCurrent() clears the flag on the others, so only one session is ever current.
+        if ($request->boolean('is_current')) {
+            $session->makeCurrent();
+        }
 
         return redirect()->route('academics.sessions')->with('success', "Academic Session '{$request->name}' created successfully.");
     }
 
     public function setCurrentSession($id)
     {
-        AcademicSession::query()->update(['is_current' => 0]);
-        $session = AcademicSession::findOrFail($id);
-        $session->update(['is_current' => 1]);
+        $session = AcademicSession::findOrFail($id)->makeCurrent();
 
         return redirect()->back()->with('success', "Active academic session switched to '{$session->name}'.");
     }
@@ -461,14 +460,17 @@ class AcademicsController extends Controller
 
     public function storeTimeSlot(Request $request)
     {
+        $school = School::first();
         $request->validate([
-            'name' => 'required|string|max:50',
+            'name' => [
+                'required', 'string', 'max:50',
+                \Illuminate\Validation\Rule::unique('time_slots', 'name')->where('school_id', $school ? $school->id : 1),
+            ],
             'start_time' => 'required',
             'end_time' => 'required',
             'sort_order' => 'nullable|integer',
-        ]);
+        ], [], ['name' => 'period name']);
 
-        $school = School::first();
         TimeSlot::create([
             'school_id' => $school ? $school->id : 1,
             'name' => $request->name,

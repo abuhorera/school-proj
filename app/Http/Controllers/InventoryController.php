@@ -18,6 +18,7 @@ use App\Models\Student;
 use App\Models\Staff;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Carbon\Carbon;
 
 class InventoryController extends Controller
@@ -144,7 +145,7 @@ class InventoryController extends Controller
                 'unit_cost' => $item->unit_price,
                 'total_cost' => $item->stock_quantity * $item->unit_price,
                 'date' => Carbon::today(),
-                'performed_by' => auth()->user()->name ?? 'school admin',
+                'performed_by' => auth()->user()->name,
                 'remarks' => 'Opening stock recorded on item creation',
             ]);
         }
@@ -319,7 +320,7 @@ class InventoryController extends Controller
             'unit_cost' => $unitCost,
             'total_cost' => $totalCost,
             'date' => $request->date,
-            'performed_by' => auth()->user()->name ?? 'school admin',
+            'performed_by' => auth()->user()->name,
             'remarks' => $request->description ?: 'Direct stock replenishment',
         ]);
 
@@ -367,7 +368,7 @@ class InventoryController extends Controller
             'unit_cost' => $item->unit_price,
             'total_cost' => $qty * $item->unit_price,
             'date' => Carbon::today(),
-            'performed_by' => auth()->user()->name ?? 'school admin',
+            'performed_by' => auth()->user()->name,
             'remarks' => "[{$request->reason}] " . ($request->notes ?: ''),
         ]);
 
@@ -463,88 +464,99 @@ class InventoryController extends Controller
         return view('inventory.pos_create', compact('items', 'suppliers', 'staffMembers', 'students'));
     }
 
-    public function posStore(Request $request)
+    public function posStore(\App\Http\Requests\Inventory\StoreInventorySaleRequest $request)
     {
-        $request->validate([
-            'billing_mode' => 'required|in:school,vendor',
-            'buyer_type' => 'required|string',
-            'payment_mode' => 'required|string',
-        ]);
-
-        $itemsJson = json_decode($request->cart_data, true);
-        if (empty($itemsJson) || !is_array($itemsJson)) {
-            return back()->with('error', 'Cart is empty! Please add at least one item.');
-        }
-
-        DB::beginTransaction();
-        try {
-            $invoiceNo = 'INV/POS/' . date('Y') . '/' . str_pad(InventorySale::count() + 1, 5, '0', STR_PAD_LEFT);
-            $subtotal = 0;
-            $taxTotal = 0;
-            $discountTotal = (float) ($request->discount_amount ?? 0);
-
-            $buyerName = $request->buyer_name ?: ($request->buyer_type === 'Walk-in' ? 'Walk-in Customer' : 'Student/Staff Buyer');
-
-            $sale = InventorySale::create([
-                'invoice_no' => $invoiceNo,
-                'customer_name' => $buyerName,
-                'customer_type' => $request->buyer_type,
-                'sale_date' => Carbon::today(),
-                'total_amount' => 0, // updated below
-                'payment_method' => $request->payment_mode,
-                'status' => 'Completed',
-                'notes' => $request->notes,
-                'billing_mode' => $request->billing_mode,
-                'vendor_id' => $request->billing_mode === 'vendor' ? $request->vendor_id : null,
-                'buyer_type' => $request->buyer_type,
-                'buyer_id' => $request->buyer_id,
-                'buyer_name' => $buyerName,
-                'discount_amount' => $discountTotal,
-                'payment_mode' => $request->payment_mode,
-                'payment_reference' => $request->payment_reference,
-            ]);
-
-            foreach ($itemsJson as $line) {
-                $item = InventoryItem::findOrFail($line['item_id']);
-                $qty = (int) $line['qty'];
-                $price = (float) $line['price'];
-                $lineTaxPercent = (float) ($line['tax'] ?? 0);
-                $lineTotal = $qty * $price;
-                $lineTax = ($lineTotal * $lineTaxPercent) / 100;
-
-                $subtotal += $lineTotal;
-                $taxTotal += $lineTax;
-
-                $item->decrement('stock_quantity', $qty);
-
-                InventorySaleItem::create([
-                    'inventory_sale_id' => $sale->id,
-                    'inventory_item_id' => $item->id,
-                    'item_name' => $item->name,
-                    'quantity' => $qty,
-                    'unit_price' => $price,
-                    'discount' => 0,
-                    'tax_percent' => $lineTaxPercent,
-                    'line_total' => $lineTotal + $lineTax,
-                ]);
+        // Cart: only item ids and quantities are taken from the browser.
+        $lines = [];
+        foreach ((array) json_decode($request->cart_data, true) as $line) {
+            $id = (int) ($line['item_id'] ?? 0);
+            $qty = $line['qty'] ?? 0;
+            if ($id <= 0 || !is_numeric($qty) || (int) $qty != $qty || (int) $qty < 1 || (int) $qty > 1000) {
+                return back()->withInput()->with('error', 'Each item needs a whole quantity from 1 to 1000.');
             }
-
-            $netAmount = max(0, ($subtotal + $taxTotal) - $discountTotal);
-
-            $sale->update([
-                'subtotal' => $subtotal,
-                'tax_amount' => $taxTotal,
-                'net_amount' => $netAmount,
-                'total_amount' => $netAmount,
-            ]);
-
-            DB::commit();
-            return redirect()->route('school.inventory.sales')->with('success', "Sale invoice {$invoiceNo} recorded successfully! Total: ₹" . number_format($netAmount, 2));
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()->with('error', 'Sale failed: ' . $e->getMessage());
+            $lines[$id] = ($lines[$id] ?? 0) + (int) $qty;
         }
+        if (!$lines) {
+            return back()->withInput()->with('error', 'Cart is empty! Please add at least one item.');
+        }
+
+        try {
+            $sale = DB::transaction(function () use ($request, $lines) {
+                $items = InventoryItem::whereIn('id', array_keys($lines))->lockForUpdate()->get()->keyBy('id');
+
+                $subtotal = 0.0;
+                foreach ($lines as $id => $qty) {
+                    $item = $items[$id] ?? null;
+                    if (!$item) {
+                        throw new \RuntimeException("Item #{$id} no longer exists.");
+                    }
+                    if ((int) $item->stock_quantity < $qty) {
+                        throw new \RuntimeException("Only {$item->stock_quantity} {$item->unit} of '{$item->name}' in stock.");
+                    }
+                    $subtotal += round($this->sellingPrice($item) * $qty, 2);
+                }
+                $subtotal = round($subtotal, 2);
+
+                $discount = round((float) ($request->discount_amount ?? 0), 2);
+                if ($discount > $subtotal) {
+                    throw new \RuntimeException('The discount is more than the bill.');
+                }
+                $net = round($subtotal - $discount, 2);
+                $buyerName = $request->buyer_name ?: ($request->buyer_type === 'Walk-in' ? 'Walk-in Customer' : 'Student/Staff Buyer');
+
+                $sale = InventorySale::create([
+                    'invoice_no' => 'INV/POS/PENDING/' . Str::random(8),
+                    'customer_name' => $buyerName,
+                    'customer_type' => $request->buyer_type,
+                    'sale_date' => Carbon::today(),
+                    'payment_method' => $request->payment_mode,
+                    'status' => 'Completed',
+                    'notes' => $request->notes,
+                    'billing_mode' => $request->billing_mode,
+                    'vendor_id' => $request->billing_mode === 'vendor' ? $request->vendor_id : null,
+                    'buyer_type' => $request->buyer_type,
+                    'buyer_id' => $request->buyer_id,
+                    'buyer_name' => $buyerName,
+                    'subtotal' => $subtotal,
+                    'discount_amount' => $discount,
+                    'tax_amount' => 0,
+                    'net_amount' => $net,
+                    'total_amount' => $net,
+                    'payment_mode' => $request->payment_mode,
+                    'payment_reference' => $request->payment_reference,
+                ]);
+                // Invoice number from the row id: unique without counting rows.
+                $sale->update(['invoice_no' => 'INV/POS/' . date('Y') . '/' . str_pad((string) $sale->id, 5, '0', STR_PAD_LEFT)]);
+
+                foreach ($lines as $id => $qty) {
+                    $item = $items[$id];
+                    $price = $this->sellingPrice($item);
+                    InventorySaleItem::create([
+                        'inventory_sale_id' => $sale->id,
+                        'inventory_item_id' => $item->id,
+                        'item_name' => $item->name,
+                        'quantity' => $qty,
+                        'unit_price' => $price,
+                        'discount' => 0,
+                        'tax_percent' => 0,
+                        'line_total' => round($price * $qty, 2),
+                    ]);
+                    $item->decrement('stock_quantity', $qty);
+                }
+
+                return $sale;
+            });
+        } catch (\RuntimeException $e) {
+            return back()->withInput()->with('error', 'Sale not saved: ' . $e->getMessage());
+        }
+
+        return redirect()->route('school.inventory.sales')->with('success', "Sale invoice {$sale->invoice_no} recorded successfully! Total: ₹" . number_format((float) $sale->net_amount, 2));
+    }
+
+    /** The price an item is sold at: its selling price, or its unit cost when none is set. */
+    private function sellingPrice(InventoryItem $item): float
+    {
+        return (float) ($item->selling_price > 0 ? $item->selling_price : $item->unit_price);
     }
 
     public function salesHistory(Request $request)
@@ -617,7 +629,7 @@ class InventoryController extends Controller
                 'subtotal' => 0,
                 'tax_amount' => 0,
                 'total_amount' => 0,
-                'created_by' => auth()->user()->name ?? 'school admin',
+                'created_by' => auth()->user()->name,
             ]);
 
             foreach ($request->items as $row) {
@@ -671,7 +683,7 @@ class InventoryController extends Controller
         $po = InventoryPurchaseOrder::findOrFail($id);
         $po->update([
             'status' => 'Approved',
-            'approved_by' => auth()->user()->name ?? 'school admin',
+            'approved_by' => auth()->user()->name,
             'approved_at' => Carbon::now(),
         ]);
 
@@ -714,7 +726,7 @@ class InventoryController extends Controller
                 'inventory_purchase_order_id' => $po->id,
                 'inventory_supplier_id' => $po->inventory_supplier_id,
                 'received_date' => Carbon::today(),
-                'received_by' => auth()->user()->name ?? 'school admin',
+                'received_by' => auth()->user()->name,
                 'notes' => $request->notes ?: 'Goods received against PO ' . $po->po_no,
             ]);
 
@@ -779,7 +791,7 @@ class InventoryController extends Controller
             'payment_mode' => $request->payment_mode,
             'reference_number' => $request->reference_number,
             'notes' => $request->notes,
-            'created_by' => auth()->user()->name ?? 'school admin',
+            'created_by' => auth()->user()->name,
         ]);
 
         return redirect()->route('school.inventory.supplier-payments')->with('success', 'Supplier payment logged successfully!');

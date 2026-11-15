@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Database\Seeders\Concerns\SeedsOnce;
 use App\Models\SchoolComplianceProfile;
 use App\Models\CompliancePack;
 use App\Models\ComplianceDocument;
@@ -14,8 +15,20 @@ use App\Models\Staff;
 
 class ComplianceSeeder extends Seeder
 {
+    use SeedsOnce;
+
     public function run(): void
     {
+        // The documents, findings, inspection items and calendar events are demo records with no
+        // natural key.
+        // Re-running would only pile up more of it, so stop if it is already here;
+        // delete the rows to rebuild it.
+        if ($this->alreadySeeded('compliance_documents', ['school_id' => 1])) {
+            $this->command?->getOutput()->writeln('  <comment>ComplianceSeeder demo data already present — skipped.</comment>');
+
+            return;
+        }
+
         // 1. School Compliance Profile
         SchoolComplianceProfile::updateOrCreate(
             ['school_id' => 1],

@@ -290,7 +290,7 @@ class LeadController extends Controller
         if (!empty($validated['notes']) || !empty($validated['follow_up_date'])) {
             LeadFollowup::create([
                 'lead_id' => $lead->id,
-                'user_id' => Auth::id() ?? 1,
+                'user_id' => Auth::id(),
                 'follow_up_date' => Carbon::now()->toDateString(),
                 'type' => 'Initial Enquiry',
                 'response_notes' => $validated['notes'] ?? 'Lead received and logged in system.',
@@ -333,7 +333,7 @@ class LeadController extends Controller
         $notes = $request->input('notes', "Moved stage from '{$oldStageName}' to '{$stage->name}'");
         LeadFollowup::create([
             'lead_id' => $lead->id,
-            'user_id' => Auth::id() ?? 1,
+            'user_id' => Auth::id(),
             'follow_up_date' => Carbon::now()->toDateString(),
             'type' => 'Stage Transition',
             'response_notes' => $notes,
@@ -367,7 +367,7 @@ class LeadController extends Controller
 
         LeadFollowup::create([
             'lead_id' => $lead->id,
-            'user_id' => Auth::id() ?? 1,
+            'user_id' => Auth::id(),
             'follow_up_date' => Carbon::now()->toDateString(),
             'type' => $validated['type'],
             'response_notes' => $validated['response_notes'],

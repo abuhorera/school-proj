@@ -10,6 +10,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
+    use \App\Models\Concerns\Auditable;
     use HasApiTokens, HasFactory, Notifiable;
 
     /**
@@ -41,4 +42,23 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
     ];
+
+    /**
+     * New accounts get the least-privileged role. (The column's database default
+     * is SCHOOL_ADMIN, which would make every new account an admin.)
+     */
+    protected $attributes = [
+        'role' => 'TEACHER',
+    ];
+
+    /** Role key as used in config/permissions.php, e.g. "ACCOUNTANT". */
+    public function getRoleKeyAttribute(): string
+    {
+        return \App\Support\Permissions::normaliseRole($this->role);
+    }
+
+    public function getRoleLabelAttribute(): string
+    {
+        return config('permissions.labels.' . $this->role_key, $this->role_key);
+    }
 }

@@ -28,13 +28,15 @@ class AccountsController extends Controller
         $endOfMonth = Carbon::now()->endOfMonth()->format('Y-m-d');
 
         // Today collection (Fee payments + Incomes today)
-        $todayFees = FeePayment::whereDate('payment_date', $today)->sum('amount_paid');
+        // Receipts posted to Accounts are already in the incomes; only unposted (older) ones are added.
+        $todayFees = FeePayment::whereNull('accounts_posted_at')->whereDate('payment_date', $today)->sum('amount_paid');
         $todayIncomes = Income::whereDate('date', $today)->sum('amount');
         $todayCollection = $todayFees + $todayIncomes;
 
         // This Month Income (Fees + other income)
-        $monthFees = FeePayment::whereBetween('payment_date', [$startOfMonth, $endOfMonth])->sum('amount_paid');
-        $monthOtherIncome = Income::whereBetween('date', [$startOfMonth, $endOfMonth])->sum('amount');
+        $monthFees = FeePayment::whereNull('accounts_posted_at')->whereBetween('payment_date', [$startOfMonth, $endOfMonth])->sum('amount_paid')
+            + Income::where('source_type', 'fee_payment')->whereBetween('date', [$startOfMonth, $endOfMonth])->sum('amount');
+        $monthOtherIncome = Income::whereNull('source_type')->whereBetween('date', [$startOfMonth, $endOfMonth])->sum('amount');
         $monthIncome = $monthFees + $monthOtherIncome;
 
         // This Month Expense
@@ -43,7 +45,9 @@ class AccountsController extends Controller
         // Total Cash & Bank live ledger balance
         $totalBank = BankAccount::sum('current_balance');
         $pettyCash = 45000.00;
-        $totalCashAndBank = $totalBank + $pettyCash;
+        // Fee cash taken at the counter and not yet banked is still money the school holds.
+        $feeCashToBank = max(0.0, app(\App\Services\Fees\BankDepositService::class)->cashToBank());
+        $totalCashAndBank = $totalBank + $pettyCash + $feeCashToBank;
 
         // 2. Recent Vouchers (Combines Fee receipts, Other Incomes, and Expenses)
         $recentIncomes = Income::with('incomeHead')->orderBy('date', 'desc')->limit(6)->get()->map(function ($item) {
@@ -70,7 +74,7 @@ class AccountsController extends Controller
             ];
         });
 
-        $recentFees = FeePayment::with('student')->orderBy('payment_date', 'desc')->limit(6)->get()->map(function ($item) {
+        $recentFees = FeePayment::with('student')->whereNull('accounts_posted_at')->orderBy('payment_date', 'desc')->limit(6)->get()->map(function ($item) {
             return (object)[
                 'type' => 'Fee Receipt',
                 'voucher' => $item->invoice_no,
@@ -143,49 +147,44 @@ class AccountsController extends Controller
         return view('accounts.incomes.create', compact('school', 'heads', 'bankAccounts'));
     }
 
-    public function storeIncome(Request $request)
+    public function storeIncome(\App\Http\Requests\Accounts\StoreIncomeRequest $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'income_head_id' => 'required|exists:income_heads,id',
-            'date' => 'required|date',
-            'amount' => 'required|numeric|min:1',
-            'invoice_number' => 'nullable|string',
-            'school_bank_account_id' => 'nullable|exists:bank_accounts,id',
-            'description' => 'nullable|string',
-        ]);
+        $income = DB::transaction(function () use ($request) {
+            $school = School::first();
+            $inv = $request->invoice_number ?: ('INC-' . date('Y') . '-' . strtoupper(substr(uniqid(), -5)));
 
-        $school = School::first();
-        $inv = $request->invoice_number ?: ('INC-' . date('Y') . '-' . strtoupper(substr(uniqid(), -5)));
+            $income = Income::create([
+                'school_id' => $school->id ?? 1,
+                'name' => $request->name,
+                'income_head_id' => $request->income_head_id,
+                'date' => $request->date,
+                'amount' => round((float) $request->amount, 2),
+                'invoice_no' => $inv,
+                'invoice_number' => $inv,
+                'school_bank_account_id' => $request->school_bank_account_id,
+                'description' => $request->description,
+                'note' => $request->description,
+                'payment_method' => $request->school_bank_account_id ? 'Bank Transfer' : 'Cash',
+            ]);
 
-        $income = Income::create([
-            'school_id' => $school->id ?? 1,
-            'name' => $request->name,
-            'income_head_id' => $request->income_head_id,
-            'date' => $request->date,
-            'amount' => $request->amount,
-            'invoice_no' => $inv,
-            'invoice_number' => $inv,
-            'school_bank_account_id' => $request->school_bank_account_id,
-            'description' => $request->description,
-            'note' => $request->description,
-            'payment_method' => $request->school_bank_account_id ? 'Bank Transfer' : 'Cash',
-        ]);
+            $this->moveBankBalance($income->school_bank_account_id, (float) $income->amount);
 
-        if ($request->filled('school_bank_account_id')) {
-            BankAccount::where('id', $request->school_bank_account_id)->increment('current_balance', $request->amount);
-        }
+            return $income;
+        });
 
-        return redirect()->route('accounts.incomes.index')->with('success', 'Income entry #' . $inv . ' recorded successfully!');
+        return redirect()->route('accounts.incomes.index')->with('success', 'Income entry #' . $income->invoice_no . ' recorded successfully!');
     }
 
     public function destroyIncome($id)
     {
-        $income = Income::findOrFail($id);
-        if ($income->school_bank_account_id) {
-            BankAccount::where('id', $income->school_bank_account_id)->decrement('current_balance', $income->amount);
-        }
-        $income->delete();
+        DB::transaction(function () use ($id) {
+            $income = Income::lockForUpdate()->findOrFail($id);
+            if ($income->source_type) {
+                abort(422, 'This income was posted by a fee receipt. Revert the receipt in Fees instead of deleting it here.');
+            }
+            $this->moveBankBalance($income->school_bank_account_id, -(float) $income->amount);
+            $income->delete();
+        });
 
         return redirect()->back()->with('success', 'Income record deleted successfully.');
     }
@@ -239,54 +238,64 @@ class AccountsController extends Controller
         return view('accounts.expenses.create', compact('school', 'heads', 'bankAccounts'));
     }
 
-    public function storeExpense(Request $request)
+    public function storeExpense(\App\Http\Requests\Accounts\StoreExpenseRequest $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'expense_head_id' => 'required|exists:expense_heads,id',
-            'date' => 'required|date',
-            'amount' => 'required|numeric|min:1',
-            'invoice_number' => 'nullable|string',
-            'school_bank_account_id' => 'nullable|exists:bank_accounts,id',
-            'description' => 'nullable|string',
-        ]);
+        $expense = DB::transaction(function () use ($request) {
+            $school = School::first();
+            $inv = $request->invoice_number ?: ('EXP-' . date('Y') . '-' . strtoupper(substr(uniqid(), -5)));
+            $head = ExpenseHead::find($request->expense_head_id);
 
-        $school = School::first();
-        $inv = $request->invoice_number ?: ('EXP-' . date('Y') . '-' . strtoupper(substr(uniqid(), -5)));
+            $expense = Expense::create([
+                'school_id' => $school->id ?? 1,
+                'name' => $request->name,
+                'title' => $request->name,
+                'expense_head_id' => $request->expense_head_id,
+                'category' => $head ? $head->name : 'General',
+                'date' => $request->date,
+                'amount' => round((float) $request->amount, 2),
+                'invoice_no' => $inv,
+                'invoice_number' => $inv,
+                'school_bank_account_id' => $request->school_bank_account_id,
+                'description' => $request->description,
+                'remarks' => $request->description,
+            ]);
 
-        $head = ExpenseHead::find($request->expense_head_id);
+            $this->moveBankBalance($expense->school_bank_account_id, -(float) $expense->amount);
 
-        $expense = Expense::create([
-            'school_id' => $school->id ?? 1,
-            'name' => $request->name,
-            'title' => $request->name,
-            'expense_head_id' => $request->expense_head_id,
-            'category' => $head ? $head->name : 'General',
-            'date' => $request->date,
-            'amount' => $request->amount,
-            'invoice_no' => $inv,
-            'invoice_number' => $inv,
-            'school_bank_account_id' => $request->school_bank_account_id,
-            'description' => $request->description,
-            'remarks' => $request->description,
-        ]);
+            return $expense;
+        });
 
-        if ($request->filled('school_bank_account_id')) {
-            BankAccount::where('id', $request->school_bank_account_id)->decrement('current_balance', $request->amount);
-        }
-
-        return redirect()->route('accounts.expenses.index')->with('success', 'Expense voucher #' . $inv . ' posted successfully!');
+        return redirect()->route('accounts.expenses.index')->with('success', 'Expense voucher #' . $expense->invoice_no . ' posted successfully!');
     }
 
     public function destroyExpense($id)
     {
-        $expense = Expense::findOrFail($id);
-        if ($expense->school_bank_account_id) {
-            BankAccount::where('id', $expense->school_bank_account_id)->increment('current_balance', $expense->amount);
-        }
-        $expense->delete();
+        DB::transaction(function () use ($id) {
+            $expense = Expense::lockForUpdate()->findOrFail($id);
+            if ($expense->source_type) {
+                abort(422, 'This expense was recorded by a fee refund. Refunds cannot be deleted here.');
+            }
+            $this->moveBankBalance($expense->school_bank_account_id, (float) $expense->amount);
+            $expense->delete();
+        });
 
         return redirect()->back()->with('success', 'Expense voucher deleted successfully.');
+    }
+
+    /**
+     * Adds (or with a negative amount, takes) money from a bank account, with the
+     * row locked inside the caller's transaction. No-op without an account.
+     */
+    private function moveBankBalance($bankAccountId, float $amount): void
+    {
+        if (!$bankAccountId || $amount == 0.0) {
+            return;
+        }
+        $account = BankAccount::lockForUpdate()->find($bankAccountId);
+        if ($account) {
+            $account->current_balance = round((float) $account->current_balance + $amount, 2);
+            $account->save();
+        }
     }
 
     // =========================================================================
@@ -326,6 +335,10 @@ class AccountsController extends Controller
     public function destroyIncomeHead($id)
     {
         $head = IncomeHead::findOrFail($id);
+        $used = Income::where('income_head_id', $head->id)->count();
+        if ($used > 0) {
+            return redirect()->back()->with('error', "\"{$head->name}\" is used by {$used} income entries and cannot be deleted.");
+        }
         $head->delete();
 
         return redirect()->back()->with('success', 'Income head deleted.');
@@ -368,6 +381,10 @@ class AccountsController extends Controller
     public function destroyExpenseHead($id)
     {
         $head = ExpenseHead::findOrFail($id);
+        $used = Expense::where('expense_head_id', $head->id)->count();
+        if ($used > 0) {
+            return redirect()->back()->with('error', "\"{$head->name}\" is used by {$used} expenses and cannot be deleted.");
+        }
         $head->delete();
 
         return redirect()->back()->with('success', 'Expense head deleted.');
@@ -418,6 +435,13 @@ class AccountsController extends Controller
     public function destroyBankAccount($id)
     {
         $acc = BankAccount::findOrFail($id);
+
+        $entries = Income::where('school_bank_account_id', $acc->id)->count()
+            + Expense::where('school_bank_account_id', $acc->id)->count();
+        if ($entries > 0) {
+            return redirect()->back()->with('error', "{$acc->bank_name} has {$entries} income/expense entries posted to it and cannot be removed. Move or delete those entries first.");
+        }
+
         $acc->delete();
 
         return redirect()->back()->with('success', 'Bank account removed.');
@@ -445,7 +469,7 @@ class AccountsController extends Controller
         });
 
         // Fee payments for that date (Credit)
-        $fees = FeePayment::with('student')->whereDate('payment_date', $date)->get()->map(function ($fee) {
+        $fees = FeePayment::with('student')->whereNull('accounts_posted_at')->whereDate('payment_date', $date)->get()->map(function ($fee) {
             return (object)[
                 'date' => $fee->payment_date,
                 'voucher' => $fee->invoice_no,

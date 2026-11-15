@@ -7,9 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class BankAccount extends Model
 {
+    use \App\Models\Concerns\Auditable;
     use HasFactory;
 
-    protected $guarded = [];
+    /** Explicit list: request data can never set other columns (BUGFIX_PLAN E4). */
+    protected $fillable = [
+        'school_id', 'bank_name', 'account_name', 'account_number', 'ifsc_code', 'branch', 'current_balance',
+        'account_type', 'opening_balance',
+    ];
 
     public function incomes()
     {

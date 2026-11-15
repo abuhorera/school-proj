@@ -5,113 +5,117 @@
 @section('content')
 <div class="space-y-6">
     <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-            <div class="text-xs font-semibold text-indigo-600 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
-                <i class="fa-solid fa-file-invoice"></i>
-                <span>Bank Deposit Vouchers</span>
+    <div class="pb-4 border-b border-slate-200">
+        <div class="text-xs font-semibold text-indigo-600 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
+            <i class="fa-solid fa-file-invoice"></i>
+            <span>Bank Deposit Vouchers</span>
+        </div>
+        <h1 class="text-2xl font-bold text-slate-800">Fee Challan Management</h1>
+        <p class="text-xs text-slate-500 mt-1">A challan lets a parent pay unpaid fees at the school's bank. When the bank confirms, mark it paid here: that makes the fee receipt and lowers the dues.</p>
+    </div>
+
+    @if($errors->any())<div class="rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs px-4 py-2">{{ $errors->first() }}</div>@endif
+
+    @if(!$bankReady)
+        <div class="rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs px-4 py-3" id="bank-not-set">
+            <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+            No school bank account is set, so challans cannot be made. Add <code>FEE_CHALLAN_BANK_NAME</code> and <code>FEE_CHALLAN_BANK_ACCOUNT</code> to <code>.env</code>.
+        </div>
+    @endif
+    @if($waitingCount)
+        <div class="rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs px-4 py-3">
+            {{ $waitingCount }} challan(s) are marked paid but have no receipt. Use <strong>Post as receipt</strong>, <strong>Link</strong> or <strong>Settle</strong> on them below.
+        </div>
+    @endif
+
+    <!-- Generate -->
+    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <form action="{{ route('fees.challans.generate') }}" method="POST" class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs items-end">
+            @csrf
+            <div>
+                <label class="block font-bold text-slate-700 mb-1" for="chAdm">Student admission no</label>
+                <input id="chAdm" name="admission_no" required value="{{ old('admission_no') }}" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50 font-mono" placeholder="e.g. YISADM-001">
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Fee Challan Management</h1>
-            <p class="text-xs text-slate-500 mt-1">Generate 3-part bank deposit challans (School Copy, Bank Copy, Student Copy) for offline bank counter collection.</p>
-        </div>
-        <button onclick="alert('Generate batch challans modal open')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center space-x-2">
-            <i class="fa-solid fa-plus"></i>
-            <span>Generate New Challan</span>
-        </button>
+            <div>
+                <label class="block font-bold text-slate-700 mb-1" for="chDue">Valid until</label>
+                <input id="chDue" type="date" name="due_date" required value="{{ old('due_date', now()->addDays(10)->toDateString()) }}" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
+            </div>
+            <div class="text-slate-500">Covers all unpaid fees of the student. A fee with an open challan cannot get a second one.</div>
+            <div>
+                <button type="submit" {{ $bankReady ? '' : 'disabled' }} class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold py-2 px-4 rounded-lg shadow-sm">Generate Challan</button>
+            </div>
+        </form>
     </div>
 
-    <!-- Explanatory Cards (Exact match to demo) -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1.5">
-            <h4 class="font-bold text-sm text-slate-800 flex items-center space-x-1.5">
-                <i class="fa-solid fa-circle-question text-blue-500"></i>
-                <span>What is a Fee Challan?</span>
-            </h4>
-            <p class="text-slate-500 leading-relaxed">
-                A formal bank deposit voucher issued to parents to pay school fees directly at partnered bank branches (HDFC, SBI).
-            </p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1.5">
-            <h4 class="font-bold text-sm text-slate-800 flex items-center space-x-1.5">
-                <i class="fa-solid fa-layer-group text-emerald-500"></i>
-                <span>Three-Part Architecture</span>
-            </h4>
-            <p class="text-slate-500 leading-relaxed">
-                Contains three identical tear-off slips: <strong class="text-slate-700">Bank Copy</strong>, <strong class="text-slate-700">School Copy</strong>, and <strong class="text-slate-700">Student Copy</strong> with barcode verification.
-            </p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1.5">
-            <h4 class="font-bold text-sm text-slate-800 flex items-center space-x-1.5">
-                <i class="fa-solid fa-rotate text-purple-500"></i>
-                <span>Automatic Reconciliation</span>
-            </h4>
-            <p class="text-slate-500 leading-relaxed">
-                Once paid at the bank teller, the bank sends an electronic MIS file that auto-reconciles student ledgers without manual receipt entry.
-            </p>
-        </div>
-    </div>
-
-    <!-- Challans Table (Exact match to demo) -->
+    <!-- Table -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <h3 class="font-bold text-sm text-slate-800">Generated Bank Challans</h3>
-            <span class="text-xs text-slate-500">Session: 2026-27</span>
-        </div>
+        <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200"><h3 class="font-bold text-sm text-slate-800">Challans</h3></div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
                 <thead class="bg-slate-100 text-slate-600 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200">
                     <tr>
-                        <th class="py-3 px-4">#</th>
                         <th class="py-3 px-4">Challan No</th>
                         <th class="py-3 px-4">Student</th>
-                        <th class="py-3 px-4">Admission No</th>
                         <th class="py-3 px-4">Class</th>
                         <th class="py-3 px-4">Type</th>
                         <th class="py-3 px-4 text-right">Amount</th>
-                        <th class="py-3 px-4">Due Date</th>
+                        <th class="py-3 px-4">Valid until</th>
                         <th class="py-3 px-4">Status</th>
-                        <th class="py-3 px-4 text-right">Actions</th>
+                        <th class="py-3 px-4">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @forelse($challans as $idx => $ch)
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="py-3 px-4 font-semibold text-slate-400">{{ $idx + 1 }}</td>
+                    @forelse($challans as $ch)
+                    <tr class="align-top hover:bg-slate-50 transition">
                         <td class="py-3 px-4 font-mono font-bold text-indigo-700">{{ $ch->challan_no }}</td>
-                        <td class="py-3 px-4 font-bold text-slate-800">{{ $ch->first_name }} {{ $ch->last_name }}</td>
-                        <td class="py-3 px-4 font-mono text-slate-600">{{ $ch->admission_no }}</td>
-                        <td class="py-3 px-4 text-slate-700 font-medium">Class 10-A</td>
-                        <td class="py-3 px-4">
-                            <span class="bg-slate-100 text-slate-700 font-semibold px-2 py-0.5 rounded text-[10px]">
-                                {{ $ch->challan_type }}
-                            </span>
-                        </td>
+                        <td class="py-3 px-4 font-bold text-slate-800">{{ $ch->student?->first_name }} {{ $ch->student?->last_name }}<div class="text-[10px] font-mono text-slate-400">{{ $ch->student?->admission_no }}</div></td>
+                        <td class="py-3 px-4 text-slate-700">{{ $ch->student?->latestEnrollment?->schoolClass?->name ?? '—' }} {{ $ch->student?->latestEnrollment?->section?->name }}</td>
+                        <td class="py-3 px-4"><span class="bg-slate-100 text-slate-700 font-semibold px-2 py-0.5 rounded text-[10px]">{{ $ch->challan_type }}</span></td>
                         <td class="py-3 px-4 text-right font-bold text-slate-800">₹{{ number_format($ch->amount, 2) }}</td>
-                        <td class="py-3 px-4 font-mono text-slate-600">{{ $ch->due_date }}</td>
+                        <td class="py-3 px-4 font-mono text-slate-600">{{ $ch->due_date?->format('d M Y') }}</td>
                         <td class="py-3 px-4">
-                            @if($ch->status == 'Paid')
-                                <span class="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full text-[10px]">
-                                    ● Paid (Bank Confirmed)
-                                </span>
-                            @else
-                                <span class="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full text-[10px]">
-                                    ● Pending at Bank
-                                </span>
-                            @endif
+                            @php $cls = ['Paid' => 'bg-emerald-100 text-emerald-800', 'Generated' => 'bg-amber-100 text-amber-800', 'Expired' => 'bg-slate-200 text-slate-700', 'Cancelled' => 'bg-red-100 text-red-800'][$ch->status] ?? 'bg-slate-100'; @endphp
+                            <span class="{{ $cls }} font-bold px-2 py-0.5 rounded-full text-[10px]">● {{ $ch->status }}</span>
+                            @if($ch->cancel_reason)<div class="text-[10px] text-slate-500">{{ $ch->cancel_reason }}</div>@endif
                         </td>
-                        <td class="py-3 px-4 text-right">
-                            <button onclick="alert('Printing 3-Part Bank Challan for {{ $ch->challan_no }} (HDFC Bank: {{ $ch->account_no }})')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-2.5 py-1 rounded text-[11px] shadow-sm inline-flex items-center space-x-1">
-                                <i class="fa-solid fa-print text-xs"></i>
-                                <span>Print 3-Part</span>
-                            </button>
+                        <td class="py-3 px-4 min-w-[280px]">
+                            <a href="{{ route('fees.challans.print', $ch->id) }}" class="text-indigo-600 font-bold hover:underline mr-2">Print 3-part</a>
+                            @if($ch->fee_payment_id)
+                                <a href="{{ route('fees.receipt', $ch->fee_payment_id) }}" class="text-emerald-700 font-bold hover:underline">Receipt {{ $ch->receipt?->invoice_no }}</a>
+                                @if($ch->receipt?->isVoided())<span class="text-red-600 font-bold"> (reverted)</span>@endif
+                            @elseif($ch->reconciled_at)
+                                <span class="font-bold text-slate-700">Settled outside the system</span><div class="text-[10px] text-slate-500">{{ $ch->reconciled_note }}</div>
+                            @elseif(in_array($ch->status, ['Generated', 'Expired']))
+                                <form action="{{ route('fees.challans.paid', $ch->id) }}" method="POST" class="mt-1.5 flex flex-wrap gap-1">@csrf
+                                    <input name="bank_reference" placeholder="Bank ref / UTR" class="border border-slate-300 rounded px-1.5 py-1 text-[10px] w-28">
+                                    <input type="date" name="paid_date" max="{{ now()->toDateString() }}" class="border border-slate-300 rounded px-1.5 py-1 text-[10px]">
+                                    <button class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded text-[10px]" title="The bank has confirmed the money. This makes the fee receipt.">Mark paid</button>
+                                </form>
+                                <form action="{{ route('fees.challans.cancel', $ch->id) }}" method="POST" class="mt-1 flex gap-1">@csrf
+                                    <input name="reason" required minlength="3" placeholder="Cancel: why?" class="border border-slate-300 rounded px-1.5 py-1 text-[10px] w-32">
+                                    <button class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-2 py-1 rounded text-[10px]">Cancel</button>
+                                </form>
+                            @elseif($ch->status === 'Paid')
+                                <span class="inline-block bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full text-[10px]">Needs posting</span>
+                                @if($ch->post_error)<div class="mt-1 text-[11px] text-red-600">{{ $ch->post_error }}</div>@endif
+                                <div class="mt-1.5 flex flex-wrap gap-1.5">
+                                    <form action="{{ route('fees.external.post', ['challan', $ch->id]) }}" method="POST">@csrf
+                                        <button class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded text-[10px]">Post as receipt</button>
+                                    </form>
+                                    <form action="{{ route('fees.external.link', ['challan', $ch->id]) }}" method="POST" class="flex gap-1">@csrf
+                                        <input name="invoice_no" required placeholder="Existing receipt no" class="border border-slate-300 rounded px-1.5 py-1 text-[10px] w-28">
+                                        <button class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-2 py-1 rounded text-[10px]">Link</button>
+                                    </form>
+                                    <form action="{{ route('fees.external.settle', ['challan', $ch->id]) }}" method="POST" class="flex gap-1">@csrf
+                                        <input name="note" required minlength="5" placeholder="Settled outside: why?" class="border border-slate-300 rounded px-1.5 py-1 text-[10px] w-36">
+                                        <button class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-2 py-1 rounded text-[10px]">Settle</button>
+                                    </form>
+                                </div>
+                            @endif
                         </td>
                     </tr>
                     @empty
-                    <tr>
-                        <td colspan="10" class="text-center py-6 text-slate-400">No challans generated yet.</td>
-                    </tr>
+                    <tr><td colspan="8" class="text-center py-6 text-slate-400">No challans generated yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -119,4 +123,3 @@
     </div>
 </div>
 @endsection
-

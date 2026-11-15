@@ -167,7 +167,9 @@ class HumanResourceSeeder extends Seeder
 
             // Seed Staff Attendance for today
             StaffAttendance::firstOrCreate(
-                ['staff_id' => $st->id, 'date' => Carbon::now()->toDateString()],
+                // A 'date' cast stores "Y-m-d H:i:s", so the lookup must bind the same shape.
+                // Passing the Carbon instance (not ->toDateString()) makes firstOrCreate match.
+                ['staff_id' => $st->id, 'date' => Carbon::now()->startOfDay()],
                 [
                     'school_id' => $schoolId,
                     'status' => 'P',
@@ -184,7 +186,7 @@ class HumanResourceSeeder extends Seeder
 
         if (count($staffList) >= 3 && $cl && $ml) {
             StaffLeave::firstOrCreate(
-                ['staff_id' => $staffList[2]->id, 'from_date' => Carbon::now()->addDays(2)->toDateString()],
+                ['staff_id' => $staffList[2]->id, 'from_date' => Carbon::now()->addDays(2)->startOfDay()],
                 [
                     'school_id' => $schoolId,
                     'leave_type_id' => $cl->id,
@@ -197,7 +199,7 @@ class HumanResourceSeeder extends Seeder
             );
 
             StaffLeave::firstOrCreate(
-                ['staff_id' => $staffList[3]->id, 'from_date' => Carbon::now()->subDays(5)->toDateString()],
+                ['staff_id' => $staffList[3]->id, 'from_date' => Carbon::now()->subDays(5)->startOfDay()],
                 [
                     'school_id' => $schoolId,
                     'leave_type_id' => $ml->id,

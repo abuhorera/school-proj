@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('flash_success_handled', '1')
 
 @section('content')
 <div class="container-fluid px-4 py-4 max-w-4xl mx-auto">

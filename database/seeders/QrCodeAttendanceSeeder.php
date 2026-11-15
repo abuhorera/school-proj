@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Database\Seeders\Concerns\SeedsOnce;
 use App\Models\QrAttendanceSetting;
 use App\Models\QrAttendanceScan;
 use App\Models\QrScanAudit;
@@ -11,11 +12,23 @@ use App\Models\Staff;
 
 class QrCodeAttendanceSeeder extends Seeder
 {
+    use SeedsOnce;
+
     /**
      * Run the database seeds.
      */
     public function run(): void
     {
+        // The gate-scan audit log is random by design (times, kiosks, outcomes), so it has no
+        // natural key to match on.
+        // Re-running would only pile up more of it, so stop if it is already here;
+        // delete the rows to rebuild it.
+        if ($this->alreadySeeded('qr_scan_audits', ['school_id' => 1])) {
+            $this->command?->getOutput()->writeln('  <comment>QrCodeAttendanceSeeder demo data already present — skipped.</comment>');
+
+            return;
+        }
+
         // 1. Settings
         QrAttendanceSetting::updateOrCreate(
             ['school_id' => 1],
@@ -32,7 +45,10 @@ class QrCodeAttendanceSeeder extends Seeder
 
         $students = Student::take(8)->get();
         $staffMembers = Staff::take(4)->get();
-        $today = now()->format('Y-m-d');
+        // The model casts `date`, which stores "Y-m-d H:i:s". Binding a bare "Y-m-d"
+        // string never matches that, so updateOrCreate would insert a second scan on
+        // every run. Bind the Carbon instance instead.
+        $today = now()->startOfDay();
 
         // 2. Student attendance scans today
         foreach ($students as $idx => $st) {

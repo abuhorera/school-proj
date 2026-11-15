@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('flash_success_handled', '1')
 
 @section('title', 'Payroll Management - Human Resource')
 

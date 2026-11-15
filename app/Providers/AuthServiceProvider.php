@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\Permissions;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 
@@ -25,6 +26,9 @@ class AuthServiceProvider extends ServiceProvider
     {
         $this->registerPolicies();
 
-        //
+        // Role-based abilities from config/permissions.php (BUGFIX_PLAN Phase 4).
+        foreach (Permissions::abilities() as $ability) {
+            Gate::define($ability, fn ($user) => Permissions::roleAllows($user->role, $ability));
+        }
     }
 }

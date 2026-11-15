@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('flash_success_handled', '1')
 
 @section('title', 'Candidate Answer Sheet - ' . ($attempt->student->first_name ?? 'Student'))
 

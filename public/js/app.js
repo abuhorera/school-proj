@@ -81,13 +81,7 @@ function filterSidebarMenu(query) {
     });
 }
 
-// 3. Mobile Sidebar Toggle
-function toggleSidebarCollapse() {
-    const sidebar = document.getElementById('main-sidebar');
-    if (sidebar) {
-        sidebar.classList.toggle('hidden');
-    }
-}
+// 3. Mobile Sidebar Toggle: lives in layouts/app.blade.php (it needs the phone/desktop split and the backdrop).
 
 // 4. Modal Open & Close Helpers
 function openModal(modalId) {

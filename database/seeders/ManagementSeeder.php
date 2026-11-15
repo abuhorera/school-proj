@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Database\Seeders\Concerns\SeedsOnce;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Subject;
@@ -12,44 +13,46 @@ use Carbon\Carbon;
 
 class ManagementSeeder extends Seeder
 {
+    use SeedsOnce;
+
     public function run()
     {
         $school = School::first();
         if (!$school) return;
 
         // 1. Income & Expense Heads
-        $ih1 = DB::table('income_heads')->insertGetId([
+        $ih1 = $this->onceId('income_heads', ['school_id', 'name'], [
             'school_id' => $school->id,
             'name' => 'Academic Fees & Tuition',
             'description' => 'Direct student quarterly collections',
             'created_at' => now(), 'updated_at' => now()
         ]);
-        $ih2 = DB::table('income_heads')->insertGetId([
+        $ih2 = $this->onceId('income_heads', ['school_id', 'name'], [
             'school_id' => $school->id,
             'name' => 'Transport Facility Charges',
             'description' => 'Bus and van commute fees',
             'created_at' => now(), 'updated_at' => now()
         ]);
-        $ih3 = DB::table('income_heads')->insertGetId([
+        $ih3 = $this->onceId('income_heads', ['school_id', 'name'], [
             'school_id' => $school->id,
             'name' => 'Bookstore & Uniform Sales',
             'description' => 'Counter sales of textbooks and kits',
             'created_at' => now(), 'updated_at' => now()
         ]);
 
-        $eh1 = DB::table('expense_heads')->insertGetId([
+        $eh1 = $this->onceId('expense_heads', ['school_id', 'name'], [
             'school_id' => $school->id,
             'name' => 'Staff Salaries & Wages',
             'description' => 'Monthly payroll of teaching and support staff',
             'created_at' => now(), 'updated_at' => now()
         ]);
-        $eh2 = DB::table('expense_heads')->insertGetId([
+        $eh2 = $this->onceId('expense_heads', ['school_id', 'name'], [
             'school_id' => $school->id,
             'name' => 'Electricity & Utilities',
             'description' => 'Power, water supply, and municipal bills',
             'created_at' => now(), 'updated_at' => now()
         ]);
-        $eh3 = DB::table('expense_heads')->insertGetId([
+        $eh3 = $this->onceId('expense_heads', ['school_id', 'name'], [
             'school_id' => $school->id,
             'name' => 'Laboratory Equipment & Consumables',
             'description' => 'Physics, chemistry, and biology supplies',
@@ -57,7 +60,7 @@ class ManagementSeeder extends Seeder
         ]);
 
         // Incomes
-        DB::table('incomes')->insert([
+        $this->onceEach('incomes', 'invoice_no', [
             [
                 'school_id' => $school->id,
                 'income_head_id' => $ih1,
@@ -83,7 +86,7 @@ class ManagementSeeder extends Seeder
         ]);
 
         // Bank Accounts
-        DB::table('bank_accounts')->insert([
+        $this->onceEach('bank_accounts', ['school_id', 'account_number'], [
             [
                 'school_id' => $school->id,
                 'bank_name' => 'HDFC Bank',
@@ -107,7 +110,7 @@ class ManagementSeeder extends Seeder
         ]);
 
         // 2. Admission Enquiries (Lead Pipeline)
-        DB::table('admission_enquiries')->insert([
+        $this->onceEach('admission_enquiries', ['school_id', 'phone'], [
             [
                 'school_id' => $school->id,
                 'name' => 'Rajeev Malhotra (Parent of Shlok)',
@@ -147,7 +150,7 @@ class ManagementSeeder extends Seeder
         ]);
 
         // Visitors
-        DB::table('visitors')->insert([
+        $this->onceEach('visitors', ['school_id', 'name', 'in_time'], [
             [
                 'school_id' => $school->id,
                 'name' => 'Anil Kapoor',
@@ -175,7 +178,7 @@ class ManagementSeeder extends Seeder
         ]);
 
         // Complaints
-        DB::table('complaints')->insert([
+        $this->onceEach('complaints', ['school_id', 'complaint_by', 'date'], [
             [
                 'school_id' => $school->id,
                 'complaint_by' => 'Mr. Manoj Verma (Parent)',
@@ -201,7 +204,7 @@ class ManagementSeeder extends Seeder
         ]);
 
         // 3. Buildings & Classrooms
-        $bMain = DB::table('buildings')->insertGetId([
+        $bMain = $this->onceId('buildings', ['school_id', 'code'], [
             'school_id' => $school->id,
             'name' => 'Aryabhata Academic Block (Main)',
             'code' => 'BLK-A',
@@ -209,7 +212,7 @@ class ManagementSeeder extends Seeder
             'created_at' => now(), 'updated_at' => now()
         ]);
 
-        $bSci = DB::table('buildings')->insertGetId([
+        $bSci = $this->onceId('buildings', ['school_id', 'code'], [
             'school_id' => $school->id,
             'name' => 'C.V. Raman Science & Tech Wing',
             'code' => 'BLK-B',
@@ -217,7 +220,7 @@ class ManagementSeeder extends Seeder
             'created_at' => now(), 'updated_at' => now()
         ]);
 
-        $bJun = DB::table('buildings')->insertGetId([
+        $bJun = $this->onceId('buildings', ['school_id', 'code'], [
             'school_id' => $school->id,
             'name' => 'Tagore Primary & Kindergarten Wing',
             'code' => 'BLK-C',
@@ -225,7 +228,7 @@ class ManagementSeeder extends Seeder
             'created_at' => now(), 'updated_at' => now()
         ]);
 
-        DB::table('classroom_rooms')->insert([
+        $this->onceEach('classroom_rooms', ['building_id', 'room_number'], [
             ['school_id' => $school->id, 'building_id' => $bMain, 'room_number' => 'Room 101 (Class 10 A)', 'room_type' => 'Classroom', 'capacity' => 45, 'status' => 'Occupied', 'created_at' => now(), 'updated_at' => now()],
             ['school_id' => $school->id, 'building_id' => $bMain, 'room_number' => 'Room 102 (Class 10 B)', 'room_type' => 'Classroom', 'capacity' => 45, 'status' => 'Occupied', 'created_at' => now(), 'updated_at' => now()],
             ['school_id' => $school->id, 'building_id' => $bMain, 'room_number' => 'Room 201 (Class 9 A)', 'room_type' => 'Classroom', 'capacity' => 45, 'status' => 'Occupied', 'created_at' => now(), 'updated_at' => now()],
@@ -238,7 +241,7 @@ class ManagementSeeder extends Seeder
 
         // 4. PTM Meetings
         $c10 = SchoolClass::where('name', 'Class 10')->first();
-        DB::table('ptm_meetings')->insert([
+        $this->onceEach('ptm_meetings', ['school_id', 'title'], [
             [
                 'school_id' => $school->id,
                 'class_id' => $c10 ? $c10->id : null,
@@ -271,7 +274,7 @@ class ManagementSeeder extends Seeder
         $teacher = Staff::where('designation', 'like', '%Teacher%')->first();
 
         if ($c10 && $mathSub) {
-            DB::table('lesson_plans')->insert([
+            $this->onceEach('lesson_plans', ['school_id', 'class_id', 'week_number', 'topic'], [
                 [
                     'school_id' => $school->id,
                     'class_id' => $c10->id,
@@ -300,7 +303,7 @@ class ManagementSeeder extends Seeder
         }
 
         // 6. Compliance Items
-        DB::table('compliance_items')->insert([
+        $this->onceEach('compliance_items', ['school_id', 'title'], [
             [
                 'school_id' => $school->id,
                 'title' => 'CBSE Affiliation Extension Certificate (Senior Secondary)',

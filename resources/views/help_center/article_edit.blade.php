@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('flash_handled', '1')
 
 @section('content')
 <!-- Summernote WYSIWYG Editor Styles -->

@@ -518,7 +518,9 @@ class FrontOfficeController extends Controller
 
         $school = School::first();
         $schoolId = $school ? $school->id : 1;
-        $badge = 'CW-' . rand(200, 999);
+        do {
+            $badge = 'CW-' . date('ym') . '-' . rand(1000, 9999);
+        } while (CampusWorker::where('badge_number', $badge)->exists());
 
         CampusWorker::create([
             'school_id' => $schoolId,

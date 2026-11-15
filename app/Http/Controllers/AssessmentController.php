@@ -109,7 +109,7 @@ class AssessmentController extends Controller
 
         $assessment = ClassroomAssessment::create([
             'school_id' => 1,
-            'academic_session_id' => 1,
+            'academic_session_id' => \App\Models\AcademicSession::currentId(),
             'title' => $request->input('title'),
             'type' => $request->input('type', 'Quiz'),
             'conducted_via' => $request->input('conducted_via', 'Paper'),

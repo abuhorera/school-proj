@@ -1,4 +1,6 @@
 @extends('layouts.app')
+@section('flash_success_handled', '1')
+@section('flash_handled', '1')
 
 @section('title', 'Student Allocation')
 

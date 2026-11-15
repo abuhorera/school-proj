@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Database\Seeders\Concerns\SeedsOnce;
 use App\Models\ClassroomAssessment;
 use App\Models\AssessmentOccurrence;
 use App\Models\AssessmentStudentMark;
@@ -13,11 +14,22 @@ use App\Models\Student;
 
 class AssessmentSeeder extends Seeder
 {
+    use SeedsOnce;
+
     /**
      * Run the database seeds.
      */
     public function run(): void
     {
+        // The occurrences and their marks are generated in bulk with no natural key.
+        // Re-running would only pile up more of it, so stop if it is already here;
+        // delete the rows to rebuild it.
+        if ($this->alreadySeeded('assessment_occurrences', [])) {
+            $this->command?->getOutput()->writeln('  <comment>AssessmentSeeder demo data already present — skipped.</comment>');
+
+            return;
+        }
+
         $class1 = SchoolClass::first() ?? SchoolClass::create(['name' => 'Class I', 'numeric_name' => 1]);
         $class2 = SchoolClass::skip(1)->first() ?? $class1;
         $class10 = SchoolClass::where('name', 'like', '%10%')->orWhere('name', 'like', '%X%')->first() ?? $class1;

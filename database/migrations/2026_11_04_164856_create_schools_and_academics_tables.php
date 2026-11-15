@@ -37,7 +37,10 @@ return new class extends Migration
             $table->string('name'); // e.g. 2026-2027
             $table->date('start_date')->nullable();
             $table->date('end_date')->nullable();
-            $table->boolean('is_current')->default(true);
+            // Not current by default: with a default of true every session created was
+            // born current, which is how this database ended up with two at once and half
+            // its fees hidden. AcademicSession::makeCurrent() is how one becomes current.
+            $table->boolean('is_current')->default(false);
             $table->timestamps();
         });
 

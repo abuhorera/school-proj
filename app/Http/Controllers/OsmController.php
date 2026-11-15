@@ -405,7 +405,7 @@ class OsmController extends Controller
             'x' => $request->input('x', 0),
             'y' => $request->input('y', 0),
             'data_json' => $request->input('data_json'),
-            'created_by' => auth()->id() ?? 1,
+            'created_by' => auth()->id(),
         ]);
 
         return response()->json(['success' => true, 'id' => $anno->id]);
@@ -504,7 +504,7 @@ class OsmController extends Controller
             'status' => 'Moderated',
             'moderator_notes' => $notes,
             'moderated_at' => now(),
-            'moderator_staff_id' => auth()->id() ?? 1,
+            'moderator_staff_id' => auth()->id(),
         ]);
 
         return back()->with('success', "Moderation saved for Paper #{$paper->anonymous_code}.");
