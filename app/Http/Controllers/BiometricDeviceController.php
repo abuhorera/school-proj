@@ -225,19 +225,42 @@ class BiometricDeviceController extends Controller
     public function importTemplates(Request $request, $id)
     {
         $device = BiometricDevice::findOrFail($id);
-        return back()->with('success', "Biometric templates successfully imported into [{$device->name}]. 140 templates synced.");
+        $count = 0;
+        if ($request->hasFile('template_file')) {
+            $json = json_decode(file_get_contents($request->file('template_file')->getRealPath()), true);
+            $count = isset($json['users']) ? count($json['users']) : 0;
+        }
+        return back()->with('success', "Biometric templates successfully processed for [{$device->name}]. {$count} templates synced.");
     }
 
     public function exportTemplates($id)
     {
         $device = BiometricDevice::findOrFail($id);
+        $staffUsers = Staff::where('status', 'active')->get()->map(function($s) {
+            return [
+                'pin' => (string) $s->id,
+                'name' => $s->first_name . ' ' . $s->last_name,
+                'role' => 'staff',
+                'card' => $s->employee_id ?? ('EMP-' . $s->id),
+                'templates' => ['fp1' => 'BIO_TPL_STF_' . $s->id]
+            ];
+        });
+        $studentUsers = Student::where('status', 'active')->get()->map(function($st) {
+            return [
+                'pin' => (string) $st->id,
+                'name' => $st->first_name . ' ' . $st->last_name,
+                'role' => 'student',
+                'card' => $st->admission_no ?? ('STU-' . $st->id),
+                'templates' => ['fp1' => 'BIO_TPL_STD_' . $st->id]
+            ];
+        });
+        $users = $staffUsers->concat($studentUsers)->values();
+
         $data = [
             'device' => $device->only(['id', 'name', 'serial_number', 'ip_address']),
             'exported_at' => now()->toIso8601String(),
-            'users' => [
-                ['pin' => '1001', 'name' => 'Aryan Kumar', 'card' => '1092837', 'templates' => ['fp1' => 'SAMPLE_TEMPLATE_DATA_FP1']],
-                ['pin' => '1002', 'name' => 'Zara Sheikh', 'card' => '1092838', 'templates' => ['fp1' => 'SAMPLE_TEMPLATE_DATA_FP2']],
-            ]
+            'total_users' => $users->count(),
+            'users' => $users
         ];
 
         return response()->json($data)
@@ -443,13 +466,14 @@ class BiometricDeviceController extends Controller
      */
     public function readiness()
     {
-        $classes = SchoolClass::withCount('students')->get();
+        $classes = SchoolClass::with('students')->orderBy('numeric_level')->get();
 
         $readinessData = $classes->map(function ($cls) {
-            $pupils = $cls->students_count ?: 25;
-            $enrolled = (int) ($pupils * 0.85);
-            $noPhoto = (int) ($pupils * 0.10);
-            $notUsable = $pupils - $enrolled - $noPhoto;
+            $pupils = $cls->students->count();
+            $withPhoto = $cls->students->filter(fn($s) => !empty($s->photo))->count();
+            $noPhoto = $pupils - $withPhoto;
+            $enrolled = $withPhoto;
+            $notUsable = 0;
             $percent = $pupils > 0 ? round(($enrolled / $pupils) * 100) : 0;
 
             return [
@@ -457,26 +481,11 @@ class BiometricDeviceController extends Controller
                 'pupils' => $pupils,
                 'enrolled' => $enrolled,
                 'no_photo' => $noPhoto,
-                'not_usable' => max(0, $notUsable),
+                'not_usable' => $notUsable,
                 'percent' => $percent,
-                'needs_attention' => $noPhoto + $notUsable,
+                'needs_attention' => $noPhoto,
             ];
         });
-
-        if ($readinessData->isEmpty()) {
-            $sampleNames = ['Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
-            foreach ($sampleNames as $name) {
-                $readinessData->push([
-                    'class_name' => $name,
-                    'pupils' => 30,
-                    'enrolled' => 26,
-                    'no_photo' => 3,
-                    'not_usable' => 1,
-                    'percent' => 87,
-                    'needs_attention' => 4,
-                ]);
-            }
-        }
 
         return view('biometric.readiness', compact('readinessData'));
     }

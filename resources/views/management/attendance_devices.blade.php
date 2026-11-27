@@ -23,53 +23,34 @@
 
     <!-- Device Status Strip -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center font-bold text-base">
-                    <i class="fa-solid fa-qrcode"></i>
+        @forelse($devices as $dev)
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center font-bold text-base">
+                        <i class="fa-solid fa-fingerprint"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-900">{{ $dev->name }}</h4>
+                        <span class="text-[10px] text-slate-400">{{ $dev->ip_address ?? 'IP unassigned' }} &bull; {{ $dev->brand ?? 'Biometric Terminal' }}</span>
+                    </div>
                 </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900">Gate 1 QR Scanner</h4>
-                    <span class="text-[10px] text-slate-400">Main Student Entrance</span>
-                </div>
+                <span class="{{ ($dev->online_status ?? '') === 'online' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600' }} text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center space-x-1">
+                    <span class="w-1.5 h-1.5 rounded-full {{ ($dev->online_status ?? '') === 'online' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400' }}"></span>
+                    <span>{{ strtoupper($dev->online_status ?? 'STANDBY') }}</span>
+                </span>
             </div>
-            <span class="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center space-x-1">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>ONLINE</span>
-            </span>
-        </div>
-
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-base">
-                    <i class="fa-solid fa-fingerprint"></i>
+        @empty
+            <div class="col-span-full bg-white p-6 rounded-2xl border border-dashed border-slate-200 text-center">
+                <div class="w-12 h-12 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-lg mb-2">
+                    <i class="fa-solid fa-network-wired"></i>
                 </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900">Admin Biometric Punch</h4>
-                    <span class="text-[10px] text-slate-400">Staff Room Terminal A</span>
-                </div>
+                <div class="text-xs font-bold text-slate-800">No Biometric Hardware Devices Configured</div>
+                <p class="text-[11px] text-slate-500 mt-0.5">Register biometric gate attendance terminals to synchronize live punch logs.</p>
+                <a href="{{ route('biometric.create') }}" class="mt-3 inline-block px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold">
+                    <i class="fa-solid fa-plus mr-1"></i> Add Hardware Device
+                </a>
             </div>
-            <span class="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center space-x-1">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>ONLINE</span>
-            </span>
-        </div>
-
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold text-base">
-                    <i class="fa-solid fa-camera"></i>
-                </div>
-                <div>
-                    <h4 class="font-bold text-xs text-slate-900">Face Monitoring Cam</h4>
-                    <span class="text-[10px] text-slate-400">Foyer Arch Scanner</span>
-                </div>
-            </div>
-            <span class="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center space-x-1">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>ONLINE</span>
-            </span>
-        </div>
+        @endforelse
     </div>
 
     <!-- Live Punch Stream -->
@@ -83,47 +64,36 @@
         </div>
 
         <div class="space-y-2 text-xs">
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                <div class="flex items-center space-x-3">
-                    <i class="fa-solid fa-check-circle text-emerald-500 text-sm"></i>
-                    <div>
-                        <div class="font-bold text-slate-800">Sunita Sharma (EMP-002)</div>
-                        <div class="text-[10px] text-slate-400">Staff Room Terminal A • Fingerprint Verified</div>
+            @forelse($recentLogs as $log)
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <i class="fa-solid fa-check-circle text-emerald-500 text-sm"></i>
+                        <div>
+                            <div class="font-bold text-slate-800">
+                                @if($log->staff)
+                                    {{ $log->staff->first_name }} {{ $log->staff->last_name }} ({{ $log->staff->employee_id ?? ('EMP-' . $log->staff->id) }})
+                                @elseif($log->student)
+                                    {{ $log->student->first_name }} {{ $log->student->last_name }} ({{ $log->student->admission_no ?? ('ADM-' . $log->student->id) }})
+                                @else
+                                    Device Pin: {{ $log->device_user_id }}
+                                @endif
+                            </div>
+                            <div class="text-[10px] text-slate-400">
+                                {{ $log->device->name ?? 'Terminal' }} &bull; {{ $log->verification_mode ?? 'Biometric Verified' }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="font-mono font-bold text-slate-700">{{ \Carbon\Carbon::parse($log->punch_time)->format('h:i:s A') }}</span>
+                        <span class="text-[10px] text-emerald-600 font-semibold block">{{ ucfirst($log->status ?? 'Recorded') }}</span>
                     </div>
                 </div>
-                <div class="text-right">
-                    <span class="font-mono font-bold text-slate-700">08:14:22 AM</span>
-                    <span class="text-[10px] text-emerald-600 font-semibold block">In-Time Recorded</span>
+            @empty
+                <div class="text-center py-6 text-slate-400">
+                    <i class="fa-solid fa-satellite-dish fa-2x mb-2 text-slate-300 block"></i>
+                    No live attendance punch logs recorded yet. Devices will stream real-time logs once verified punches are registered.
                 </div>
-            </div>
-
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                <div class="flex items-center space-x-3">
-                    <i class="fa-solid fa-check-circle text-emerald-500 text-sm"></i>
-                    <div>
-                        <div class="font-bold text-slate-800">Dr. Arvind Mehta (EMP-001)</div>
-                        <div class="text-[10px] text-slate-400">Staff Room Terminal A • Facial Recognition Verified</div>
-                    </div>
-                </div>
-                <div class="text-right">
-                    <span class="font-mono font-bold text-slate-700">08:05:10 AM</span>
-                    <span class="text-[10px] text-emerald-600 font-semibold block">In-Time Recorded</span>
-                </div>
-            </div>
-
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                <div class="flex items-center space-x-3">
-                    <i class="fa-solid fa-check-circle text-blue-500 text-sm"></i>
-                    <div>
-                        <div class="font-bold text-slate-800">Kabir Singh (YISADM-004)</div>
-                        <div class="text-[10px] text-slate-400">Gate 1 QR Scanner • Parent ID Badge Verified</div>
-                    </div>
-                </div>
-                <div class="text-right">
-                    <span class="font-mono font-bold text-slate-700">08:29:45 AM</span>
-                    <span class="text-[10px] text-blue-600 font-semibold block">Student In-Time</span>
-                </div>
-            </div>
+            @endforelse
         </div>
     </div>
 

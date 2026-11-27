@@ -49,7 +49,10 @@ class QrAttendanceController extends Controller
             'not_confirmed' => 0,
         ];
 
-        return view('qr_attendance.scanner', compact('settings', 'counts'));
+        $sampleStudent = Student::first();
+        $sampleStaff = Staff::first();
+
+        return view('qr_attendance.scanner', compact('settings', 'counts', 'sampleStudent', 'sampleStaff'));
     }
 
     /**
@@ -78,28 +81,21 @@ class QrAttendanceController extends Controller
         // Try exact match or code parsing:
         // Formats supported:
         // 1. Raw admission number / staff ID
-        // 2. YIS-STD-{id}-{adm} or YIS-STF-{id}-{code}
+        // 2. YIS-STD-{id} or YIS-STF-{id}
         // 3. Simple numeric ID
-        if (preg_match('/YIS-STD-(\d+)/i', $code, $m)) {
+        $student = null;
+        $staff = null;
+
+        if (preg_match('/(?:YIS-STD-|STD-)(\d+)/i', $code, $m)) {
             $student = Student::find($m[1]);
-        } elseif (preg_match('/YIS-STF-(\d+)/i', $code, $m)) {
+        } elseif (preg_match('/(?:YIS-STF-|STF-|EMP-)(\d+)/i', $code, $m)) {
             $staff = Staff::find($m[1]);
         } else {
-            // Search student admission number or roll
-            $student = Student::where('admission_number', $code)->orWhere('id', $code)->first();
+            // Search student admission_no or id
+            $student = Student::where('admission_no', $code)->orWhere('id', $code)->first();
             if (!$student) {
-                // Search staff
-                $staff = Staff::where('staff_id', $code)->orWhere('id', $code)->first();
-            }
-        }
-
-        // If not found, check partial or fallback demo match
-        if (!$student && !$staff) {
-            // Fallback match to first student if code contains 'std' or numeric
-            if (stripos($code, 'std') !== false || is_numeric($code)) {
-                $student = Student::first();
-            } elseif (stripos($code, 'stf') !== false || stripos($code, 'emp') !== false) {
-                $staff = Staff::first();
+                // Search staff employee_id or id
+                $staff = Staff::where('employee_id', $code)->orWhere('id', $code)->first();
             }
         }
 
@@ -107,7 +103,7 @@ class QrAttendanceController extends Controller
             $personType = 'student';
             $personId = $student->id;
             $personName = $student->first_name . ' ' . $student->last_name;
-            $identifier = $student->admission_number ?? ('ADM-' . $student->id);
+            $identifier = $student->admission_no ?? ('ADM-' . $student->id);
             $enrollment = $student->latestEnrollment;
             $subtext = ($enrollment?->schoolClass?->name ?? 'Class 10') . ' / ' . ($enrollment?->section?->name ?? 'A');
         } elseif ($staff) {

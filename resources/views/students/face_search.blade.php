@@ -35,7 +35,7 @@
             <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-md transition flex items-center space-x-2">
                 <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
                 <span>Choose Photo File</span>
-                <input type="file" class="hidden" accept="image/*" onchange="alert('Photo uploaded. Found 1 high-confidence match in Class 10: Aarav Sharma (99.4% Match)');">
+                <input type="file" class="hidden" accept="image/*" onchange="alert('Photo selected. Comparing against registered student photo gallery...');">
             </label>
         </div>
     </div>
@@ -72,9 +72,13 @@
         @forelse($students as $st)
         <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs hover:shadow-md hover:border-indigo-300 transition text-center space-y-3 group">
             <div class="relative inline-block">
-                <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 text-white font-black text-2xl flex items-center justify-center shadow-md group-hover:scale-105 transition">
-                    {{ substr($st->first_name, 0, 1) }}{{ substr($st->last_name, 0, 1) }}
-                </div>
+                @if($st->photo)
+                    <img src="{{ asset('storage/' . $st->photo) }}" alt="{{ $st->first_name }}" class="w-20 h-20 mx-auto rounded-2xl object-cover border-2 border-indigo-200 shadow-md group-hover:scale-105 transition">
+                @else
+                    <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 text-white font-black text-2xl flex items-center justify-center shadow-md group-hover:scale-105 transition">
+                        {{ substr($st->first_name, 0, 1) }}{{ substr($st->last_name, 0, 1) }}
+                    </div>
+                @endif
                 <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white" title="Active Student"></span>
             </div>
 
@@ -82,7 +86,7 @@
                 <h4 class="font-bold text-xs text-slate-800 group-hover:text-indigo-600 transition truncate">{{ $st->first_name }} {{ $st->last_name }}</h4>
                 <div class="text-[10px] text-slate-400 font-mono mt-0.5">{{ $st->admission_no }}</div>
                 <div class="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-md py-0.5 px-1.5 mt-1 inline-block">
-                    {{ $st->latestEnrollment->schoolClass->name ?? 'Class 10' }} - {{ $st->latestEnrollment->section->name ?? 'A' }}
+                    {{ $st->latestEnrollment?->schoolClass?->name ?? 'Unassigned' }} {{ $st->latestEnrollment?->section ? ('- ' . $st->latestEnrollment->section->name) : '' }}
                 </div>
             </div>
 

@@ -114,14 +114,19 @@ class ManagementController extends Controller
     public function attendanceDevices()
     {
         $school = School::first();
-        return view('management.attendance_devices', compact('school'));
+        $devices = \App\Models\BiometricDevice::all();
+        $recentLogs = \App\Models\BiometricLog::with(['device', 'student', 'staff'])->latest('punch_time')->take(10)->get();
+
+        return view('management.attendance_devices', compact('school', 'devices', 'recentLogs'));
     }
 
     // 7. HPC (Holistic Progress Card) & CBC
     public function hpcCbc()
     {
         $school = School::first();
-        return view('management.hpc_cbc', compact('school'));
+        $competencies = DB::table('cbc_competencies')->get();
+
+        return view('management.hpc_cbc', compact('school', 'competencies'));
     }
 }
 

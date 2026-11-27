@@ -325,15 +325,42 @@ class AssessmentController extends Controller
         $classes = SchoolClass::orderBy('id')->get();
         $subjects = Subject::orderBy('name')->get();
 
-        $students = Student::take(12)->get()->map(function($st, $idx) {
-            $score = round(max(35, 98 - ($idx * 4.8)), 1);
+        $rankingsQuery = DB::table('assessment_student_marks')
+            ->join('students', 'assessment_student_marks.student_id', '=', 'students.id')
+            ->join('assessment_occurrences', 'assessment_student_marks.occurrence_id', '=', 'assessment_occurrences.id')
+            ->join('classroom_assessments', 'assessment_occurrences.assessment_id', '=', 'classroom_assessments.id')
+            ->where('assessment_student_marks.is_absent', 0);
+
+        if ($request->filled('class_id')) {
+            $rankingsQuery->where('classroom_assessments.class_id', $request->class_id);
+        }
+        if ($request->filled('subject_id')) {
+            $rankingsQuery->where('classroom_assessments.subject_id', $request->subject_id);
+        }
+
+        $scores = $rankingsQuery
+            ->select(
+                'students.id',
+                'students.first_name',
+                'students.last_name',
+                'students.admission_no',
+                DB::raw('COUNT(assessment_student_marks.id) as assessments_taken'),
+                DB::raw('AVG(CASE WHEN classroom_assessments.total_marks > 0 THEN (assessment_student_marks.marks_obtained * 100.0) / classroom_assessments.total_marks ELSE 0 END) as avg_score')
+            )
+            ->groupBy('students.id', 'students.first_name', 'students.last_name', 'students.admission_no')
+            ->orderByDesc('avg_score')
+            ->take(50)
+            ->get();
+
+        $students = $scores->values()->map(function($row, $idx) {
+            $score = round((float)$row->avg_score, 1);
             return [
                 'rank' => $idx + 1,
-                'name' => $st->first_name . ' ' . $st->last_name,
-                'admission_number' => $st->admission_number ?? ('ADM-' . $st->id),
-                'assessments_taken' => rand(3, 8),
+                'name' => $row->first_name . ' ' . $row->last_name,
+                'admission_number' => $row->admission_no ?? ('ADM-' . $row->id),
+                'assessments_taken' => $row->assessments_taken,
                 'average_percentage' => $score,
-                'grade' => $score >= 90 ? 'A+' : ($score >= 80 ? 'A' : ($score >= 70 ? 'B' : 'C')),
+                'grade' => $score >= 90 ? 'A+' : ($score >= 80 ? 'A' : ($score >= 70 ? 'B' : ($score >= 60 ? 'C' : 'D'))),
             ];
         });
 

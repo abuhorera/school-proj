@@ -372,11 +372,6 @@ class AcademicsController extends Controller
             $students = Student::whereHas('enrollments', function($q) use ($selectedClassId, $selectedSectionId) {
                 $q->where('class_id', $selectedClassId)->where('section_id', $selectedSectionId);
             })->get();
-
-            // If empty, fallback to demo sample students
-            if ($students->isEmpty()) {
-                $students = Student::limit(15)->get();
-            }
         }
 
         return view('academics.assign_electives', compact(
@@ -506,7 +501,8 @@ class AcademicsController extends Controller
         $selectedSectionId = $request->query('section_id', $sections->first()->id ?? null);
 
         $selectedClass = SchoolClass::find($selectedClassId);
-        $selectedSection = Section::find($selectedSectionId);
+        $selectedSection = Section::with('inChargeTeacher')->find($selectedSectionId);
+        $currentSession = AcademicSession::where('is_current', 1)->first() ?? AcademicSession::first();
 
         $timeSlots = TimeSlot::orderBy('sort_order')->get();
         $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -534,6 +530,7 @@ class AcademicsController extends Controller
             'selectedSectionId',
             'selectedClass',
             'selectedSection',
+            'currentSession',
             'timeSlots',
             'days',
             'matrix',
@@ -605,11 +602,12 @@ class AcademicsController extends Controller
                 $studentsQuery->whereHas('enrollments', function($q) use ($fromClassId, $fromSectionId) {
                     $q->where('class_id', $fromClassId)->where('section_id', $fromSectionId);
                 });
+            } else {
+                $studentsQuery->whereHas('enrollments', function($q) use ($fromClassId) {
+                    $q->where('class_id', $fromClassId);
+                });
             }
             $students = $studentsQuery->get();
-            if ($students->isEmpty()) {
-                $students = Student::limit(12)->get();
-            }
         }
 
         return view('academics.promote', compact(

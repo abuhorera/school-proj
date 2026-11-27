@@ -29,5 +29,10 @@ class StudentEnrollment extends Model
     {
         return $this->belongsTo(AcademicSession::class, 'session_id');
     }
+
+    public function academicSession()
+    {
+        return $this->session();
+    }
 }
 

@@ -69,12 +69,16 @@
 
                         <!-- Quick Test Scan Chips -->
                         <div class="d-flex flex-wrap justify-content-center gap-2">
-                            <button type="button" class="btn btn-sm btn-outline-info m-1 test-code-btn" data-code="YIS-STD-1">
-                                <i class="fas fa-user-graduate mr-1"></i> Scan Kabir Singh (Student)
-                            </button>
-                            <button type="button" class="btn btn-sm btn-outline-primary m-1 test-code-btn" data-code="YIS-STF-1">
-                                <i class="fas fa-user-tie mr-1"></i> Scan Dr. Arvind Mehta (Staff)
-                            </button>
+                            @if(isset($sampleStudent) && $sampleStudent)
+                                <button type="button" class="btn btn-sm btn-outline-info m-1 test-code-btn" data-code="{{ $sampleStudent->admission_no ?? ('YIS-STD-' . $sampleStudent->id) }}">
+                                    <i class="fas fa-user-graduate mr-1"></i> Scan {{ $sampleStudent->first_name }} {{ $sampleStudent->last_name }} (Student)
+                                </button>
+                            @endif
+                            @if(isset($sampleStaff) && $sampleStaff)
+                                <button type="button" class="btn btn-sm btn-outline-primary m-1 test-code-btn" data-code="{{ $sampleStaff->employee_id ?? ('YIS-STF-' . $sampleStaff->id) }}">
+                                    <i class="fas fa-user-tie mr-1"></i> Scan {{ $sampleStaff->first_name }} {{ $sampleStaff->last_name }} (Staff)
+                                </button>
+                            @endif
                             <button type="button" class="btn btn-sm btn-outline-danger m-1 test-code-btn" data-code="INVALID-QR-999">
                                 <i class="fas fa-times-circle mr-1"></i> Scan Unknown QR
                             </button>

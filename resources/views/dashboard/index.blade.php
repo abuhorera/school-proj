@@ -261,7 +261,7 @@
                                 <div class="text-[10px] text-slate-500">Students & staff physically in school</div>
                             </div>
                         </div>
-                        <div class="text-sm font-black text-slate-900">214</div>
+                        <div class="text-sm font-black text-slate-900">{{ $todayAttendanceCount }}</div>
                     </div>
 
                     <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -347,19 +347,34 @@
                         <div class="flex items-start space-x-2 text-[11px] text-slate-600">
                             <i class="fa-solid fa-check-circle text-emerald-500 mt-0.5 text-xs"></i>
                             <div>
-                                <span class="font-semibold text-slate-800">Biometric Gateway:</span> Morning staff punch sync completed (7 staff verified)
+                                <span class="font-semibold text-slate-800">Biometric Gateway:</span>
+                                @if(isset($latestPunchLog) && $latestPunchLog)
+                                    {{ $latestPunchLog->device->name ?? 'Terminal' }}: {{ $latestPunchLog->staff ? ($latestPunchLog->staff->first_name . ' ' . $latestPunchLog->staff->last_name) : ($latestPunchLog->student ? ($latestPunchLog->student->first_name . ' ' . $latestPunchLog->student->last_name) : 'User') }} verified at {{ \Carbon\Carbon::parse($latestPunchLog->punch_time)->format('h:i A') }}
+                                @else
+                                    Hardware terminals synchronized and online
+                                @endif
                             </div>
                         </div>
                         <div class="flex items-start space-x-2 text-[11px] text-slate-600">
                             <i class="fa-solid fa-file-invoice text-blue-500 mt-0.5 text-xs"></i>
                             <div>
-                                <span class="font-semibold text-slate-800">Fee Ledger:</span> Q2 fee notice broadcast dispatched to 248 parents
+                                <span class="font-semibold text-slate-800">Fee Ledger:</span>
+                                @if($recentPayments->isNotEmpty())
+                                    Payment of ₹{{ number_format($recentPayments->first()->amount_paid, 0) }} recorded for {{ $recentPayments->first()->student ? ($recentPayments->first()->student->first_name . ' ' . $recentPayments->first()->student->last_name) : 'Student' }}
+                                @else
+                                    Automated reconciliation and accounts active
+                                @endif
                             </div>
                         </div>
                         <div class="flex items-start space-x-2 text-[11px] text-slate-600">
                             <i class="fa-solid fa-door-open text-purple-500 mt-0.5 text-xs"></i>
                             <div>
-                                <span class="font-semibold text-slate-800">Gate Terminal:</span> Visitor pass GP-2026-0082 issued at Main Gate
+                                <span class="font-semibold text-slate-800">Gate Terminal:</span>
+                                @if($gatePasses->isNotEmpty())
+                                    Visitor pass issued for {{ $gatePasses->first()->visitor_name ?? 'Visitor' }}
+                                @else
+                                    Campus perimeter access control operational
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -370,9 +385,9 @@
             <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
                 <div class="flex items-center space-x-1.5 text-xs text-slate-600">
                     <i class="fa-solid fa-bullhorn text-amber-500"></i>
-                    <span class="font-medium text-[11px]">Annual Sports Day Nov 25th</span>
+                    <span class="font-medium text-[11px] truncate max-w-[200px]">{{ $notices->first()->title ?? 'No circulars published today' }}</span>
                 </div>
-                <span class="text-[10px] text-blue-600 font-semibold cursor-pointer">View Circular</span>
+                <a href="{{ Route::has('school.notices') ? route('school.notices') : '#' }}" class="text-[10px] text-blue-600 font-semibold hover:underline">View Circulars</a>
             </div>
         </div>
     </div>

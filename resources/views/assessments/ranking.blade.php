@@ -82,7 +82,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($students as $st)
+                            @forelse($students as $st)
                                 <tr>
                                     <td class="pl-4 text-center">
                                         @if($st['rank'] === 1)
@@ -120,7 +120,14 @@
                                         </span>
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="text-center py-5 text-muted">
+                                        <i class="fas fa-chart-line fa-2x mb-2 d-block text-muted opacity-50"></i>
+                                        No assessment marks recorded yet for ranking calculation.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>

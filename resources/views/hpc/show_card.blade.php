@@ -498,7 +498,7 @@
                         @csrf
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Class Teacher Name</label>
-                            <input type="text" name="teacher_summary[teacher_name]" value="{{ $narrative['teacher_name'] ?? 'Ms. Ananya Sen' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                            <input type="text" name="teacher_summary[teacher_name]" value="{{ $narrative['teacher_name'] ?? ($card->student->latestEnrollment?->section?->classTeacher?->full_name ?? auth()->user()->name ?? '') }}" placeholder="Enter Class Teacher Name" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                         </div>
 
                         <div>
@@ -513,7 +513,7 @@
 
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Principal / Head of Institution Remarks & Promotion Endorsement</label>
-                            <textarea name="teacher_summary[principal_remarks]" rows="3" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-3 focus:ring-violet-500">{{ $narrative['principal_remarks'] ?? 'Promoted with distinction to next stage.' }}</textarea>
+                            <textarea name="teacher_summary[principal_remarks]" rows="3" placeholder="Principal remarks and endorsement..." class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-3 focus:ring-violet-500">{{ $narrative['principal_remarks'] ?? '' }}</textarea>
                         </div>
 
                         <div class="pt-4 border-t border-slate-100 dark:border-slate-700 flex justify-end">

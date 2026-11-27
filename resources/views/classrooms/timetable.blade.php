@@ -36,9 +36,14 @@
                 <thead class="bg-slate-50 dark:bg-slate-900/50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                     <tr>
                         <th class="p-3 border-r border-slate-200 dark:border-slate-700 text-left w-28">Day</th>
-                        @foreach($periods as $p)
-                            <th class="p-3 border-r border-slate-200 dark:border-slate-700">{{ $p }}</th>
-                        @endforeach
+                        @forelse($timeSlots as $slot)
+                            <th class="p-3 border-r border-slate-200 dark:border-slate-700">
+                                <div>{{ $slot->name }}</div>
+                                <span class="text-[9px] text-slate-400 font-normal">({{ \Carbon\Carbon::parse($slot->start_time)->format('H:i') }} - {{ \Carbon\Carbon::parse($slot->end_time)->format('H:i') }})</span>
+                            </th>
+                        @empty
+                            <th class="p-3 border-r border-slate-200 dark:border-slate-700">Periods Not Defined</th>
+                        @endforelse
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
@@ -47,14 +52,16 @@
                             <td class="p-3 border-r border-slate-200 dark:border-slate-700 font-bold text-left bg-slate-50/30 dark:bg-slate-900/20 text-slate-900 dark:text-white">
                                 {{ $d }}
                             </td>
-                            @foreach($periods as $idx => $p)
-                                @php $isOccupied = ($idx % 2 == 0 && $d !== 'Saturday'); @endphp
+                            @forelse($timeSlots as $slot)
+                                @php $entry = $timetableGrid[$d][$slot->id] ?? null; @endphp
                                 <td class="p-2.5 border-r border-slate-200 dark:border-slate-700 align-top">
-                                    @if($isOccupied)
+                                    @if($entry)
                                         <div class="p-2 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-left">
-                                            <strong class="text-orange-900 dark:text-orange-200 block text-[11px]">Class 1 (A)</strong>
-                                            <span class="text-[10px] text-slate-600 dark:text-slate-400 block">General Science</span>
-                                            <span class="text-[9px] text-slate-400 block mt-0.5">Ms. Ananya Sen</span>
+                                            <strong class="text-orange-900 dark:text-orange-200 block text-[11px]">{{ $entry->schoolClass->name ?? 'Class' }} ({{ $entry->section->name ?? 'A' }})</strong>
+                                            <span class="text-[10px] text-slate-600 dark:text-slate-400 block">{{ $entry->subject->name ?? 'Subject' }}</span>
+                                            @if($entry->teacher)
+                                                <span class="text-[9px] text-slate-400 block mt-0.5">{{ $entry->teacher->full_name }}</span>
+                                            @endif
                                         </div>
                                     @else
                                         <div class="p-2 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-slate-400 text-[10px]">
@@ -62,7 +69,9 @@
                                         </div>
                                     @endif
                                 </td>
-                            @endforeach
+                            @empty
+                                <td class="p-3 text-slate-400 text-xs">No active time slots</td>
+                            @endforelse
                         </tr>
                     @endforeach
                 </tbody>

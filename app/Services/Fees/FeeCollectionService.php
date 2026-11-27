@@ -183,7 +183,7 @@ class FeeCollectionService
                 ->get()
                 ->keyBy('id');
 
-            $finesDue = $this->assertPayable($student, $items, $allocations, $paymentDate, $waiverReason);
+            $finesDue = $this->assertPayable($student, $items, $allocations, $paymentDate, $waiverReason, $userId);
 
             // Bank / gateway money is not cash in anyone's drawer, so it skips the shift.
             $shift = empty($data['skip_shift']) ? $this->openShiftFor($userId) : null;
@@ -434,7 +434,7 @@ class FeeCollectionService
     /**
      * @return array<int, float> late fine due on each head as of the payment date
      */
-    private function assertPayable(Student $student, array $items, Collection $allocations, CarbonInterface $date, ?string $waiverReason): array
+    private function assertPayable(Student $student, array $items, Collection $allocations, CarbonInterface $date, ?string $waiverReason, ?int $userId = null): array
     {
         $errors = [];
         $finesDue = [];
@@ -470,8 +470,27 @@ class FeeCollectionService
             $unresolvedFine += max(0, $fineDue - $line['fine']);
         }
 
-        if (!$errors && $unresolvedFine > 0.009 && !$waiverReason) {
-            $errors[] = sprintf('The late fine is ₹%s more than entered. Choose whether to collect it later or waive it.', number_format($unresolvedFine, 2));
+        if (!$errors && $unresolvedFine > 0.009) {
+            if (!$waiverReason) {
+                $errors[] = sprintf('The late fine is ₹%s more than entered. Choose whether to collect it later or waive it.', number_format($unresolvedFine, 2));
+            } elseif ($waiverReason !== 'later') {
+                $maxWaiver = config('fees.fine_waiver_approval_above');
+                if ($maxWaiver !== null && $unresolvedFine > $maxWaiver) {
+                    $user = $userId ? \App\Models\User::find($userId) : auth()->user();
+                    $canApprove = $user && (
+                        \Illuminate\Support\Facades\Gate::forUser($user)->allows('fees.concession.approve') ||
+                        in_array($user->role, ['SUPER_ADMIN', 'ADMIN', 'SCHOOL_ADMIN'], true)
+                    );
+
+                    if (!$canApprove) {
+                        $errors[] = sprintf(
+                            'Late fine waiver of ₹%s exceeds the cashier authorization threshold (₹%s). Approval from an administrator or accountant is required.',
+                            number_format($unresolvedFine, 2),
+                            number_format($maxWaiver, 2)
+                        );
+                    }
+                }
+            }
         }
 
         if ($errors) {

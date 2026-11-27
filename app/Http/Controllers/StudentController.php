@@ -17,10 +17,21 @@ use App\Models\StudentExit;
 use App\Models\Attendance;
 use App\Models\StudentDocument;
 use App\Models\FeeGroup;
+use App\Models\FeeHead;
+use App\Models\FeeType;
+use App\Models\FeeMaster;
+use App\Models\StudentFeeAllocation;
 use App\Services\Fees\FeeStructureService;
+use App\Services\Fees\FeeLedger;
+use App\Services\Students\AdmissionNumberGenerator;
+use App\Services\Students\StudentImageService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use App\Models\User;
 
 class StudentController extends Controller
 {
@@ -118,15 +129,7 @@ class StudentController extends Controller
 
     private function generateNextAdmissionNumber(): string
     {
-        $prefix = 'YISADM';
-        $year = date('Y');
-        $count = Student::withTrashed()->count() + 1;
-        $candidate = $prefix . $year . str_pad($count, 4, '0', STR_PAD_LEFT);
-        while (Student::withTrashed()->where('admission_no', $candidate)->exists()) {
-            $count++;
-            $candidate = $prefix . $year . str_pad($count, 4, '0', STR_PAD_LEFT);
-        }
-        return $candidate;
+        return app(AdmissionNumberGenerator::class)->preview();
     }
 
     public function generateNumbers(Request $request)
@@ -140,8 +143,15 @@ class StudentController extends Controller
         }
 
         if ($type === 'roll') {
-            $classId = $request->input('class_id');
+            $classId = $request->input('class_id', $request->input('school_class_id'));
             $sectionId = $request->input('section_id');
+
+            if (!$classId && $sectionId) {
+                $sec = Section::find($sectionId);
+                if ($sec) {
+                    $classId = $sec->class_id;
+                }
+            }
 
             if (!$classId) {
                 return response()->json(['error' => 'Class is required'], 400);
@@ -204,9 +214,13 @@ class StudentController extends Controller
         if ($field === 'roll_no') {
             $classId = $request->input('class_id');
             $sectionId = $request->input('section_id');
-            if ($classId) {
+            if ($classId && $sectionId) {
+                $session = AcademicSession::where('is_current', true)->first();
+                $sessionId = $session ? $session->id : 1;
+
                 $enrollmentQuery = StudentEnrollment::where('class_id', $classId)
-                    ->when($sectionId, fn($q) => $q->where('section_id', $sectionId));
+                    ->where('section_id', $sectionId)
+                    ->where('session_id', $sessionId);
                 $studentIds = $enrollmentQuery->pluck('student_id');
 
                 $exists = Student::whereIn('id', $studentIds)
@@ -217,7 +231,7 @@ class StudentController extends Controller
                 if ($exists) {
                     return response()->json([
                         'field' => 'roll_no',
-                        'status' => 'warn',
+                        'status' => 'taken',
                         'message' => 'Roll number already assigned to another student in this class/section.',
                     ]);
                 }
@@ -341,23 +355,49 @@ class StudentController extends Controller
         return response()->json(['results' => $results]);
     }
 
+    public function downloadDocument($id)
+    {
+        $doc = StudentDocument::with('student')->findOrFail($id);
+
+        if (Storage::disk('local')->exists($doc->file_path)) {
+            return Storage::disk('local')->download($doc->file_path, $doc->name);
+        }
+
+        if ($doc->file_path && file_exists(public_path($doc->file_path))) {
+            return response()->download(public_path($doc->file_path), $doc->name);
+        }
+
+        abort(404, 'Document file not found on server.');
+    }
+
     public function deleteDocument($id)
     {
         $doc = StudentDocument::findOrFail($id);
-        if ($doc->file_path && file_exists(public_path($doc->file_path))) {
+        if (Storage::disk('local')->exists($doc->file_path)) {
+            Storage::disk('local')->delete($doc->file_path);
+        } elseif ($doc->file_path && file_exists(public_path($doc->file_path))) {
             @unlink(public_path($doc->file_path));
         }
         $doc->delete();
         return response()->json(['success' => true]);
     }
 
-    public function store(Request $request, FeeStructureService $structure)
-    {
+    public function store(
+        Request $request,
+        FeeStructureService $structure,
+        ?AdmissionNumberGenerator $admissionNumberGenerator = null,
+        ?StudentImageService $imageService = null
+    ) {
+        $admissionNumberGenerator = $admissionNumberGenerator ?: app(AdmissionNumberGenerator::class);
+        $imageService = $imageService ?: app(StudentImageService::class);
+
         $classId = $request->input('school_class_id', $request->input('class_id'));
         $dob = $request->input('date_of_birth', $request->input('dob'));
         $houseId = $request->input('student_house_id', $request->input('house_id'));
         $categoryId = $request->input('student_category_id', $request->input('category_id'));
         $parentType = $request->input('parent_type', 'new');
+        $session = AcademicSession::where('is_current', true)->first();
+        $sessionId = $session ? $session->id : 1;
 
         $rules = [
             'admission_no' => 'required|string|max:50|unique:students,admission_no',
@@ -367,9 +407,12 @@ class StudentController extends Controller
             'first_name' => 'required|string|max:100',
             'gender' => 'required|string|in:Male,Female,Other,male,female,other',
             'date_of_birth' => 'required|date',
-            'photo' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,bmp|max:2048',
-            'father_photo' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,bmp|max:2048',
-            'mother_photo' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,bmp|max:2048',
+            'photo' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,bmp|max:5120',
+            'father_photo' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,bmp|max:5120',
+            'mother_photo' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,bmp|max:5120',
+            'photo_base64' => 'nullable|string',
+            'father_photo_base64' => 'nullable|string',
+            'mother_photo_base64' => 'nullable|string',
             'documents.*.file' => 'nullable|file|max:10240',
         ];
 
@@ -382,34 +425,32 @@ class StudentController extends Controller
 
         $validated = $request->validate($rules);
 
-        return DB::transaction(function () use ($request, $classId, $dob, $houseId, $categoryId, $parentType, $structure) {
+        // Enforce Roll Number uniqueness within class and section for current academic session
+        $existingRoll = StudentEnrollment::where('class_id', $classId)
+            ->where('section_id', $request->section_id)
+            ->where('session_id', $sessionId)
+            ->whereHas('student', function ($q) use ($request) {
+                $q->where('roll_no', $request->roll_no);
+            })
+            ->exists();
+
+        if ($existingRoll) {
+            throw ValidationException::withMessages([
+                'roll_no' => "Roll number '{$request->roll_no}' is already assigned to another student in this class and section."
+            ]);
+        }
+
+        return DB::transaction(function () use ($request, $classId, $dob, $houseId, $categoryId, $parentType, $structure, $session, $sessionId, $admissionNumberGenerator, $imageService) {
             $school = School::first();
-            $session = AcademicSession::where('is_current', true)->first();
 
-            // Handle Photo Uploads
-            $photoPath = null;
-            if ($request->hasFile('photo')) {
-                $file = $request->file('photo');
-                $filename = 'student_' . time() . '_' . Str::random(8) . '.' . $file->getClientOriginalExtension();
-                $file->move(public_path('uploads/students'), $filename);
-                $photoPath = 'uploads/students/' . $filename;
-            }
+            // Synchronize sequence with the chosen admission number
+            $admissionNumberGenerator->syncSequence($request->admission_no);
 
-            $fatherPhotoPath = null;
-            if ($request->hasFile('father_photo')) {
-                $file = $request->file('father_photo');
-                $filename = 'father_' . time() . '_' . Str::random(8) . '.' . $file->getClientOriginalExtension();
-                $file->move(public_path('uploads/guardians'), $filename);
-                $fatherPhotoPath = 'uploads/guardians/' . $filename;
-            }
-
-            $motherPhotoPath = null;
-            if ($request->hasFile('mother_photo')) {
-                $file = $request->file('mother_photo');
-                $filename = 'mother_' . time() . '_' . Str::random(8) . '.' . $file->getClientOriginalExtension();
-                $file->move(public_path('uploads/guardians'), $filename);
-                $motherPhotoPath = 'uploads/guardians/' . $filename;
-            }
+            // Handle Photo Uploads (Files or Webcam/Base64)
+            $imagePaths = $imageService->handleAdmissionImages($request);
+            $photoPath = $imagePaths['photo'];
+            $fatherPhotoPath = $imagePaths['father_photo'];
+            $motherPhotoPath = $imagePaths['mother_photo'];
 
             // Create Student
             $student = Student::create([
@@ -449,9 +490,10 @@ class StudentController extends Controller
             ]);
 
             // Handle Guardian
+            $guardian = null;
             if ($parentType === 'existing') {
                 $existing = Guardian::findOrFail($request->existing_parent_id);
-                Guardian::create([
+                $guardian = Guardian::create([
                     'student_id' => $student->id,
                     'parent_account_id' => $existing->parent_account_id ?: $existing->id,
                     'father_name' => $existing->father_name,
@@ -481,7 +523,7 @@ class StudentController extends Controller
                 ]);
             } else {
                 $guardianIs = $request->input('guardian_is', 'father');
-                Guardian::create([
+                $guardian = Guardian::create([
                     'student_id' => $student->id,
                     'father_name' => $request->father_name ?? 'N/A',
                     'father_middle_name' => $request->father_middle_name,
@@ -510,46 +552,148 @@ class StudentController extends Controller
                 ]);
             }
 
+            // User Accounts Provisioning for Student and Parent
+            if ($request->filled('student_email')) {
+                $studentEmail = trim($request->input('student_email'));
+                $studentUser = User::where('email', $studentEmail)->first();
+                if (!$studentUser) {
+                    $studentPassword = $request->input('student_password') ?: $request->input('admission_no', 'Student@' . date('Y'));
+                    User::create([
+                        'name' => trim($student->first_name . ' ' . ($student->last_name ?? '')),
+                        'email' => $studentEmail,
+                        'password' => Hash::make($studentPassword),
+                        'role' => 'STUDENT',
+                        'school_id' => $school->id ?? 1,
+                        'must_change_password' => true,
+                    ]);
+                }
+            }
+
+            if ($request->filled('parent_email')) {
+                $parentEmail = trim($request->input('parent_email'));
+                $parentUser = User::where('email', $parentEmail)->first();
+                if (!$parentUser) {
+                    $parentPassword = $request->input('parent_password') ?: ($request->input('father_phone') ?: 'Parent@' . date('Y'));
+                    $parentUser = User::create([
+                        'name' => $guardian->guardian_name ?: ($request->father_name ?? 'Parent'),
+                        'email' => $parentEmail,
+                        'password' => Hash::make($parentPassword),
+                        'role' => 'PARENT',
+                        'school_id' => $school->id ?? 1,
+                        'must_change_password' => true,
+                    ]);
+                }
+                if ($guardian && !$guardian->parent_account_id) {
+                    $guardian->update(['parent_account_id' => $parentUser->id]);
+                }
+            }
+
             // Create Student Enrollment
             StudentEnrollment::create([
                 'student_id' => $student->id,
-                'session_id' => $session ? $session->id : 1,
+                'session_id' => $sessionId,
                 'class_id' => $classId,
                 'section_id' => $request->section_id,
                 'enrolled_at' => now()->format('Y-m-d'),
             ]);
 
-            // Assign Selected Fee Groups
+            // Assign Opening Due Balance Allocation if any
+            $openingDue = round((float)($request->opening_due_balance ?? 0), 2);
+            if ($openingDue > 0) {
+                $schoolId = $school->id ?? 1;
+                $sessionName = $session ? $session->name : date('Y');
+
+                $feeHead = FeeHead::firstOrCreate(
+                    ['name' => 'Previous Dues / Opening Balance'],
+                    ['school_id' => $schoolId, 'description' => 'Opening balance / arrears brought forward at student admission', 'is_active' => true]
+                );
+
+                $feeGroup = FeeGroup::firstOrCreate(
+                    ['name' => "Admission Opening Balances ({$sessionName})", 'session_id' => $sessionId],
+                    ['school_id' => $schoolId, 'description' => 'Opening balance fees allocated at student admission.']
+                );
+
+                $feeType = FeeType::firstOrCreate(
+                    ['fee_group_id' => $feeGroup->id, 'name' => 'Opening Balance Dues'],
+                    ['fee_head_id' => $feeHead->id]
+                );
+
+                $feeMaster = FeeMaster::firstOrCreate(
+                    ['fee_type_id' => $feeType->id, 'session_id' => $sessionId, 'is_arrears' => true],
+                    ['school_id' => $schoolId, 'class_id' => null, 'amount' => 0, 'due_date' => now()->toDateString(), 'fine_amount' => 0]
+                );
+
+                FeeLedger::within(
+                    [
+                        'type' => 'carry_forward',
+                        'reference' => "Opening Dues #{$student->admission_no}",
+                        'note' => "Opening balance fee allocated at student admission",
+                        'user_id' => auth()->id(),
+                    ],
+                    function () use ($student, $feeMaster, $openingDue) {
+                        return StudentFeeAllocation::create([
+                            'student_id' => $student->id,
+                            'fee_master_id' => $feeMaster->id,
+                            'discount_amount' => 0,
+                            'final_amount' => $openingDue,
+                            'paid_amount' => 0,
+                            'status' => StudentFeeAllocation::STATUS_UNPAID,
+                        ]);
+                    }
+                );
+            }
+
+            // Assign Selected Fee Groups with Mid-term Proration support
             $feeGroupIds = $request->input('fee_group_ids', []);
+            $skipPastDue = $request->boolean('skip_past_due_fees', true);
             if (!empty($feeGroupIds) && is_array($feeGroupIds)) {
+                $student->load('latestEnrollment');
                 $groups = FeeGroup::whereIn('id', $feeGroupIds)->get();
                 foreach ($groups as $grp) {
                     try {
-                        $structure->assign($grp, collect([$student]), false);
+                        $structure->assign($grp, collect([$student]), $skipPastDue);
                     } catch (\Exception $e) {
                         \Log::warning("Could not auto-assign fee group {$grp->id} to student {$student->id}: " . $e->getMessage());
                     }
                 }
             }
 
-            // Handle Dynamic Documents
+            // Handle Dynamic Documents (Stored securely in private local disk)
             if ($request->has('documents') && is_array($request->documents)) {
                 foreach ($request->documents as $docRow) {
                     $docName = $docRow['name'] ?? null;
                     $docFile = $docRow['file'] ?? null;
                     if ($docFile && $docFile->isValid()) {
                         $docFileName = 'doc_' . time() . '_' . Str::random(8) . '.' . $docFile->getClientOriginalExtension();
-                        $docFile->move(public_path('uploads/student_documents'), $docFileName);
+                        $fileSize = $docFile->getSize();
+                        $fileType = $docFile->getClientMimeType();
+                        $origName = $docFile->getClientOriginalName();
+                        $storedPath = $docFile->storeAs('student_documents', $docFileName, 'local');
                         StudentDocument::create([
                             'student_id' => $student->id,
-                            'name' => $docName ?: $docFile->getClientOriginalName(),
-                            'file_path' => 'uploads/student_documents/' . $docFileName,
-                            'file_size' => $docFile->getSize(),
-                            'file_type' => $docFile->getClientMimeType(),
+                            'name' => $docName ?: $origName,
+                            'file_path' => $storedPath,
+                            'file_size' => $fileSize,
+                            'file_type' => $fileType,
                         ]);
                     }
                 }
             }
+
+            // Initialize Parental & Regulatory Privacy Consents (DPDP Act 2023 & GDPR)
+            $consentPreferences = [
+                \App\Models\PrivacyConsent::PURPOSE_TRANSPORT => $request->boolean('consent_transport', true) ? 'granted' : 'declined',
+                \App\Models\PrivacyConsent::PURPOSE_MEDIA => $request->boolean('consent_media', false) ? 'granted' : 'declined',
+                \App\Models\PrivacyConsent::PURPOSE_EDTECH => $request->boolean('consent_edtech', false) ? 'granted' : 'declined',
+                \App\Models\PrivacyConsent::PURPOSE_BIOMETRIC => $request->boolean('consent_biometric', false) ? 'granted' : 'declined',
+            ];
+            app(\App\Services\Privacy\PrivacyConsentService::class)->initializeDefaultConsents(
+                student: $student,
+                preferences: $consentPreferences,
+                guardianId: $guardian->id ?? null,
+                verificationMethod: 'admission_form_verified',
+                ipAddress: $request->ip()
+            );
 
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
@@ -893,13 +1037,27 @@ class StudentController extends Controller
     public function restore($id)
     {
         $student = Student::onlyTrashed()->findOrFail($id);
-        $student->restore();
+
+        DB::transaction(function () use ($student) {
+            $student->restore();
+            $student->update([
+                'status' => 'active',
+                'deleted_reason' => null,
+                'deleted_by' => null,
+            ]);
+
+            if ($student->student_email) {
+                User::where('email', $student->student_email)
+                    ->where('role', 'STUDENT')
+                    ->update(['email_verified_at' => now()]);
+            }
+        });
 
         return redirect()->back()->with('success', 'Student #' . $student->admission_no . ' restored successfully!');
     }
 
     // =========================================================================
-    // STUDENT PROFILE DETAILS & DELETE
+    // STUDENT PROFILE DETAILS, EDIT & UPDATE
     // =========================================================================
     public function show($id)
     {
@@ -911,6 +1069,7 @@ class StudentController extends Controller
             'house',
             'category',
             'behaviors',
+            'documents',
             'feeAllocations.feeMaster.feeType',
             'feePayments',
             'attendances' => function ($q) {
@@ -931,15 +1090,306 @@ class StudentController extends Controller
         return view('students.show', compact('student', 'school', 'attendancePercentage', 'totalFees', 'paidFees', 'dueFees'));
     }
 
+    public function edit($id)
+    {
+        $school = School::first();
+        $student = Student::with([
+            'latestEnrollment.schoolClass',
+            'latestEnrollment.section',
+            'guardian',
+            'house',
+            'category',
+            'documents',
+        ])->findOrFail($id);
+
+        $classes = SchoolClass::with('sections')->get();
+        $houses = StudentHouse::all();
+        $categories = StudentCategory::all();
+        $currentSession = AcademicSession::where('is_current', true)->first();
+
+        return view('students.edit', compact('student', 'classes', 'houses', 'categories', 'school', 'currentSession'));
+    }
+
+    public function update(
+        Request $request,
+        $id,
+        ?AdmissionNumberGenerator $admissionNumberGenerator = null,
+        ?StudentImageService $imageService = null
+    ) {
+        $student = Student::with(['guardian', 'latestEnrollment'])->findOrFail($id);
+        $admissionNumberGenerator = $admissionNumberGenerator ?: app(AdmissionNumberGenerator::class);
+        $imageService = $imageService ?: app(StudentImageService::class);
+
+        $classId = $request->input('school_class_id', $request->input('class_id'));
+        $dob = $request->input('date_of_birth', $request->input('dob'));
+        $houseId = $request->input('student_house_id', $request->input('house_id'));
+        $categoryId = $request->input('student_category_id', $request->input('category_id'));
+        $session = AcademicSession::where('is_current', true)->first();
+        $sessionId = $session ? $session->id : 1;
+
+        $rules = [
+            'admission_no' => 'required|string|max:50|unique:students,admission_no,' . $id,
+            'roll_no' => 'required|string|max:50',
+            'school_class_id' => 'required|exists:classes,id',
+            'section_id' => 'required|exists:sections,id',
+            'first_name' => 'required|string|max:100',
+            'gender' => 'required|string|in:Male,Female,Other,male,female,other',
+            'date_of_birth' => 'required|date',
+            'photo' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,bmp|max:5120',
+            'father_photo' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,bmp|max:5120',
+            'mother_photo' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,bmp|max:5120',
+            'photo_base64' => 'nullable|string',
+            'father_photo_base64' => 'nullable|string',
+            'mother_photo_base64' => 'nullable|string',
+            'remove_photo' => 'nullable',
+            'remove_father_photo' => 'nullable',
+            'remove_mother_photo' => 'nullable',
+            'documents.*.file' => 'nullable|file|max:10240',
+        ];
+
+        if ($request->filled('father_name')) {
+            $rules['father_name'] = 'string|max:100';
+        }
+        if ($request->filled('father_phone')) {
+            $rules['father_phone'] = 'string|max:30';
+        }
+
+        $validated = $request->validate($rules);
+
+        // Enforce roll number uniqueness within class and section for this session, excluding this student
+        $existingRoll = StudentEnrollment::where('class_id', $classId)
+            ->where('section_id', $request->section_id)
+            ->where('session_id', $sessionId)
+            ->where('student_id', '!=', $id)
+            ->whereHas('student', function ($q) use ($request) {
+                $q->where('roll_no', $request->roll_no);
+            })
+            ->exists();
+
+        if ($existingRoll) {
+            throw ValidationException::withMessages([
+                'roll_no' => "Roll number '{$request->roll_no}' is already assigned to another student in this class and section."
+            ]);
+        }
+
+        return DB::transaction(function () use ($request, $student, $classId, $dob, $houseId, $categoryId, $sessionId, $admissionNumberGenerator, $imageService) {
+            $admissionNumberGenerator->syncSequence($request->admission_no);
+
+            // Handle Photo Uploads, Replacements & Deletions
+            $imagePaths = $imageService->handleAdmissionImages($request, $student);
+            $photoPath = $imagePaths['photo'];
+            $fatherPhotoPath = $imagePaths['father_photo'];
+            $motherPhotoPath = $imagePaths['mother_photo'];
+
+            $oldEmail = $student->student_email;
+
+            // Update Student
+            $student->update([
+                'admission_no' => $request->admission_no,
+                'roll_no' => $request->roll_no,
+                'first_name' => $request->first_name,
+                'middle_name' => $request->middle_name,
+                'last_name' => $request->last_name,
+                'gender' => ucfirst(strtolower($request->gender)),
+                'dob' => $dob,
+                'blood_group' => $request->blood_group,
+                'house_id' => $houseId ?: null,
+                'category_id' => $categoryId ?: null,
+                'religion' => $request->religion,
+                'national_id_number' => $request->national_id_number,
+                'mother_tongue' => $request->mother_tongue,
+                'place_of_birth' => $request->place_of_birth,
+                'nationality' => $request->nationality ?? 'Indian',
+                'student_phone' => $request->student_phone,
+                'student_email' => $request->student_email,
+                'previous_school_details' => $request->previous_school_details,
+                'bank_name' => $request->bank_name,
+                'bank_account_no' => $request->bank_account_no,
+                'ifsc_code' => $request->ifsc_code,
+                'current_address' => $request->current_address,
+                'permanent_address' => $request->permanent_address,
+                'height' => $request->height,
+                'weight' => $request->weight,
+                'allergies' => $request->medical_history ?? $request->allergies,
+                'medical_alerts' => $request->medical_history,
+                'admission_date' => $request->admission_date ?? $student->admission_date,
+                'photo' => $photoPath,
+                'custom_fields' => $request->input('custom_fields'),
+            ]);
+
+            // Update or Create Current Academic Session Enrollment
+            StudentEnrollment::updateOrCreate(
+                ['student_id' => $student->id, 'session_id' => $sessionId],
+                [
+                    'class_id' => $classId,
+                    'section_id' => $request->section_id,
+                    'enrolled_at' => $student->admission_date ?? now()->format('Y-m-d'),
+                ]
+            );
+
+            // Update Guardian & Sibling Synchronization
+            if ($student->guardian) {
+                $guardianData = [
+                    'father_name' => $request->father_name ?? $student->guardian->father_name,
+                    'father_middle_name' => $request->father_middle_name ?? $student->guardian->father_middle_name,
+                    'father_phone' => $request->father_phone ?? $student->guardian->father_phone,
+                    'father_occupation' => $request->father_occupation ?? $student->guardian->father_occupation,
+                    'father_qualification' => $request->father_qualification ?? $student->guardian->father_qualification,
+                    'father_aadhaar' => $request->father_aadhaar ?? $student->guardian->father_aadhaar,
+                    'father_photo' => $fatherPhotoPath,
+                    'mother_name' => $request->mother_name ?? $student->guardian->mother_name,
+                    'mother_middle_name' => $request->mother_middle_name ?? $student->guardian->mother_middle_name,
+                    'mother_phone' => $request->mother_phone ?? $student->guardian->mother_phone,
+                    'mother_occupation' => $request->mother_occupation ?? $student->guardian->mother_occupation,
+                    'mother_qualification' => $request->mother_qualification ?? $student->guardian->mother_qualification,
+                    'mother_aadhaar' => $request->mother_aadhaar ?? $student->guardian->mother_aadhaar,
+                    'mother_photo' => $motherPhotoPath,
+                    'parent_email' => $request->parent_email ?? $student->guardian->parent_email,
+                    'emergency_contact_name' => $request->emergency_contact_name ?? $student->guardian->emergency_contact_name,
+                    'emergency_contact_phone' => $request->emergency_contact_phone ?? $student->guardian->emergency_contact_phone,
+                    'guardian_address' => $request->guardian_address ?? $student->guardian->guardian_address,
+                    'address' => $request->guardian_address ?? $request->permanent_address ?? $student->guardian->address,
+                ];
+
+                $student->guardian->update($guardianData);
+
+                // Sibling auto-synchronization: keep all siblings with same parent updated
+                $student->guardian->syncSiblings($guardianData);
+            }
+
+            // Sync User Accounts if email or names updated
+            if ($request->filled('student_email') && $request->student_email !== $oldEmail) {
+                User::where('email', $oldEmail)->where('role', 'STUDENT')->update([
+                    'email' => trim($request->student_email),
+                    'name' => trim($student->first_name . ' ' . ($student->last_name ?? '')),
+                ]);
+            }
+
+            // Handle Dynamic Verification Documents
+            if ($request->has('documents') && is_array($request->documents)) {
+                foreach ($request->documents as $docRow) {
+                    $docName = $docRow['name'] ?? null;
+                    $docFile = $docRow['file'] ?? null;
+                    if ($docFile && $docFile->isValid()) {
+                        $docFileName = 'doc_' . time() . '_' . Str::random(8) . '.' . $docFile->getClientOriginalExtension();
+                        $fileSize = $docFile->getSize();
+                        $fileType = $docFile->getClientMimeType();
+                        $origName = $docFile->getClientOriginalName();
+                        $storedPath = $docFile->storeAs('student_documents', $docFileName, 'local');
+                        StudentDocument::create([
+                            'student_id' => $student->id,
+                            'name' => $docName ?: $origName,
+                            'file_path' => $storedPath,
+                            'file_size' => $fileSize,
+                            'file_type' => $fileType,
+                        ]);
+                    }
+                }
+            }
+
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'status' => 200,
+                    'redirect' => route('students.show', $student->id),
+                    'message' => 'Student record updated successfully!',
+                ]);
+            }
+
+            return redirect()->route('students.show', $student->id)->with('success', 'Student record updated successfully!');
+        });
+    }
+
     public function destroy(Request $request, $id)
     {
         $student = Student::findOrFail($id);
-        $student->update([
-            'deleted_reason' => $request->reason ?? 'Admin removal',
-            'deleted_by' => auth()->user()->name,
-        ]);
-        $student->delete(); // Soft delete
+
+        DB::transaction(function () use ($student, $request) {
+            $student->update([
+                'status' => 'inactive',
+                'deleted_reason' => $request->reason ?? 'Admin removal',
+                'deleted_by' => auth()->user()->name ?? 'System',
+            ]);
+
+            // Deactivate student user account if present
+            if ($student->student_email) {
+                User::where('email', $student->student_email)
+                    ->where('role', 'STUDENT')
+                    ->update(['email_verified_at' => null]);
+            }
+
+            $student->delete(); // Soft delete
+        });
 
         return redirect()->route('students.index')->with('success', 'Student moved to Recycle Bin.');
+    }
+
+    /**
+     * Quick upload or update student/parent photo via AJAX or modal.
+     */
+    public function updateQuickPhoto(Request $request, $id, ?StudentImageService $imageService = null)
+    {
+        $imageService = $imageService ?: app(StudentImageService::class);
+        $student = Student::with('guardian')->findOrFail($id);
+
+        $request->validate([
+            'photo_type' => 'required|in:student,father,mother',
+            'photo' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,bmp|max:5120',
+            'photo_base64' => 'nullable|string',
+            'remove' => 'nullable',
+        ]);
+
+        $type = $request->input('photo_type');
+        $newPath = null;
+
+        if ($request->boolean('remove')) {
+            if ($type === 'student') {
+                $imageService->deleteImage($student->photo);
+                $student->update(['photo' => null]);
+            } elseif ($student->guardian) {
+                $col = ($type === 'father') ? 'father_photo' : 'mother_photo';
+                $imageService->deleteImage($student->guardian->{$col});
+                $student->guardian->update([$col => null]);
+            }
+            $message = ucfirst($type) . ' photo removed successfully.';
+        } else {
+            $source = $request->file('photo') ?: $request->input('photo_base64');
+            if (!$source) {
+                if ($request->wantsJson() || $request->ajax()) {
+                    return response()->json(['success' => false, 'message' => 'No image file or webcam capture was provided.'], 422);
+                }
+                return back()->with('error', 'No image file or webcam capture was provided.');
+            }
+
+            $oldPath = ($type === 'student') ? $student->photo : ($student->guardian ? $student->guardian->{$type . '_photo'} : null);
+            $newPath = $imageService->saveImage($source, $type, $oldPath);
+
+            if (!$newPath) {
+                if ($request->wantsJson() || $request->ajax()) {
+                    return response()->json(['success' => false, 'message' => 'Failed to save image. Please verify format and size.'], 422);
+                }
+                return back()->with('error', 'Failed to save image. Please verify format and size.');
+            }
+
+            if ($type === 'student') {
+                $student->update(['photo' => $newPath]);
+            } elseif ($student->guardian) {
+                $col = ($type === 'father') ? 'father_photo' : 'mother_photo';
+                $student->guardian->update([$col => $newPath]);
+            }
+
+            $message = ucfirst($type) . ' photo updated successfully.';
+        }
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'photo_url' => $newPath ? asset($newPath) : null,
+                'photo_path' => $newPath,
+                'photo_type' => $type,
+            ]);
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 }

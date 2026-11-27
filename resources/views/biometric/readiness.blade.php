@@ -80,7 +80,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($readinessData->sortBy('percent') as $item)
+                            @forelse($readinessData->sortBy('percent') as $item)
                                 <tr>
                                     <td class="pl-4 font-weight-bold text-dark">{{ $item['class_name'] }}</td>
                                     <td>{{ $item['pupils'] }}</td>
@@ -108,7 +108,11 @@
                                         @endif
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="7" class="text-center py-4 text-muted">No classes found to evaluate readiness.</td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>

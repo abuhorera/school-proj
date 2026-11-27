@@ -400,7 +400,6 @@ class ClassroomController extends Controller
         foreach ($sections as $sec) {
             $assignedRoom = $rooms->where('home_section_id', $sec->id)->first();
             $studentCount = $sec->students->count();
-            if ($studentCount == 0) $studentCount = 25; // fallback sample
 
             $status = 'No room';
             $seatsUsed = '—';
@@ -456,16 +455,25 @@ class ClassroomController extends Controller
         $selectedRoom = $selectedRoomId ? ClassroomRoom::with('building')->find($selectedRoomId) : null;
 
         $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-        $periods = [
-            'Period 1 (08:30 - 09:15)',
-            'Period 2 (09:15 - 10:00)',
-            'Period 3 (10:15 - 11:00)',
-            'Period 4 (11:00 - 11:45)',
-            'Period 5 (12:30 - 01:15)',
-            'Period 6 (01:15 - 02:00)',
-        ];
+        $timeSlots = \App\Models\TimeSlot::where('is_break', 0)->orderBy('sort_order')->orderBy('start_time')->get();
 
-        return view('classrooms.timetable', compact('rooms', 'selectedRoom', 'days', 'periods'));
+        $timetableGrid = [];
+        if ($selectedRoom) {
+            $entries = \App\Models\Timetable::with(['schoolClass', 'section', 'subject', 'teacher', 'timeSlot'])
+                ->where(function($q) use ($selectedRoom) {
+                    $q->where('room_number', $selectedRoom->room_number);
+                    if ($selectedRoom->home_section_id) {
+                        $q->orWhere('section_id', $selectedRoom->home_section_id);
+                    }
+                })
+                ->get();
+
+            foreach ($entries as $entry) {
+                $timetableGrid[$entry->day_of_week][$entry->time_slot_id] = $entry;
+            }
+        }
+
+        return view('classrooms.timetable', compact('rooms', 'selectedRoom', 'days', 'timeSlots', 'timetableGrid'));
     }
 
     /**

@@ -45,7 +45,7 @@ class DemoDataPurger
      */
     private const REFERENCE = [
         'classes', 'sections', 'subjects', 'class_subjects', 'grades', 'exam_types', 'time_slots',
-        'designations', 'departments', 'department_heads', 'leave_types', 'salary_templates',
+        'designations', 'departments', 'leave_types', 'salary_templates',
         'student_categories', 'student_houses', 'lead_sources', 'lead_stages',
         'fee_heads', 'income_heads', 'expense_heads', 'bank_accounts',
         'book_categories', 'inventory_categories', 'asset_categories', 'canteen_categories',
@@ -154,8 +154,11 @@ class DemoDataPurger
             DB::statement('PRAGMA foreign_keys = OFF');
         }
 
+        $deletedUsers = 0;
+        $filesDeleted = 0;
+
         try {
-            DB::transaction(function () use ($tables, $sqlite, &$detached) {
+            DB::transaction(function () use ($tables, $sqlite, &$detached, &$deletedUsers) {
                 foreach ($tables as $table) {
                     DB::table($table)->delete();
                 }
@@ -163,18 +166,42 @@ class DemoDataPurger
                 // Counted here, not afterwards: by then there is nothing left to count.
                 $detached = $this->detach();
 
+                // Clean demo/test student & parent accounts from users table, preserving core system logins (1-4)
+                if (Schema::hasTable('users')) {
+                    $deletedUsers = DB::table('users')
+                        ->where(function ($q) {
+                            $q->whereIn('role', ['STUDENT', 'PARENT'])
+                              ->orWhere('id', '>', 4);
+                        })
+                        ->delete();
+                }
+
                 if ($sqlite) {
                     // Reset the id counters of the emptied tables only.
                     DB::table('sqlite_sequence')->whereIn('name', $tables)->delete();
+
+                    if (Schema::hasTable('users')) {
+                        $maxUserId = DB::table('users')->max('id') ?? 1;
+                        DB::table('sqlite_sequence')->where('name', 'users')->update(['seq' => $maxUserId]);
+                    }
                 }
             });
+
+            // Clean orphaned uploaded files
+            $filesDeleted = $this->cleanUploadedFiles();
         } finally {
             if ($sqlite) {
                 DB::statement('PRAGMA foreign_keys = ON');
             }
         }
 
-        return ['tables' => count($plan), 'rows' => array_sum($plan), 'detached' => $detached];
+        return [
+            'tables' => count($plan),
+            'rows' => array_sum($plan),
+            'detached' => $detached,
+            'deleted_users' => $deletedUsers,
+            'files_deleted' => $filesDeleted,
+        ];
     }
 
     /** Clears the demo staff assignments listed in DETACH. @return int rows changed */
@@ -201,6 +228,38 @@ class DemoDataPurger
         }
 
         return $n;
+    }
+
+    /**
+     * Removes orphaned files uploaded for demo students and records.
+     *
+     * @return int count of files deleted
+     */
+    public function cleanUploadedFiles(): int
+    {
+        $deleted = 0;
+        $directories = [
+            public_path('uploads/students'),
+            public_path('uploads/guardians'),
+            public_path('uploads/notices'),
+            public_path('uploads/student_documents'),
+        ];
+
+        foreach ($directories as $dir) {
+            if (is_dir($dir)) {
+                $files = glob($dir . '/*');
+                if ($files) {
+                    foreach ($files as $file) {
+                        if (is_file($file)) {
+                            @unlink($file);
+                            $deleted++;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $deleted;
     }
 
     /** @return list<string> */

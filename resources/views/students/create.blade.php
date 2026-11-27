@@ -632,7 +632,7 @@
                                             <span>Take with Webcam</span>
                                         </button>
                                     </div>
-                                    <p class="text-[11px] text-slate-400">Accepted formats: JPG, PNG, WebP up to 2MB. Square avatar recommended.</p>
+                                    <p class="text-[11px] text-slate-400">Accepted formats: JPG, PNG, WebP up to 5MB. Square avatar recommended.</p>
                                 </div>
                             </div>
                         </div>
@@ -1029,9 +1029,45 @@
                             </div>
                             @endforelse
                         </div>
-                        <p id="fee-group-count" class="text-xs text-slate-500 font-semibold mt-2 mb-6">
+                        <p id="fee-group-count" class="text-xs text-slate-500 font-semibold mt-2 mb-3">
                             {{ count($feeGroups) }} fee group(s) available
                         </p>
+
+                        <div class="mb-6 p-3 bg-blue-50/70 border border-blue-200/60 rounded-xl flex items-start space-x-2.5">
+                            <input type="checkbox" name="skip_past_due_fees" id="skip_past_due_fees" value="1" checked class="mt-0.5 rounded text-blue-600 focus:ring-blue-500 h-4 w-4">
+                            <label for="skip_past_due_fees" class="text-xs text-slate-700 font-medium cursor-pointer select-none">
+                                <span class="font-bold text-blue-950">Prorate Mid-term Admission Fees:</span> Skip assigning past-due fee installments that occurred prior to today's admission date.
+                            </label>
+                        </div>
+
+                        <!-- Additional Details (Custom Fields matching demo wireframe) -->
+                        <div class="sub-section-header sub-info mt-8">
+                            <i class="fa-solid fa-list-check"></i>
+                            <span>Additional Details & Custom Fields</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 p-1 mb-6">
+                            <div class="form-group space-y-1.5">
+                                <label class="block font-bold text-slate-700 text-xs">Citizenship No</label>
+                                <input type="text" name="custom_fields[citizenship_no]" value="{{ old('custom_fields.citizenship_no') }}" placeholder="e.g. CIT-2026-9821" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:bg-white focus:outline-blue-500 font-mono">
+                            </div>
+                            <div class="form-group space-y-1.5">
+                                <label class="block font-bold text-slate-700 text-xs">National ID Document / CNIC</label>
+                                <textarea name="custom_fields[cnic]" rows="1" placeholder="CNIC / Alternate State ID" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:bg-white focus:outline-blue-500 font-mono">{{ old('custom_fields.cnic') }}</textarea>
+                            </div>
+                            <div class="form-group space-y-1.5">
+                                <label class="block font-bold text-slate-700 text-xs">Extra Field / Student Tag</label>
+                                <input type="text" name="custom_fields[extra_field]" value="{{ old('custom_fields.extra_field') }}" placeholder="e.g. Bus Route #4 / Special Quota Note" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:bg-white focus:outline-blue-500">
+                            </div>
+                            <div class="form-group space-y-1.5">
+                                <label class="block font-bold text-slate-700 text-xs">Academic Stream / Curriculum Option (TEST1)</label>
+                                <select name="custom_fields[stream]" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:bg-white focus:outline-blue-500">
+                                    <option value="">Select Option</option>
+                                    <option value="A" {{ old('custom_fields.stream') == 'A' ? 'selected' : '' }}>A — Standard Curriculum</option>
+                                    <option value="B" {{ old('custom_fields.stream') == 'B' ? 'selected' : '' }}>B — Honors / Advanced</option>
+                                    <option value="C" {{ old('custom_fields.stream') == 'C' ? 'selected' : '' }}>C — Foundation Support</option>
+                                </select>
+                            </div>
+                        </div>
 
                         <!-- Upload Documents Sub-Section -->
                         <div class="sub-section-header sub-secondary mt-8">
@@ -1067,6 +1103,47 @@
                                 <i class="fa-solid fa-plus text-blue-500"></i>
                                 <span>Add Another Document</span>
                             </button>
+                        </div>
+
+                        <!-- Parental Consent & DPDP Act 2023 / GDPR Compliance Section -->
+                        <div class="sub-section-header sub-primary mt-8">
+                            <i class="fa-solid fa-shield-halved"></i>
+                            <span>Parental Consent & Data Protection (DPDP Act 2023 & GDPR)</span>
+                        </div>
+                        <div class="bg-indigo-50/50 p-5 border border-indigo-200/80 rounded-2xl space-y-4 mb-6">
+                            <div class="flex items-start space-x-3">
+                                <i class="fa-solid fa-scale-balanced text-indigo-600 text-base mt-0.5 shrink-0"></i>
+                                <div class="space-y-1">
+                                    <h4 class="font-bold text-xs text-indigo-950">Statutory Consent for Processing Personal Data of Minors</h4>
+                                    <p class="text-[11px] text-indigo-800 leading-relaxed">
+                                        Under Section 9 of the Digital Personal Data Protection Act 2023 and Article 8 of GDPR, verifiable consent from a parent or lawful guardian is required. Educational records and emergency health data are processed under statutory obligations.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-2">
+                                <label class="p-3 bg-white rounded-xl border border-slate-200 flex items-start space-x-3 cursor-pointer">
+                                    <input type="checkbox" name="consent_transport" value="1" checked class="mt-0.5 rounded text-blue-600 focus:ring-blue-500 h-4 w-4">
+                                    <div class="text-xs space-y-0.5">
+                                        <span class="font-bold text-slate-800">Real-Time Bus & Commute Tracking</span>
+                                        <p class="text-[11px] text-slate-500">Enable GPS route telemetry and pickup/drop notifications for child transit safety.</p>
+                                    </div>
+                                </label>
+                                <label class="p-3 bg-white rounded-xl border border-slate-200 flex items-start space-x-3 cursor-pointer">
+                                    <input type="checkbox" name="consent_media" value="1" class="mt-0.5 rounded text-blue-600 focus:ring-blue-500 h-4 w-4">
+                                    <div class="text-xs space-y-0.5">
+                                        <span class="font-bold text-slate-800">Media & Photography Publication</span>
+                                        <p class="text-[11px] text-slate-500">Allow student photographs in the annual school magazine, verified social media, or newsletters.</p>
+                                    </div>
+                                </label>
+                            </div>
+
+                            <div class="pt-2 border-t border-indigo-100 flex items-start space-x-2.5">
+                                <input type="checkbox" name="consent_declaration" id="consent_declaration" value="1" required checked class="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4">
+                                <label for="consent_declaration" class="text-xs text-indigo-950 font-semibold cursor-pointer select-none">
+                                    I confirm that I am the parent or lawful guardian of this applicant, and the details provided are accurate. I grant lawful consent for necessary educational and safety administration.
+                                </label>
+                            </div>
                         </div>
 
                         <!-- Wizard Bottom Navigation -->
@@ -1217,7 +1294,7 @@
         if (parentBox) parentBox.appendChild(feedbackEl);
 
         var allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/bmp'];
-        var maxSizeBytes = 2 * 1024 * 1024; // 2MB
+        var maxSizeBytes = 5 * 1024 * 1024; // 5MB
 
         input.addEventListener('change', function(event) {
             var file = event.target.files[0];
@@ -1233,7 +1310,7 @@
             }
 
             if (!file.type.startsWith('image/') || allowedTypes.indexOf(file.type) === -1) {
-                feedbackEl.innerHTML = '<i class="fa-solid fa-circle-exclamation mr-1"></i> "' + file.name + '" is not a valid image. Allowed formats: JPG, PNG, GIF, WebP.';
+                feedbackEl.innerHTML = '<i class="fa-solid fa-circle-exclamation mr-1"></i> "' + file.name + '" is not a valid image. Allowed formats: JPG, PNG, GIF, WebP, BMP.';
                 feedbackEl.className = 'photo-upload-feedback photo-upload-error';
                 feedbackEl.style.display = 'block';
                 preview.src = '';
@@ -1245,7 +1322,7 @@
 
             if (file.size > maxSizeBytes) {
                 var sizeMB = (file.size / (1024 * 1024)).toFixed(1);
-                feedbackEl.innerHTML = '<i class="fa-solid fa-circle-exclamation mr-1"></i> File is too large (' + sizeMB + ' MB). Maximum allowed size is 2 MB.';
+                feedbackEl.innerHTML = '<i class="fa-solid fa-circle-exclamation mr-1"></i> File is too large (' + sizeMB + ' MB). Maximum allowed size is 5 MB.';
                 feedbackEl.className = 'photo-upload-feedback photo-upload-error';
                 feedbackEl.style.display = 'block';
                 preview.src = '';
@@ -1263,7 +1340,7 @@
             };
             reader.readAsDataURL(file);
 
-            feedbackEl.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> ' + file.name + ' (' + (file.size / 1024).toFixed(0) + ' KB) ready to upload';
+            feedbackEl.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> ' + file.name + ' (' + (file.size / 1024).toFixed(0) + ' KB) ready to upload <button type="button" class="ml-2 text-red-500 hover:text-red-700 underline text-[10px]" onclick="document.getElementById(\'' + inputId + '\').value=\'\'; document.getElementById(\'' + previewId + '\').src=\'\'; document.getElementById(\'' + previewId + '\').classList.add(\'d-none\'); ' + (placeholderId ? 'document.getElementById(\'' + placeholderId + '\').classList.remove(\'d-none\'); ' : '') + 'this.parentElement.style.display=\'none\';"><i class="fa-solid fa-xmark mr-0.5"></i>Clear</button>';
             feedbackEl.className = 'photo-upload-feedback photo-upload-success';
             feedbackEl.style.display = 'block';
         });

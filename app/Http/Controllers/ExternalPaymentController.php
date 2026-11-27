@@ -93,6 +93,19 @@ class ExternalPaymentController extends Controller
         return back()->with('success', "Receipt {$receipt->invoice_no} made for ₹" . number_format((float) $receipt->amount_paid, 2) . '. The student\'s dues are updated.');
     }
 
+    public function creditToAdvance(string $type, $id, Request $request)
+    {
+        $source = $this->find($type, $id);
+
+        try {
+            $payment = $this->external->creditAsAdvance($source, $request->user()->id);
+        } catch (ValidationException $e) {
+            return back()->with('error', $this->first($e));
+        }
+
+        return back()->with('success', "Amount ₹" . number_format((float) $payment->amount_paid, 2) . " credited as advance under receipt {$payment->invoice_no}.");
+    }
+
     public function link(string $type, $id, Request $request)
     {
         $request->validate(['invoice_no' => 'required|string|max:60']);

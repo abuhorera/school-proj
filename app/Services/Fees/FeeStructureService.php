@@ -173,6 +173,9 @@ class FeeStructureService
     public function planAssignment(FeeGroup $group, Collection $students, bool $skipPastDue = false): array
     {
         $group->loadMissing('feeTypes.feeMasters');
+        if (!($students instanceof \Illuminate\Database\Eloquent\Collection)) {
+            $students = new \Illuminate\Database\Eloquent\Collection($students->all());
+        }
         $students->loadMissing('latestEnrollment');
         $existing = StudentFeeAllocation::whereIn('student_id', $students->pluck('id'))
             ->whereIn('fee_master_id', $group->feeTypes->flatMap->feeMasters->pluck('id'))

@@ -1074,8 +1074,9 @@ class ModulesController extends Controller
     {
         $school = School::first();
         $tab = $request->query('tab', 'designs');
-        $studentsToday = Student::take(3)->get();
-        $staffToday = Staff::take(2)->get();
+        $todayMonthDay = now()->format('m-d');
+        $studentsToday = Student::whereRaw("strftime('%m-%d', dob) = ?", [$todayMonthDay])->get();
+        $staffToday = Staff::whereRaw("strftime('%m-%d', dob) = ?", [$todayMonthDay])->get();
 
         return view('modules.engagement', compact('school', 'tab', 'studentsToday', 'staffToday'));
     }

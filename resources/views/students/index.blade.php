@@ -99,9 +99,13 @@
                     @forelse($students as $st)
                     <tr class="hover:bg-slate-50/60 transition">
                         <td class="py-3 px-4">
+                            @if($st->photo)
+                            <img src="{{ asset($st->photo) }}" alt="{{ $st->first_name }}" class="w-8 h-8 rounded-full object-cover border border-slate-200 shadow-xs">
+                            @else
                             <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold flex items-center justify-center text-[10px] shadow-xs">
                                 {{ substr($st->first_name, 0, 1) }}{{ substr($st->last_name, 0, 1) }}
                             </div>
+                            @endif
                         </td>
                         <td class="py-3 px-4 font-mono font-bold text-slate-800">{{ $st->admission_no }}</td>
                         <td class="py-3 px-4 font-mono text-slate-600">{{ $st->roll_no ?? '-' }}</td>
@@ -139,6 +143,9 @@
                             <div class="flex items-center justify-center space-x-2">
                                 <a href="{{ route('students.show', $st->id) }}" class="p-1 text-slate-400 hover:text-blue-600 transition" title="View 360 Profile">
                                     <i class="fa-solid fa-eye text-xs"></i>
+                                </a>
+                                <a href="{{ route('students.edit', $st->id) }}" class="p-1 text-slate-400 hover:text-amber-600 transition" title="Edit Student Profile">
+                                    <i class="fa-solid fa-pen-to-square text-xs"></i>
                                 </a>
                                 <a href="{{ route('fees.collect') }}?student_id={{ $st->id }}" class="p-1 text-slate-400 hover:text-emerald-600 transition" title="Collect Fees (POS)">
                                     <i class="fa-solid fa-receipt text-xs"></i>

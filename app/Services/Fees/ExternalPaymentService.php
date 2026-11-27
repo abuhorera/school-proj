@@ -55,6 +55,43 @@ class ExternalPaymentService
         }
     }
 
+    public function creditAsAdvance(OnlinePayment|FeeChallan $source, ?int $userId = null): FeePayment
+    {
+        if ($source->fee_payment_id && $payment = FeePayment::withVoided()->find($source->fee_payment_id)) {
+            return $payment;
+        }
+        if ($source->reconciled_at) {
+            throw ValidationException::withMessages(['payment' => 'This payment was already settled outside the system.']);
+        }
+        if ($source instanceof OnlinePayment && $source->status !== 'Success') {
+            throw ValidationException::withMessages(['payment' => 'Only successful gateway payments can be credited.']);
+        }
+
+        $student = Student::findOrFail($source->student_id);
+        $total = round((float) $source->amount, 2);
+        $isOnline = $source instanceof OnlinePayment;
+
+        $payment = $this->collector->collect($student, [], [
+            'payment_date' => ($isOnline ? $source->payment_date : ($source->paid_date ?? now()))?->toDateTimeString(),
+            'payment_mode' => $isOnline ? $this->onlineMode($source->payment_mode) : 'Bank Transfer',
+            'transaction_id' => $isOnline ? $source->transaction_ref : ($source->bank_reference ?: $source->challan_no),
+            'remarks' => $isOnline ? "Online payment {$source->order_id} credited as advance" : "Bank challan {$source->challan_no} credited as advance",
+            'received_by' => $userId,
+            'advance' => $total,
+            'skip_shift' => true,
+            'idempotency_key' => ($isOnline ? 'online-credit-' : 'challan-credit-') . $source->id,
+            'fine_waiver_reason' => 'later',
+        ]);
+
+        $update = ['fee_payment_id' => $payment->id, 'post_error' => null];
+        if (!$isOnline) {
+            $update += ['status' => FeeChallan::PAID, 'paid_date' => $source->paid_date ?? now()->toDateString()];
+        }
+        $source->forceFill($update)->save();
+
+        return $payment;
+    }
+
     private function apply(OnlinePayment|FeeChallan $source, ?int $userId, ?array $lines): FeePayment
     {
         $student = Student::findOrFail($source->student_id);

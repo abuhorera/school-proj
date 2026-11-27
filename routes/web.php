@@ -35,6 +35,7 @@ use App\Http\Controllers\BiometricDeviceController;
 use App\Http\Controllers\AssessmentController;
 use App\Http\Controllers\SurveyController;
 use App\Http\Controllers\ComplianceController;
+use App\Http\Controllers\PrivacyComplianceController;
 use App\Http\Controllers\HpcController;
 use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\CommunicateController;
@@ -102,6 +103,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function 
     Route::post('/fees/external/{type}/{id}/post', [ExternalPaymentController::class, 'post'])->whereIn('type', ['online', 'challan'])->name('fees.external.post');
     Route::post('/fees/external/{type}/{id}/link', [ExternalPaymentController::class, 'link'])->whereIn('type', ['online', 'challan'])->name('fees.external.link');
     Route::post('/fees/external/{type}/{id}/settle', [ExternalPaymentController::class, 'settle'])->whereIn('type', ['online', 'challan'])->name('fees.external.settle');
+    Route::post('/fees/external/{type}/{id}/credit', [ExternalPaymentController::class, 'creditToAdvance'])->whereIn('type', ['online', 'challan'])->name('fees.external.credit');
     Route::get('/assign-fees', [FeeController::class, 'assignFees'])->name('fees.assign');
     Route::post('/assign-fees', [FeeController::class, 'storeAssignFees'])->name('fees.assign.store');
     Route::get('/fees-carry-forward', [YearEndController::class, 'index'])->name('fees.carry-forward');
@@ -528,6 +530,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function 
     Route::get('/students/field-check', [StudentController::class, 'fieldCheck'])->name('students.field-check');
     Route::get('/search-parents', [StudentController::class, 'searchParents'])->name('students.search-parents');
     Route::delete('/students/documents/{id}', [StudentController::class, 'deleteDocument'])->name('students.delete-document');
+    Route::get('/students/documents/{id}/download', [StudentController::class, 'downloadDocument'])->name('students.download-document');
     Route::get('/students', [StudentController::class, 'index'])->name('students.index');
     Route::get('/students-face-search', [StudentController::class, 'faceSearch'])->name('students.face-search');
     Route::get('/parents', [StudentController::class, 'parents'])->name('students.parents');
@@ -546,6 +549,9 @@ Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function 
     Route::get('/students-recycle-bin', [StudentController::class, 'recycleBin'])->name('students.recycle-bin');
     Route::post('/students/{id}/restore', [StudentController::class, 'restore'])->name('students.restore');
     Route::get('/students/{id}', [StudentController::class, 'show'])->name('students.show');
+    Route::get('/students/{id}/edit', [StudentController::class, 'edit'])->name('students.edit');
+    Route::put('/students/{id}', [StudentController::class, 'update'])->name('students.update');
+    Route::post('/students/{id}/quick-photo', [StudentController::class, 'updateQuickPhoto'])->name('students.quick-photo');
     Route::delete('/students/{id}', [StudentController::class, 'destroy'])->name('students.destroy');
 
     // Attendance Management
@@ -861,7 +867,24 @@ Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function 
         Route::match(['post', 'put'], '/inspections', [ComplianceController::class, 'saveInspections'])->name('compliance.inspections.save');
 
         Route::get('/calendar', [ComplianceController::class, 'calendar'])->name('compliance.calendar');
+
+        // ==========================================
+        // 🔒 SECURITY, PRIVACY & REGULATORY (DPDP Act 2023 & GDPR)
+        // ==========================================
+        Route::get('/privacy', [PrivacyComplianceController::class, 'notice'])->name('compliance.privacy.notice');
+        Route::get('/privacy/consents/{student_id}', [PrivacyComplianceController::class, 'consents'])->name('compliance.privacy.consents');
+        Route::post('/privacy/consents/{student_id}', [PrivacyComplianceController::class, 'updateConsent'])->name('compliance.privacy.consents.update');
+        Route::get('/privacy/export/{student_id}', [PrivacyComplianceController::class, 'export'])->name('compliance.privacy.export');
+        Route::post('/privacy/anonymize/{student_id}', [PrivacyComplianceController::class, 'anonymize'])->name('compliance.privacy.anonymize');
+        Route::get('/privacy/grievances', [PrivacyComplianceController::class, 'grievances'])->name('compliance.privacy.grievances');
+        Route::post('/privacy/grievances', [PrivacyComplianceController::class, 'submitGrievance'])->name('compliance.privacy.grievances.submit');
+        Route::post('/privacy/grievances/{id}/resolve', [PrivacyComplianceController::class, 'resolveGrievance'])->name('compliance.privacy.grievances.resolve');
     });
+
+    // Public / Student Portal Privacy Aliases
+    Route::get('/privacy-notice', [PrivacyComplianceController::class, 'notice'])->name('privacy.notice');
+    Route::get('/students/{id}/privacy-export', [PrivacyComplianceController::class, 'export'])->name('students.privacy.export');
+    Route::get('/students/{id}/privacy-consents', [PrivacyComplianceController::class, 'consents'])->name('students.privacy.consents');
 
     // Holistic Progress Card (HPC) Routes
     Route::prefix('hpc')->group(function () {

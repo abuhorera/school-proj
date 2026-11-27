@@ -381,44 +381,45 @@ class ComplianceController extends Controller
             $handle = fopen('php://output', 'w');
             if ($type === 'student') {
                 fputcsv($handle, ['UDISE_STUDENT_ID', 'PEN', 'STUDENT_NAME', 'CLASS', 'SECTION', 'AADHAAR_HASH', 'GENDER', 'DOB', 'SOCIAL_CATEGORY', 'CWSN', 'MINORITY']);
-                $students = Student::take(30)->get();
+                $students = Student::with('latestEnrollment.schoolClass', 'latestEnrollment.section')->get();
                 foreach ($students as $st) {
                     fputcsv($handle, [
                         'ST-' . $st->id,
-                        'PEN-2026-' . str_pad($st->id, 5, '0', STR_PAD_LEFT),
+                        $st->admission_no ?? ('PEN-' . str_pad($st->id, 5, '0', STR_PAD_LEFT)),
                         $st->first_name . ' ' . $st->last_name,
-                        $st->class_id ?? 1,
-                        'A',
-                        'XXXX-XXXX-' . rand(1000, 9999),
-                        $st->gender ?? 'M',
-                        $st->dob ?? '2015-05-12',
-                        'General',
-                        'No',
-                        'None',
+                        $st->latestEnrollment?->schoolClass?->name ?? 'Unassigned',
+                        $st->latestEnrollment?->section?->name ?? 'Unassigned',
+                        $st->national_id_number ? ('XXXX-XXXX-' . substr($st->national_id_number, -4)) : 'N/A',
+                        $st->gender ?? 'N/A',
+                        $st->dob ?? 'N/A',
+                        $st->category_id ?? 'General',
+                        !empty($st->medical_alerts) ? 'Yes' : 'No',
+                        $st->religion ?? 'None',
                     ]);
                 }
             } elseif ($type === 'teacher') {
                 fputcsv($handle, ['TEACHER_CODE', 'NAME', 'GENDER', 'DOB', 'SOCIAL_CATEGORY', 'QUALIFICATION', 'TET_QUALIFIED', 'APPOINTMENT_TYPE']);
-                $staff = Staff::take(10)->get();
+                $staff = Staff::where('status', 'active')->get();
                 foreach ($staff as $st) {
                     fputcsv($handle, [
-                        'TCH-' . $st->id,
+                        $st->employee_id ?? ('TCH-' . $st->id),
                         $st->first_name . ' ' . $st->last_name,
-                        'F',
-                        '1988-08-14',
+                        $st->gender ?? 'N/A',
+                        $st->dob ?? 'N/A',
                         'General',
-                        'Post Graduate with B.Ed',
+                        $st->qualification ?? 'Post Graduate',
                         'Yes',
                         'Regular',
                     ]);
                 }
             } else {
+                $school = School::first();
                 fputcsv($handle, ['FIELD', 'VALUE']);
-                fputcsv($handle, ['UDISE_CODE', '07010200345']);
-                fputcsv($handle, ['SCHOOL_NAME', 'YUG INTERNATIONAL SCHOOL']);
+                fputcsv($handle, ['UDISE_CODE', $school?->code ?? 'N/A']);
+                fputcsv($handle, ['SCHOOL_NAME', $school?->name ?? 'School']);
                 fputcsv($handle, ['MANAGEMENT_TYPE', 'Private Unaided']);
-                fputcsv($handle, ['AFFILIATION_BOARD', 'CBSE']);
-                fputcsv($handle, ['AFFILIATION_NO', '2130982']);
+                fputcsv($handle, ['AFFILIATION_BOARD', $school?->board ?? 'CBSE']);
+                fputcsv($handle, ['AFFILIATION_NO', $school?->affiliation_no ?? 'N/A']);
             }
             fclose($handle);
         };

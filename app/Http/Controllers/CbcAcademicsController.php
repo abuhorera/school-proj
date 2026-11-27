@@ -181,10 +181,6 @@ class CbcAcademicsController extends Controller
                 ->orderBy('first_name')
                 ->get();
 
-            if ($students->count() == 0) {
-                $students = Student::where('school_id', $schoolId)->take(8)->get();
-            }
-
             $outcomes = CbcOutcome::whereHas('strand', function ($q) use ($selectedAssessment) {
                 $q->where('subject_id', $selectedAssessment->subject_id);
             })->get();

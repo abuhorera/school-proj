@@ -107,6 +107,25 @@ class FeeAdjustmentService
                 throw ValidationException::withMessages(['amount' => sprintf('Only ₹%s of late fine is due on this item.', number_format($due, 2))]);
             }
 
+            $maxWaiver = config('fees.fine_waiver_approval_above');
+            if ($maxWaiver !== null && $amount > $maxWaiver) {
+                $user = $userId ? \App\Models\User::find($userId) : auth()->user();
+                $canApprove = $user && (
+                    \Illuminate\Support\Facades\Gate::forUser($user)->allows('fees.concession.approve') ||
+                    in_array($user->role, ['SUPER_ADMIN', 'ADMIN', 'SCHOOL_ADMIN'], true)
+                );
+
+                if (!$canApprove) {
+                    throw ValidationException::withMessages([
+                        'amount' => sprintf(
+                            'Late fine waiver of ₹%s exceeds the cashier authorization threshold (₹%s). Approval from an administrator or accountant is required.',
+                            number_format($amount, 2),
+                            number_format($maxWaiver, 2)
+                        ),
+                    ]);
+                }
+            }
+
             $this->fines->freeze($allocation);
             $allocation->fine_waived = round((float) $allocation->fine_waived + $amount, 2);
             \App\Services\Fees\FeeLedger::within(

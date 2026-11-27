@@ -399,25 +399,30 @@
                                     <div class="text-[8px] font-black uppercase tracking-wider">{{ $school->name ?? 'ACADEMY' }}</div>
                                     <div class="text-[6.5px] text-white/80 font-medium">STUDENT IDENTITY CARD</div>
                                 </div>
+                                @php $sampleSt = $students->first(); @endphp
                                 <div class="p-3 flex-1 flex flex-col items-center justify-between text-center space-y-1">
                                     <div class="w-14 h-14 rounded-full bg-slate-100 border-2 border-white shadow-sm overflow-hidden flex items-center justify-center text-slate-400 text-xl font-bold">
-                                        <i class="fa-solid fa-user"></i>
+                                        @if($sampleSt && $sampleSt->photo)
+                                            <img src="{{ asset('storage/' . $sampleSt->photo) }}" class="w-full h-full object-cover">
+                                        @else
+                                            <i class="fa-solid fa-user"></i>
+                                        @endif
                                     </div>
                                     <div>
-                                        <div class="text-[11px] font-bold text-slate-900 leading-tight">Sample Student</div>
-                                        <div class="text-[8px] font-semibold text-blue-600">Class 1 &bull; Sec A</div>
+                                        <div class="text-[11px] font-bold text-slate-900 leading-tight">{{ $sampleSt ? ($sampleSt->first_name . ' ' . $sampleSt->last_name) : 'Student Full Name' }}</div>
+                                        <div class="text-[8px] font-semibold text-blue-600">{{ $sampleSt?->class_name ?? 'Class' }} &bull; Sec {{ $sampleSt?->section_name ?? 'A' }}</div>
                                     </div>
                                     <div class="w-full text-[7.5px] text-left border-t border-slate-100 pt-1 space-y-0.5 text-slate-500 font-medium">
-                                        <div class="flex justify-between"><span>Adm No:</span><span class="font-bold text-slate-800">YISADM-001</span></div>
-                                        <div class="flex justify-between"><span>Roll No:</span><span class="font-bold text-slate-800">101</span></div>
-                                        <div class="flex justify-between"><span>Blood Group:</span><span class="font-bold text-rose-600">O+</span></div>
-                                        <div class="flex justify-between"><span>Emergency:</span><span class="font-mono text-slate-800">9876543210</span></div>
+                                        <div class="flex justify-between"><span>Adm No:</span><span class="font-bold text-slate-800">{{ $sampleSt->admission_no ?? 'ADM-001' }}</span></div>
+                                        <div class="flex justify-between"><span>Roll No:</span><span class="font-bold text-slate-800">{{ $sampleSt->roll_no ?? '-' }}</span></div>
+                                        <div class="flex justify-between"><span>Blood Group:</span><span class="font-bold text-rose-600">{{ $sampleSt->blood_group ?? '-' }}</span></div>
+                                        <div class="flex justify-between"><span>Emergency:</span><span class="font-mono text-slate-800">{{ $sampleSt->student_phone ?? '-' }}</span></div>
                                     </div>
                                 </div>
                                 <div class="px-2 py-1 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[7px] text-slate-400 font-mono">
                                     <div class="flex items-center space-x-1">
                                         <i class="fa-solid fa-barcode text-xs text-slate-700"></i>
-                                        <span>YIS-001</span>
+                                        <span>{{ $sampleSt->admission_no ?? 'ID-001' }}</span>
                                     </div>
                                     <div class="font-serif italic text-[6px]">Principal Sign</div>
                                 </div>

@@ -118,7 +118,7 @@
                     </div>
                     <div class="card-body">
                         <div class="row">
-                            @foreach($products as $p)
+                            @forelse($products as $p)
                                 <div class="col-md-4 col-sm-6 mb-3">
                                     <div class="p-3 border rounded text-center bg-light h-100 d-flex flex-column justify-content-between">
                                         <div class="mb-2">
@@ -134,7 +134,12 @@
                                         </div>
                                     </div>
                                 </div>
-                            @endforeach
+                            @empty
+                                <div class="col-12 py-5 text-center text-muted">
+                                    <i class="fas fa-utensils fa-2x mb-2 d-block text-muted opacity-50"></i>
+                                    No canteen items configured in the catalog.
+                                </div>
+                            @endforelse
                         </div>
                     </div>
                 </div>
@@ -146,24 +151,22 @@
                     </div>
                     <div class="card-body p-3">
                         <div class="form-group mb-3">
-                            <label class="small text-muted font-weight-bold">Scan Student RFID Card or QR</label>
-                            <input type="text" class="form-control form-control-sm font-monospace" value="RFID-AARAV-10A (Balance: ₹650.00)" readonly>
+                            <label class="small text-muted font-weight-bold">Select or Scan Student RFID Wallet</label>
+                            @if(isset($wallets) && $wallets->isNotEmpty())
+                                <select class="form-control form-control-sm font-monospace" id="posWalletSelect">
+                                    @foreach($wallets as $w)
+                                        <option value="{{ $w->id }}">{{ $w->user_name }} ({{ $w->card_number ?? ('WLT-' . $w->id) }}) — Balance: ₹{{ number_format($w->balance, 2) }}</option>
+                                    @endforeach
+                                </select>
+                            @else
+                                <input type="text" class="form-control form-control-sm font-monospace" placeholder="Scan or enter student RFID..." readonly>
+                            @endif
                         </div>
-                        <div class="border rounded p-2 mb-3 bg-light">
-                            <div class="d-flex justify-content-between small py-1 border-bottom">
-                                <span>Grilled Cheese Sandwich x 1</span>
-                                <strong>₹45.00</strong>
-                            </div>
-                            <div class="d-flex justify-content-between small py-1 border-bottom">
-                                <span>Fresh Orange Juice x 1</span>
-                                <strong>₹40.00</strong>
-                            </div>
-                            <div class="d-flex justify-content-between font-weight-bold pt-2">
-                                <span>Total Payable:</span>
-                                <span class="text-primary font-weight-bold h5 mb-0">₹85.00</span>
-                            </div>
+                        <div class="border rounded p-3 mb-3 bg-light text-center text-muted small" id="posOrderSummary">
+                            <i class="fas fa-shopping-basket fa-2x text-muted mb-2 d-block"></i>
+                            Select items from the touch menu to prepare live bill
                         </div>
-                        <button class="btn btn-success btn-block py-2 font-weight-bold" onclick="alert('Payment debited from Student Wallet ₹85.00! Remaining balance: ₹565.00')">
+                        <button class="btn btn-primary btn-block py-2 font-weight-bold" onclick="alert('POS Terminal ready. Please add items to complete transaction.')">
                             <i class="fas fa-fingerprint mr-1"></i> Debit Smart Wallet &amp; Print
                         </button>
                     </div>

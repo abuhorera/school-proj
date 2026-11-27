@@ -172,7 +172,7 @@
 
                         {{-- Text Elements --}}
                         <div class="px-2">
-                            <h5 style="font-weight: 800; font-size: 1.25rem; margin-bottom: 4px;">Kabir Singh</h5>
+                            <h5 style="font-weight: 800; font-size: 1.25rem; margin-bottom: 4px;">{{ $recipientName ?? 'Candidate Name' }}</h5>
                             <div id="live-canvas-title" style="font-size: 1.05rem; font-weight: 700; color: #db2777; margin-bottom: 6px;">
                                 {{ $design->greeting_title ?: 'Happy Birthday!' }}
                             </div>
@@ -184,7 +184,7 @@
                         {{-- Footer Text --}}
                         <div class="w-100 pt-2" style="border-top: 1px dashed rgba(0,0,0,0.12); margin-top: 10px;">
                             <div id="live-canvas-footer" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; opacity: 0.75;">
-                                {{ $design->footer_text ?: 'Yug International School' }}
+                                {{ $design->footer_text ?: ($school->name ?? config('app.name', 'School ERP')) }}
                             </div>
                         </div>
                     </div>
@@ -202,7 +202,7 @@
         document.getElementById('live-canvas-msg').innerText = val || 'Warm wishes from the school.';
     }
     function updateCanvasFooter(val) {
-        document.getElementById('live-canvas-footer').innerText = val || 'Yug International School';
+        document.getElementById('live-canvas-footer').innerText = val || '{{ addslashes($school->name ?? config('app.name', 'School ERP')) }}';
     }
     function setSize(w, h) {
         document.getElementById('ctl-width').value = w;

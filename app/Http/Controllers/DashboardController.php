@@ -59,7 +59,7 @@ class DashboardController extends Controller
             $dStr = $d->format('Y-m-d');
             $tot = Attendance::where('date', $dStr)->where('type', 'student')->count();
             $pres = Attendance::where('date', $dStr)->where('type', 'student')->where('status', 'present')->count();
-            $rate = $tot > 0 ? round(($pres / $tot) * 100, 1) : 92.5; // fallback realistic rate
+            $rate = $tot > 0 ? round(($pres / $tot) * 100, 1) : 0.0;
             $attendanceTrend[] = [
                 'day' => $d->format('D'),
                 'rate' => $rate,
@@ -76,11 +76,6 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
-        // Fallback if no exact birthday today: pick first 2 students to demonstrate widget
-        if ($todayBirthdays->isEmpty()) {
-            $todayBirthdays = Student::with('latestEnrollment.schoolClass', 'latestEnrollment.section')->take(2)->get();
-        }
-
         // 6. Official Notices
         $notices = Notice::where('is_active', true)->orderBy('published_date', 'desc')->take(5)->get();
 
@@ -89,6 +84,9 @@ class DashboardController extends Controller
 
         // 8. Recent Fee Payments
         $recentPayments = FeePayment::with('student')->latest()->take(6)->get();
+
+        // 9. Latest Biometric Punch Log
+        $latestPunchLog = \App\Models\BiometricLog::with(['device', 'staff', 'student'])->latest('punch_time')->first();
 
         // Active layout theme (from cookie or default Executive Pro X)
         $currentTheme = $request->cookie('erp_theme', 'executive-pro-x');
@@ -113,6 +111,7 @@ class DashboardController extends Controller
             'notices',
             'gatePasses',
             'recentPayments',
+            'latestPunchLog',
             'currentTheme'
         ));
     }

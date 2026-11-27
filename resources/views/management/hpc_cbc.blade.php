@@ -75,34 +75,23 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    <tr class="hover:bg-slate-50/80">
-                        <td class="py-2.5 px-3 font-mono font-bold text-violet-700">CBC-01</td>
-                        <td class="py-2.5 px-3 font-bold text-slate-900">Scientific Thinking & Evidence Derivation</td>
-                        <td class="py-2.5 px-3 text-slate-600">Cognitive & Inquiry</td>
-                        <td class="py-2.5 px-3 text-slate-500">Observation, hypothesis, and lab documentation</td>
-                        <td class="py-2.5 px-3"><span class="bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded text-[10px]">Class 6-10</span></td>
-                    </tr>
-                    <tr class="hover:bg-slate-50/80">
-                        <td class="py-2.5 px-3 font-mono font-bold text-violet-700">CBC-02</td>
-                        <td class="py-2.5 px-3 font-bold text-slate-900">Effective Multilingual Communication</td>
-                        <td class="py-2.5 px-3 text-slate-600">Linguistic Domain</td>
-                        <td class="py-2.5 px-3 text-slate-500">Speech clarity, active listening, and essay construction</td>
-                        <td class="py-2.5 px-3"><span class="bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded text-[10px]">Class 1-10</span></td>
-                    </tr>
-                    <tr class="hover:bg-slate-50/80">
-                        <td class="py-2.5 px-3 font-mono font-bold text-violet-700">CBC-03</td>
-                        <td class="py-2.5 px-3 font-bold text-slate-900">Digital Fluency & Computational Logic</td>
-                        <td class="py-2.5 px-3 text-slate-600">Technology Domain</td>
-                        <td class="py-2.5 px-3 text-slate-500">Block coding, algorithm structuring, and typing precision</td>
-                        <td class="py-2.5 px-3"><span class="bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded text-[10px]">Class 4-10</span></td>
-                    </tr>
-                    <tr class="hover:bg-slate-50/80">
-                        <td class="py-2.5 px-3 font-mono font-bold text-violet-700">CBC-04</td>
-                        <td class="py-2.5 px-3 font-bold text-slate-900">Collaborative Teamwork & Civic Empathy</td>
-                        <td class="py-2.5 px-3 text-slate-600">Socio-Emotional Domain</td>
-                        <td class="py-2.5 px-3 text-slate-500">Peer mentoring, group project responsibility, and conflict resolution</td>
-                        <td class="py-2.5 px-3"><span class="bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded text-[10px]">All Grades</span></td>
-                    </tr>
+                    @forelse($competencies as $comp)
+                        <tr class="hover:bg-slate-50/80">
+                            <td class="py-2.5 px-3 font-mono font-bold text-violet-700">CBC-{{ str_pad($comp->id, 2, '0', STR_PAD_LEFT) }}</td>
+                            <td class="py-2.5 px-3 font-bold text-slate-900">{{ $comp->name }}</td>
+                            <td class="py-2.5 px-3 text-slate-600">{{ $comp->category ?? 'General' }}</td>
+                            <td class="py-2.5 px-3 text-slate-500">{{ $comp->description ?? 'Core learning competency' }}</td>
+                            <td class="py-2.5 px-3"><span class="bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded text-[10px]">{{ $comp->indicators ?? 'All Grades' }}</span></td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="py-8 text-center text-slate-400">
+                                <i class="fa-solid fa-cube fa-2x mb-2 text-slate-300 block"></i>
+                                No competency strands defined yet. 
+                                <a href="{{ route('cbc.competencies.create') }}" class="text-violet-600 font-bold hover:underline ml-1">Define First Competency</a>
+                            </td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>

@@ -17,7 +17,7 @@
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-        @foreach($testimonials as $t)
+        @forelse($testimonials as $t)
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
             <div>
                 <div class="flex items-center space-x-1 text-amber-400 text-xs mb-3">
@@ -37,7 +37,12 @@
                 </div>
             </div>
         </div>
-        @endforeach
+        @empty
+        <div class="col-span-full py-12 text-center text-slate-400 bg-white rounded-xl border border-slate-200">
+            <i class="fa-solid fa-comments fa-2x mb-2 text-slate-300 block"></i>
+            No parent testimonials published yet.
+        </div>
+        @endforelse
     </div>
 </div>
 @endsection

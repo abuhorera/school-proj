@@ -87,7 +87,12 @@ class PurgeDemoData extends Command
             number_format($result['rows']),
             $result['detached']
         ));
-        $this->line('Uploaded files in public/uploads are untouched — delete those by hand if they belonged to demo records.');
+        if (!empty($result['deleted_users'])) {
+            $this->info(sprintf('Purged %d demo/test user login(s) (student/parent test accounts).', $result['deleted_users']));
+        }
+        if (!empty($result['files_deleted'])) {
+            $this->info(sprintf('Cleaned %d orphaned demo upload file(s) from public/uploads.', $result['files_deleted']));
+        }
 
         return self::SUCCESS;
     }

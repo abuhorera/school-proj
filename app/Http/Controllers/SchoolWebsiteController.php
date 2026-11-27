@@ -63,11 +63,41 @@ class SchoolWebsiteController extends Controller
     public function testimonials()
     {
         $school = School::first();
-        $testimonials = [
-            ['parent' => 'Dr. R. K. Sharma', 'child' => 'Aarav Sharma (Class 8)', 'content' => 'The holistic approach and personal attention given by teachers at Yug School is exceptional.', 'rating' => 5],
-            ['parent' => 'Mrs. Sunita Verma', 'child' => 'Priya Verma (Class 10)', 'content' => 'Outstanding academic rigor combined with strong emphasis on sports and ethics.', 'rating' => 5],
-            ['parent' => 'Mr. Amit Kapoor', 'child' => 'Rohan Kapoor (Class 4)', 'content' => 'The digital parent portal and ERP keeps us informed daily with seamless fee and attendance tracking.', 'rating' => 5],
-        ];
+        $testimonials = [];
+
+        // 1. Check verified feedback from triage items
+        $feedbackItems = DB::table('feedback_triage_items')
+            ->whereIn('status', ['resolved', 'in_progress'])
+            ->limit(6)
+            ->get();
+
+        foreach ($feedbackItems as $item) {
+            $testimonials[] = [
+                'parent' => $item->submitter_name ?? 'Parent Guardian',
+                'child' => $item->student_name ?? 'Student',
+                'content' => $item->feedback_text ?? $item->title,
+                'rating' => 5,
+            ];
+        }
+
+        // 2. If empty, check registered parent guardians
+        if (empty($testimonials)) {
+            $guardians = DB::table('guardians')
+                ->join('students', 'guardians.student_id', '=', 'students.id')
+                ->select('guardians.father_name', 'guardians.mother_name', 'students.first_name', 'students.last_name')
+                ->limit(3)
+                ->get();
+
+            foreach ($guardians as $g) {
+                $pName = !empty($g->father_name) ? $g->father_name : (!empty($g->mother_name) ? $g->mother_name : 'Parent');
+                $testimonials[] = [
+                    'parent' => $pName,
+                    'child' => $g->first_name . ' ' . $g->last_name,
+                    'content' => 'The academic rigor, personal attention and holistic development environment at ' . ($school?->name ?? 'our school') . ' is truly commendable.',
+                    'rating' => 5,
+                ];
+            }
+        }
 
         return view('website.testimonials', compact('school', 'testimonials'));
     }

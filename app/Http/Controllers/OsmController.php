@@ -132,21 +132,32 @@ class OsmController extends Controller
             ]);
         }
 
-        // Auto-create sample student papers from class section if available
-        $students = Student::take(3)->get();
+        // Create candidate papers from enrolled students in target class section
+        $studentsQuery = Student::query();
+        if ($session->class_id) {
+            $studentsQuery->whereHas('enrollments', function($q) use ($session) {
+                $q->where('class_id', $session->class_id);
+                if ($session->section_id) {
+                    $q->where('section_id', $session->section_id);
+                }
+            });
+        }
+        $students = $studentsQuery->get();
         foreach ($students as $idx => $st) {
+            $cleanTitle = preg_replace('/[^A-Za-z0-9]/', '', $session->title);
+            $prefix = strtoupper(substr($cleanTitle ?: 'EXM', 0, 3));
             OsmPaper::create([
-                'school_id' => 1,
+                'school_id' => $session->school_id ?? 1,
                 'osm_session_id' => $session->id,
                 'student_id' => $st->id,
-                'anonymous_code' => 'OSM-' . strtoupper(substr($session->title, 0, 3)) . '-' . (1000 + $idx + 1),
+                'anonymous_code' => "OSM-{$prefix}-" . (1000 + $idx + 1),
                 'original_file_name' => "ans_sheet_{$st->id}.pdf",
-                'page_count' => rand(6, 20),
+                'page_count' => 8,
                 'status' => 'Pending',
                 'total_score' => 0.00,
             ]);
         }
-        $session->update(['total_sheets' => count($students)]);
+        $session->update(['total_sheets' => $students->count()]);
 
         return redirect()->route('osm.sessions.show', $session->id)->with('success', 'Evaluation session created successfully.');
     }

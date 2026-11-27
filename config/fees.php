@@ -54,6 +54,12 @@ return [
     'concession_approval_above' => env('FEE_CONCESSION_APPROVAL_ABOVE') !== null ? (float) env('FEE_CONCESSION_APPROVAL_ABOVE') : null,
 
     /*
+    | Late fine waiver approval limit. Fines waived above this amount require an
+    | administrator or accountant with the fees.concession.approve ability.
+    */
+    'fine_waiver_approval_above' => env('FEE_FINE_WAIVER_APPROVAL_ABOVE') !== null ? (float) env('FEE_FINE_WAIVER_APPROVAL_ABOVE') : 500.0,
+
+    /*
     | Counter controls.
     |  require_open_shift  - refuse payments from a cashier who has no open shift
     |                        (otherwise the money is recorded but not in any drawer).
