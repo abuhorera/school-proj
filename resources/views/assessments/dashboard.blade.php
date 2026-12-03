@@ -55,7 +55,7 @@
             <div class="col-xl-3 col-md-6 mb-3">
                 <div class="card border-0 shadow-sm text-center py-3.5" style="border-radius: 12px; border-left: 4px solid #f59e0b !important;">
                     <span class="text-muted small font-weight-bold text-uppercase">Average Score</span>
-                    <h2 class="font-weight-bold text-warning mb-0 mt-1">{{ $stats['average_score'] }}%</h2>
+                    <h2 class="font-weight-bold text-warning mb-0 mt-1">{{ $stats['average_score'] !== null ? $stats['average_score'] . '%' : 'No marks yet' }}</h2>
                     <small class="text-muted">Overall student achievement</small>
                 </div>
             </div>

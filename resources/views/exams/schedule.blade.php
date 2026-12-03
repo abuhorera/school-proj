@@ -133,10 +133,10 @@
                     @forelse($schedules as $sched)
                     <tr class="hover:bg-slate-50 transition">
                         <td class="p-3 font-bold text-slate-800">{{ $sched->schoolClass ? $sched->schoolClass->name : 'Class ' . $sched->class_id }}</td>
-                        <td class="p-3 font-semibold text-purple-700">{{ $sched->subject ? $sched->subject->name : 'Subject ' . $sched->subject_id }}</td>
+                        <td class="p-3 font-semibold text-purple-700">{{ $sched->subject->name ?? '—' }}</td>
                         <td class="p-3 text-slate-700">{{ \Carbon\Carbon::parse($sched->exam_date)->format('D, d M Y') }}</td>
-                        <td class="p-3 text-slate-600">{{ $sched->start_time ? substr($sched->start_time, 0, 5) : '09:00' }} - {{ $sched->end_time ? substr($sched->end_time, 0, 5) : '12:00' }}</td>
-                        <td class="p-3 font-medium text-slate-600">{{ $sched->room_no ?? 'Hall A' }}</td>
+                        <td class="p-3 text-slate-600">{{ $sched->start_time && $sched->end_time ? substr($sched->start_time, 0, 5) . ' - ' . substr($sched->end_time, 0, 5) : '—' }}</td>
+                        <td class="p-3 font-medium text-slate-600">{{ $sched->room_no ?: '—' }}</td>
                         <td class="p-3 font-bold text-slate-800">{{ $sched->max_marks }}</td>
                         <td class="p-3 text-emerald-600 font-bold">{{ $sched->pass_marks }}</td>
                         <td class="p-3 text-right">

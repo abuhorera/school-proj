@@ -39,11 +39,21 @@ class OsmController extends Controller
         $sessions = $query->paginate(15);
         $classes = SchoolClass::orderBy('name')->get();
 
+        // Evaluation time and average score come from the papers themselves; the view
+        // used to state "5.8 min per paper, avg score 68%" as fixed text.
+        $evaluated = OsmPaper::whereNotNull('evaluated_at');
+        $avgSeconds = (float) (clone $evaluated)->where('elapsed_seconds', '>', 0)->avg('elapsed_seconds');
+        $avgScore = (float) (clone $evaluated)->whereNotNull('total_score')->avg('total_score');
+        $evaluatedCount = (clone $evaluated)->count();
+
         $stats = [
             'total_sessions' => OsmSession::count(),
             'active_evaluating' => OsmSession::where('status', 'Evaluating')->count(),
             'pending_papers' => OsmPaper::where('status', 'Pending')->count(),
             'completed_sessions' => OsmSession::where('status', 'Completed')->count(),
+            'evaluated_papers' => $evaluatedCount,
+            'avg_minutes' => $avgSeconds > 0 ? round($avgSeconds / 60, 1) : null,
+            'avg_score' => $evaluatedCount > 0 && $avgScore > 0 ? round($avgScore, 1) : null,
         ];
 
         return view('osm.dashboard', compact('sessions', 'classes', 'stats'));

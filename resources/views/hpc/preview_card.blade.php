@@ -66,14 +66,15 @@
                 </div>
             @endif
             <div class="text-xs font-bold tracking-widest text-slate-500 uppercase mb-1">Government of India &middot; Ministry of Education &middot; NEP 2020 / PARAKH</div>
-            <h1 class="text-2xl font-black text-slate-900 tracking-wide uppercase">{{ $gen['school_name'] ?? 'YUG INTERNATIONAL SCHOOL' }}</h1>
-            <p class="text-xs text-slate-600 mt-0.5">{{ $gen['school_address'] ?? 'Bhatagaon, Raipur, Chhattisgarh 490021' }}</p>
+            {{-- This school's own identity. These were the demo school's name, address and UDISE+ code, printed on every card. --}}
+            <h1 class="text-2xl font-black text-slate-900 tracking-wide uppercase">{{ $gen['school_name'] ?? $school?->name ?? '—' }}</h1>
+            <p class="text-xs text-slate-600 mt-0.5">{{ $gen['school_address'] ?? $school?->address ?? '—' }}</p>
             <div class="mt-2 text-xs text-slate-600 flex items-center justify-center gap-4 flex-wrap">
-                <span><strong>UDISE+ Code:</strong> {{ $gen['udise_code'] ?? '22100405102' }}</span>
+                <span><strong>UDISE+ Code:</strong> {{ $gen['udise_code'] ?? $compliance?->udise_code ?? '—' }}</span>
                 <span>&bull;</span>
-                <span><strong>BRC:</strong> {{ $gen['brc'] ?? 'Raipur Urban BRC' }}</span>
+                <span><strong>BRC:</strong> {{ $gen['brc'] ?? '—' }}</span>
                 <span>&bull;</span>
-                <span><strong>CRC:</strong> {{ $gen['crc'] ?? 'Bhatagaon CRC' }}</span>
+                <span><strong>CRC:</strong> {{ $gen['crc'] ?? '—' }}</span>
             </div>
 
             <div class="mt-4 inline-block px-4 py-1.5 bg-slate-900 text-white text-sm font-black tracking-widest uppercase rounded">
@@ -108,19 +109,25 @@
                 </div>
                 <div class="p-2.5">
                     <span class="text-slate-500 block text-[10px]">Date of Birth / Gender</span>
-                    <strong class="text-slate-900">{{ $card->student->dob ?? '2019-05-14' }} / {{ $card->student->gender ?? 'Male' }}</strong>
+                    {{-- A child's date of birth and gender are facts, not defaults: these read '2019-05-14 / Male' for anyone whose record was blank. --}}
+                    <strong class="text-slate-900">{{ $card->student->dob ?? '—' }} / {{ $card->student->gender ?? '—' }}</strong>
                 </div>
                 <div class="p-2.5">
                     <span class="text-slate-500 block text-[10px]">APAAR ID</span>
-                    <strong class="text-slate-900">{{ $gen['apaar_id'] ?? '9845-1234-8765' }}</strong>
+                    {{-- A government academic account number: the school's to enter, never a placeholder and never the student's national id. --}}
+                    <strong class="text-slate-900">{{ $gen['apaar_id'] ?? '—' }}</strong>
                 </div>
                 <div class="p-2.5">
                     <span class="text-slate-500 block text-[10px]">Blood Group</span>
-                    <strong class="text-slate-900">{{ $gen['blood_group'] ?? 'B+' }}</strong>
+                    <strong class="text-slate-900">{{ $gen['blood_group'] ?? $card->student->blood_group ?? '—' }}</strong>
                 </div>
                 <div class="p-2.5">
                     <span class="text-slate-500 block text-[10px]">Height / Weight</span>
-                    <strong class="text-slate-900">{{ $gen['height_cm'] ?? 115 }} cm / {{ $gen['weight_kg'] ?? 19.5 }} kg</strong>
+                    @php
+                        $heightCm = $gen['height_cm'] ?? $card->student->height;
+                        $weightKg = $gen['weight_kg'] ?? $card->student->weight;
+                    @endphp
+                    <strong class="text-slate-900">{{ $heightCm ? $heightCm . ' cm' : '—' }} / {{ $weightKg ? $weightKg . ' kg' : '—' }}</strong>
                 </div>
                 <div class="p-2.5">
                     <span class="text-slate-500 block text-[10px]">Attendance %</span>
@@ -274,7 +281,7 @@
             </div>
             <div>
                 <div class="border-t border-slate-500 pt-1.5 font-bold">
-                    {{ $setting->principal_name ?? 'Dr. Rajesh Sharma' }}
+                    {{ $setting->principal_name ?: '—' }}
                 </div>
                 <div class="text-[10px] text-slate-500">Principal & Official Seal</div>
             </div>

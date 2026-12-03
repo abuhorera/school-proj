@@ -38,7 +38,7 @@
             </div>
             <div class="mt-4">
                 <div class="text-2xl font-black text-slate-800">{{ $totalStudents }}</div>
-                <div class="text-[11px] text-slate-400 font-medium mt-0.5">Active Academic Session 2026-27</div>
+                <div class="text-[11px] text-slate-400 font-medium mt-0.5">Active Academic Session {{ $currentSessionName }}</div>
             </div>
             <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
                 <span class="text-slate-500">Active Campus Students</span>
@@ -169,7 +169,14 @@
 
             <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                 <span class="text-slate-500 font-medium">House Mentor Sync:</span>
-                <span class="text-emerald-600 font-bold flex items-center"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 inline-block"></span> 100% Assigned</span>
+                @if($housedPercent === null)
+                    <span class="text-slate-400 font-bold">No students yet</span>
+                @else
+                    <span class="{{ $housedPercent === 100 ? 'text-emerald-600' : 'text-amber-600' }} font-bold flex items-center">
+                        <span class="w-1.5 h-1.5 rounded-full {{ $housedPercent === 100 ? 'bg-emerald-500' : 'bg-amber-500' }} mr-1 inline-block"></span>
+                        {{ $housedPercent }}% Assigned
+                    </span>
+                @endif
             </div>
         </div>
     </div>

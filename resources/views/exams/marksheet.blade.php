@@ -38,7 +38,7 @@
                 <select name="section_id" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-purple-500 focus:bg-white transition text-xs">
                     <option value="">All Sections</option>
                     @foreach($sections as $sec)
-                    <option value="{{ $sec->id }}" {{ $sectionId == $sec->id ? 'selected' : '' }}>{{ $sec->name }}</option>
+                    <option value="{{ $sec->id }}" {{ $sectionId == $sec->id ? 'selected' : '' }}>{{ $classId ? $sec->name : trim(($sec->schoolClass->name ?? '') . ' - ' . $sec->name, ' -') }}</option>
                     @endforeach
                 </select>
             </div>
@@ -86,7 +86,7 @@
                 <tbody class="divide-y divide-slate-100">
                     @foreach($students as $idx => $st)
                     <tr class="hover:bg-slate-50 transition">
-                        <td class="p-3.5 font-bold text-slate-500">{{ $st->roll_number ?? ($idx + 1) }}</td>
+                        <td class="p-3.5 font-bold text-slate-500">{{ $st->roll_number ?? '—' }}</td>
                         <td class="p-3.5 font-mono text-[11px] text-slate-600">{{ $st->admission_number }}</td>
                         <td class="p-3.5">
                             <div class="font-bold text-slate-800 text-sm">{{ $st->full_name }}</div>

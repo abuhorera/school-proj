@@ -206,35 +206,35 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                                 <div>
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Name of School</label>
-                                    <input type="text" name="fields[school_name]" value="{{ $gen['school_name'] ?? 'YUG INTERNATIONAL SCHOOL' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                                    <input type="text" name="fields[school_name]" value="{{ $gen['school_name'] ?? $school?->name }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                                 </div>
                                 <div class="sm:col-span-2">
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">School Address</label>
-                                    <input type="text" name="fields[school_address]" value="{{ $gen['school_address'] ?? 'Bhatagaon, Raipur, Chhattisgarh 490021' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                                    <input type="text" name="fields[school_address]" value="{{ $gen['school_address'] ?? $school?->address }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">UDISE+ Code (11 digits)</label>
-                                    <input type="text" name="fields[udise_code]" value="{{ $gen['udise_code'] ?? '22100405102' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                                    <input type="text" name="fields[udise_code]" value="{{ $gen['udise_code'] ?? $compliance?->udise_code }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Block Resource Centre (BRC)</label>
-                                    <input type="text" name="fields[brc]" value="{{ $gen['brc'] ?? 'Raipur Urban BRC' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                                    <input type="text" name="fields[brc]" value="{{ $gen['brc'] ?? '' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Cluster Resource Centre (CRC)</label>
-                                    <input type="text" name="fields[crc]" value="{{ $gen['crc'] ?? 'Bhatagaon CRC' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                                    <input type="text" name="fields[crc]" value="{{ $gen['crc'] ?? '' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">District</label>
-                                    <input type="text" name="fields[district]" value="{{ $gen['district'] ?? 'Raipur' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                                    <input type="text" name="fields[district]" value="{{ $gen['district'] ?? '' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">State</label>
-                                    <input type="text" name="fields[state]" value="{{ $gen['state'] ?? 'Chhattisgarh' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                                    <input type="text" name="fields[state]" value="{{ $gen['state'] ?? '' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Pin Code</label>
-                                    <input type="text" name="fields[pin_code]" value="{{ $gen['pin_code'] ?? '490021' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                                    <input type="text" name="fields[pin_code]" value="{{ $gen['pin_code'] ?? '' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                                 </div>
                             </div>
                         </div>
@@ -245,19 +245,19 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                                 <div>
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">APAAR ID</label>
-                                    <input type="text" name="fields[apaar_id]" value="{{ $gen['apaar_id'] ?? '9845-1234-8765' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                                    <input type="text" name="fields[apaar_id]" value="{{ $gen['apaar_id'] ?? '' }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Blood Group</label>
-                                    <input type="text" name="fields[blood_group]" value="{{ $gen['blood_group'] ?? ($card->student->blood_group ?? 'B+') }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                                    <input type="text" name="fields[blood_group]" value="{{ $gen['blood_group'] ?? $card->student->blood_group }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Height (cm)</label>
-                                    <input type="number" name="fields[height_cm]" value="{{ $gen['height_cm'] ?? 115 }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                                    <input type="number" name="fields[height_cm]" value="{{ $gen['height_cm'] ?? $card->student->height }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Weight (kg)</label>
-                                    <input type="number" step="0.1" name="fields[weight_kg]" value="{{ $gen['weight_kg'] ?? 19.5 }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
+                                    <input type="number" step="0.1" name="fields[weight_kg]" value="{{ $gen['weight_kg'] ?? $card->student->weight }}" class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-2.5">
                                 </div>
                             </div>
                         </div>

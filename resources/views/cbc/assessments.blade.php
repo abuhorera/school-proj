@@ -30,7 +30,7 @@
             <p class="text-xs text-slate-400 mt-1">Conduct competency-based evaluations across 4 rubric achievement levels: EE, ME, AE, and BE</p>
         </div>
         <div>
-            <button onclick="document.getElementById('createAssessmentModal').classList.remove('hidden')" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-2 shadow-xs">
+            <button onclick="openAssessmentModal()" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-2 shadow-xs">
                 <i class="fa-solid fa-plus"></i>
                 <span>Create New CBC Assessment</span>
             </button>
@@ -93,12 +93,15 @@
                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full {{ $a->type == 'Summative' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800' }}">
                                 {{ $a->type ?? 'Formative' }}
                             </span>
-                            <span class="text-[10px] text-slate-400 font-mono">{{ $a->assessment_date }}</span>
+                            <span class="text-[10px] text-slate-400 font-mono">{{ $a->assessment_date?->format('d M Y') ?: 'No date' }}</span>
                         </div>
                         <h4 class="font-bold text-xs text-slate-800 truncate">{{ $a->title }}</h4>
                         <div class="text-[11px] text-slate-500 flex items-center justify-between mt-1">
                             <span>{{ $a->schoolClass->name ?? 'Class' }} - {{ $a->subject->name ?? 'Subject' }}</span>
-                            <span class="text-purple-600 font-bold text-[10px]">{{ $a->evaluations->groupBy('student_id')->count() }} evaluated</span>
+                            {{-- scored_count comes from withCount(...assessed()): rows that
+                                 carry one of the four levels. Counting every evaluation row
+                                 included the ones left at the old 'ME' column default. --}}
+                            <span class="{{ $a->scored_count > 0 ? 'text-purple-600' : 'text-slate-400' }} font-bold text-[10px]">{{ $a->scored_count }} scored</span>
                         </div>
                     </a>
                     @empty
@@ -151,7 +154,7 @@
                 <div>
                     <div class="flex items-center space-x-2">
                         <span class="text-[10px] font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded uppercase">{{ $selectedAssessment->type }} Assessment</span>
-                        <span class="text-[10px] text-slate-400 font-mono">{{ $selectedAssessment->assessment_date }}</span>
+                        <span class="text-[10px] text-slate-400 font-mono">{{ $selectedAssessment->assessment_date?->format('d M Y') ?: 'No date' }}</span>
                     </div>
                     <h2 class="text-base font-black text-slate-800 mt-1">{{ $selectedAssessment->title }}</h2>
                     <p class="text-xs text-slate-500">
@@ -159,7 +162,25 @@
                     </p>
                 </div>
                 <div class="flex items-center space-x-2">
-                    <span class="text-xs font-bold text-slate-500">{{ $students->count() }} Students Enrolled</span>
+                    <span class="text-xs font-bold text-slate-500">{{ $students->count() }} student(s)</span>
+                    <button type="button"
+                            onclick="editAssessment(this.dataset)"
+                            data-id="{{ $selectedAssessment->id }}"
+                            data-title="{{ $selectedAssessment->title }}"
+                            data-date="{{ $selectedAssessment->assessment_date?->toDateString() }}"
+                            data-type="{{ $selectedAssessment->type }}"
+                            data-description="{{ $selectedAssessment->description }}"
+                            class="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 rounded-lg text-xs font-bold transition" title="Edit this assessment">
+                        <i class="fa-solid fa-pen text-[10px]"></i>
+                    </button>
+                    <form action="{{ route('cbc.assessments.destroy', $selectedAssessment->id) }}" method="POST"
+                          onsubmit="return confirm('{{ $selectedAssessment->scored_count > 0 ? $selectedAssessment->scored_count . ' recorded evaluation(s) will be deleted with this assessment. Continue?' : 'Delete this assessment?' }}')" class="inline">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="px-2.5 py-1.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-xs font-bold transition" title="Delete this assessment">
+                            <i class="fa-solid fa-trash-can text-[10px]"></i>
+                        </button>
+                    </form>
                 </div>
             </div>
 
@@ -193,7 +214,9 @@
                                     </div>
                                     <div>
                                         <h4 class="font-bold text-xs text-slate-800">{{ $st->first_name }} {{ $st->last_name }}</h4>
-                                        <span class="text-[10px] text-slate-400 font-mono">Adm: {{ $st->admission_number ?? 'ST-'.$st->id }}</span>
+                                        {{-- students has no `admission_number` column (it is `admission_no`), so this
+                                             always fell through to the invented "ST-{id}". --}}
+                                        <span class="text-[10px] text-slate-400 font-mono">Adm: {{ $st->admission_no ?: '—' }}</span>
                                     </div>
                                 </div>
                                 <div class="text-right">
@@ -209,7 +232,15 @@
                                 @forelse($outcomes as $outcome)
                                 @php
                                     $evalRecord = $stEvals->firstWhere('cbc_outcome_id', $outcome->id);
-                                    $curLevel = $evalRecord ? $evalRecord->rubric_level : 'ME';
+                                    // Was: $curLevel = $evalRecord ? $evalRecord->rubric_level : 'ME';
+                                    //
+                                    // ME is "Meeting Expectations". Every outcome nobody had
+                                    // assessed arrived pre-checked at ME, and the form posts
+                                    // every radio on the page, so saving one student's marks
+                                    // recorded "meeting expectations" for the whole class
+                                    // against every outcome. An unassessed outcome now starts
+                                    // on the dash, which saves as no record at all.
+                                    $curLevel = $evalRecord?->rubric_level;
                                 @endphp
                                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1.5 border-b border-slate-200/40 last:border-0">
                                     <div class="sm:max-w-md">
@@ -217,14 +248,27 @@
                                         <span class="text-xs text-slate-700 font-medium ml-1">{{ $outcome->name }}</span>
                                     </div>
                                     <div class="flex items-center space-x-2">
-                                        @foreach(['EE' => 'emerald', 'ME' => 'blue', 'AE' => 'amber', 'BE' => 'rose'] as $lvl => $clr)
-                                        <label class="cursor-pointer">
-                                            <input type="radio" 
-                                                   name="evaluations[{{ $st->id }}][{{ $outcome->id }}]" 
-                                                   value="{{ $lvl }}" 
-                                                   {{ $curLevel == $lvl ? 'checked' : '' }} 
+                                        {{-- "Not assessed" is a real option, and the default. It
+                                             posts an empty value, which the controller stores as
+                                             no row rather than as a grade. --}}
+                                        <label class="cursor-pointer" title="Not assessed">
+                                            <input type="radio"
+                                                   name="evaluations[{{ $st->id }}][{{ $outcome->id }}]"
+                                                   value=""
+                                                   {{ $curLevel === null ? 'checked' : '' }}
                                                    class="peer sr-only">
-                                            <span class="px-2.5 py-1 text-[10px] font-black rounded-lg border transition peer-checked:bg-{{ $clr }}-600 peer-checked:text-white peer-checked:border-{{ $clr }}-600 bg-white text-slate-600 border-slate-200 hover:bg-slate-100">
+                                            <span class="px-2.5 py-1 text-[10px] font-black rounded-lg border border-dashed transition peer-checked:bg-slate-500 peer-checked:text-white peer-checked:border-slate-500 bg-white text-slate-400 border-slate-200 hover:bg-slate-100">
+                                                &mdash;
+                                            </span>
+                                        </label>
+                                        @foreach(\App\Support\CbcRubric::LEVELS as $lvl => $meta)
+                                        <label class="cursor-pointer" title="{{ $meta[1] }}">
+                                            <input type="radio"
+                                                   name="evaluations[{{ $st->id }}][{{ $outcome->id }}]"
+                                                   value="{{ $lvl }}"
+                                                   {{ $curLevel === $lvl ? 'checked' : '' }}
+                                                   class="peer sr-only">
+                                            <span class="px-2.5 py-1 text-[10px] font-black rounded-lg border transition peer-checked:bg-{{ $meta[2] }}-600 peer-checked:text-white peer-checked:border-{{ $meta[2] }}-600 bg-white text-slate-600 border-slate-200 hover:bg-slate-100">
                                                 {{ $lvl }}
                                             </span>
                                         </label>
@@ -271,7 +315,7 @@
                 <i class="fa-solid fa-clipboard-check text-3xl text-purple-400 mb-2"></i>
                 <h3 class="font-bold text-slate-800 text-sm">Select or Create an Assessment</h3>
                 <p class="text-xs text-slate-400 max-w-md mx-auto mt-1 mb-4">Choose an assessment from the left panel to begin recording student rubric mastery scores, or create a new assessment.</p>
-                <button onclick="document.getElementById('createAssessmentModal').classList.remove('hidden')" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-xs">
+                <button onclick="openAssessmentModal()" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-xs">
                     <i class="fa-solid fa-plus mr-1"></i> Create Assessment
                 </button>
             </div>
@@ -280,23 +324,26 @@
     </div>
 </div>
 
-<!-- Modal: Create New CBC Assessment -->
+<!-- Modal: Create / Edit CBC Assessment -->
 <div id="createAssessmentModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl border border-slate-100 shadow-xl max-w-md w-full overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h3 class="font-bold text-slate-800 text-sm">Create CBC Assessment</h3>
-            <button onclick="document.getElementById('createAssessmentModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+            <h3 id="assessmentModalTitle" class="font-bold text-slate-800 text-sm">Create CBC Assessment</h3>
+            <button onclick="closeAssessmentModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <form action="{{ route('cbc.assessments.store') }}" method="POST" class="p-5 space-y-4">
+        <form id="assessmentForm" action="{{ route('cbc.assessments.store') }}" method="POST" class="p-5 space-y-4">
             @csrf
+            {{-- Switched to PUT by editAssessment(). There was no way to correct an
+                 assessment's title, date or description once it had been created. --}}
+            <input type="hidden" name="_method" id="assessmentMethod" value="POST">
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Assessment Title <span class="text-rose-500">*</span></label>
-                <input type="text" name="title" required placeholder="e.g. Term 1 Formative Rubric Evaluation" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500">
+                <input type="text" name="title" id="assessmentTitle" required placeholder="e.g. Term 1 Formative Rubric Evaluation" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500">
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-2 gap-3" id="assessmentScopeRow">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Class <span class="text-rose-500">*</span></label>
-                    <select name="class_id" required class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500">
+                    <select name="class_id" id="assessmentClass" required onchange="syncAssessmentSections()" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500">
                         @foreach($classes as $c)
                         <option value="{{ $c->id }}" {{ $classId == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
                         @endforeach
@@ -304,17 +351,17 @@
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Section</label>
-                    <select name="section_id" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500">
-                        @foreach($sections as $s)
-                        <option value="{{ $s->id }}" {{ $sectionId == $s->id ? 'selected' : '' }}>{{ $s->name }}</option>
-                        @endforeach
+                    <select name="section_id" id="assessmentSection" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500">
+                        {{-- Filled by syncAssessmentSections(). "Whole class" is a real
+                             choice: the old form had no blank option and the controller
+                             then stored section id 1, whatever class it belonged to. --}}
                     </select>
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3">
-                <div>
+                <div id="assessmentSubjectWrap">
                     <label class="block text-xs font-bold text-slate-700 mb-1">Subject <span class="text-rose-500">*</span></label>
-                    <select name="subject_id" required class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500">
+                    <select name="subject_id" id="assessmentSubject" required class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500">
                         @foreach($subjects as $sub)
                         <option value="{{ $sub->id }}" {{ $subjectId == $sub->id ? 'selected' : '' }}>{{ $sub->name }}</option>
                         @endforeach
@@ -322,28 +369,101 @@
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Evaluation Type</label>
-                    <select name="type" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500">
-                        <option value="Formative">Formative (Continuous)</option>
-                        <option value="Summative">Summative (End of Term)</option>
-                        <option value="Authentic Task">Authentic Task / Project</option>
-                        <option value="Portfolio">Portfolio Review</option>
+                    {{-- From CbcAssessment::TYPES. The list used to offer "Authentic Task",
+                         which is not one of the types the model defines. --}}
+                    <select name="type" id="assessmentType" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500">
+                        @foreach($types as $t)
+                        <option value="{{ $t }}">{{ $t }}</option>
+                        @endforeach
                     </select>
                 </div>
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Date</label>
-                <input type="date" name="assessment_date" value="{{ date('Y-m-d') }}" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500">
+                <input type="date" name="assessment_date" id="assessmentDate" value="{{ now()->toDateString() }}" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500">
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Brief Description / Rubric Instructions</label>
-                <textarea name="description" rows="2" placeholder="Tasks, experiments, or projects evaluated..." class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500"></textarea>
+                <textarea name="description" id="assessmentDescription" rows="2" placeholder="Tasks, experiments, or projects evaluated..." class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-purple-500"></textarea>
             </div>
+            <p id="assessmentScopeNote" class="hidden text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2">
+                Class, section and subject cannot be changed after an assessment has been created: the rubric levels already recorded against it score outcomes of its own subject.
+            </p>
             <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100">
-                <button type="button" onclick="document.getElementById('createAssessmentModal').classList.add('hidden')" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
-                <button type="submit" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-xs">Create Assessment</button>
+                <button type="button" onclick="closeAssessmentModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
+                <button type="submit" id="assessmentSubmit" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-xs">Create Assessment</button>
             </div>
         </form>
     </div>
 </div>
+
+<script>
+const assessmentStoreUrl = "{{ route('cbc.assessments.store') }}";
+const assessmentUpdateBase = "{{ url('/school/cbc/assessments') }}";
+const sectionsByClass = @json($sectionsByClass);
+
+function syncAssessmentSections(selectedId) {
+    const classId = document.getElementById('assessmentClass').value;
+    const select = document.getElementById('assessmentSection');
+    const sections = sectionsByClass[classId] || [];
+
+    select.innerHTML = '<option value="">Whole class (no section)</option>';
+    sections.forEach(function (s) {
+        const option = document.createElement('option');
+        option.value = s.id;
+        option.textContent = s.name;
+        if (String(selectedId) === String(s.id)) {
+            option.selected = true;
+        }
+        select.appendChild(option);
+    });
+}
+
+function closeAssessmentModal() {
+    document.getElementById('createAssessmentModal').classList.add('hidden');
+}
+
+function openAssessmentModal() {
+    const form = document.getElementById('assessmentForm');
+    form.action = assessmentStoreUrl;
+    document.getElementById('assessmentMethod').value = 'POST';
+    document.getElementById('assessmentModalTitle').textContent = 'Create CBC Assessment';
+    document.getElementById('assessmentSubmit').textContent = 'Create Assessment';
+    document.getElementById('assessmentTitle').value = '';
+    document.getElementById('assessmentDescription').value = '';
+    document.getElementById('assessmentDate').value = "{{ now()->toDateString() }}";
+    document.getElementById('assessmentScopeRow').classList.remove('hidden');
+    document.getElementById('assessmentSubjectWrap').classList.remove('hidden');
+    document.getElementById('assessmentScopeNote').classList.add('hidden');
+    document.getElementById('assessmentClass').disabled = false;
+    document.getElementById('assessmentSubject').disabled = false;
+    syncAssessmentSections();
+    document.getElementById('createAssessmentModal').classList.remove('hidden');
+}
+
+function editAssessment(data) {
+    const form = document.getElementById('assessmentForm');
+    form.action = assessmentUpdateBase + '/' + data.id;
+    document.getElementById('assessmentMethod').value = 'PUT';
+    document.getElementById('assessmentModalTitle').textContent = 'Edit CBC Assessment';
+    document.getElementById('assessmentSubmit').textContent = 'Save Changes';
+    document.getElementById('assessmentTitle').value = data.title || '';
+    document.getElementById('assessmentDate').value = data.date || '';
+    document.getElementById('assessmentType').value = data.type || '';
+    document.getElementById('assessmentDescription').value = data.description || '';
+
+    // updateAssessment deliberately ignores these three, so they are hidden rather
+    // than shown as editable fields that silently do nothing.
+    document.getElementById('assessmentScopeRow').classList.add('hidden');
+    document.getElementById('assessmentSubjectWrap').classList.add('hidden');
+    document.getElementById('assessmentScopeNote').classList.remove('hidden');
+    document.getElementById('assessmentClass').disabled = true;
+    document.getElementById('assessmentSubject').disabled = true;
+
+    document.getElementById('createAssessmentModal').classList.remove('hidden');
+}
+
+syncAssessmentSections({{ $sectionId ?? 'null' }});
+</script>
 @endsection
 

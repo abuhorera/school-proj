@@ -57,6 +57,8 @@ class CanteenController extends Controller
             ->sum('amount');
 
         // 4. Lookups & attention stats
+        // Wallet lookups are not recorded anywhere, so there is nothing to count. Kept at
+        // zero deliberately rather than presented as a measured figure.
         $manualLookupsToday = 0;
         $voidedCount = CanteenOrder::whereDate('created_at', $today)
             ->where('status', 'voided')

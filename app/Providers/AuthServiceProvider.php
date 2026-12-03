@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Support\ModuleAccess;
+use App\Support\Modules;
 use App\Support\Permissions;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
@@ -30,5 +32,18 @@ class AuthServiceProvider extends ServiceProvider
         foreach (Permissions::abilities() as $ability) {
             Gate::define($ability, fn ($user) => Permissions::roleAllows($user->role, $ability));
         }
+
+        // Per-user module grants from config/modules.php + the *_module_permissions
+        // tables. Used as Gate::allows('module.view', 'exams') and by the
+        // @module / @moduleAction Blade directives.
+        foreach (Modules::ACTIONS as $action) {
+            Gate::define(
+                'module.' . $action,
+                fn ($user, string $module) => ModuleAccess::allows($user, $module, $action)
+            );
+        }
+
+        // Only an unrestricted role may hand out module access.
+        Gate::define('manage-teacher-access', fn ($user) => ModuleAccess::isUnrestricted($user));
     }
 }

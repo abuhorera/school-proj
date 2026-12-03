@@ -47,18 +47,47 @@
 
         <!-- School Official Header -->
         <div class="border-b-2 border-slate-900 pb-5 text-center">
+            @php
+                // The school's own identity, from its own record. Each line is omitted
+                // when the school has not entered it, rather than filled with an example.
+                $monogram = collect(preg_split('/\s+/', trim((string) ($school->name ?? ''))))
+                    ->filter()
+                    ->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))
+                    ->take(3)
+                    ->implode('');
+
+                $accreditation = array_filter([
+                    ($compliance?->board) ? 'Affiliated to ' . $compliance->board : null,
+                    ($compliance?->affiliation_no) ? 'Affiliation No: ' . $compliance->affiliation_no : null,
+                    ($school->code ?? null) ? 'School Code: ' . $school->code : null,
+                ]);
+
+                $contact = array_filter([
+                    $school->address ?? null,
+                    ($school->phone ?? null) ? 'Phone: ' . $school->phone : null,
+                    ($school->email ?? null) ? 'Email: ' . $school->email : null,
+                ]);
+            @endphp
             <div class="flex items-center justify-center space-x-4 mb-2">
-                <div class="w-16 h-16 rounded-full bg-purple-900 text-white flex items-center justify-center font-black text-2xl shadow-sm">
-                    YIS
+                <div class="w-16 h-16 rounded-full bg-purple-900 text-white flex items-center justify-center font-black text-2xl shadow-sm overflow-hidden shrink-0">
+                    @if($school->logo ?? null)
+                        <img src="{{ asset($school->logo) }}" alt="" class="w-full h-full object-cover">
+                    @else
+                        {{ $monogram !== '' ? $monogram : '—' }}
+                    @endif
                 </div>
                 <div>
-                    <h1 class="text-2xl font-black tracking-wide text-slate-900 uppercase">{{ $school->name ?? 'YUG INTERNATIONAL SCHOOL' }}</h1>
-                    <p class="text-xs font-bold text-slate-600 uppercase tracking-widest mt-0.5">Affiliated to CBSE, New Delhi • Affiliation No: 2130842 • School Code: 71092</p>
-                    <p class="text-[11px] text-slate-500">Knowledge Park Sector III, Delhi NCR • Phone: +91 98111 22334 • Email: info@yugschool.com</p>
+                    <h1 class="text-2xl font-black tracking-wide text-slate-900 uppercase">{{ $school->name ?? '' }}</h1>
+                    @if($accreditation)
+                        <p class="text-xs font-bold text-slate-600 uppercase tracking-widest mt-0.5">{{ implode(' • ', $accreditation) }}</p>
+                    @endif
+                    @if($contact)
+                        <p class="text-[11px] text-slate-500">{{ implode(' • ', $contact) }}</p>
+                    @endif
                 </div>
             </div>
             <div class="inline-block mt-2 px-5 py-1 bg-purple-900 text-white font-black text-xs uppercase tracking-widest rounded-full">
-                Progress Report Card • {{ $exam ? $exam->name : 'Term Examination' }} (Session 2026-2027)
+                Progress Report Card{{ $exam ? ' • ' . $exam->name : '' }}{{ $sessionName ? ' (Session ' . $sessionName . ')' : '' }}
             </div>
         </div>
 
@@ -67,17 +96,25 @@
             <div class="space-y-1.5">
                 <div><span class="text-slate-400 font-semibold">Student Name:</span> <strong class="text-slate-900">{{ $student->full_name }}</strong></div>
                 <div><span class="text-slate-400 font-semibold">Admission No:</span> <strong class="font-mono text-purple-700">{{ $student->admission_number }}</strong></div>
-                <div><span class="text-slate-400 font-semibold">Roll Number:</span> <strong>{{ $student->roll_number ?? '12' }}</strong></div>
+                <div><span class="text-slate-400 font-semibold">Roll Number:</span> <strong>{{ $student->roll_number ?? '—' }}</strong></div>
             </div>
             <div class="space-y-1.5">
-                <div><span class="text-slate-400 font-semibold">Class & Section:</span> <strong>{{ $student->latestEnrollment->schoolClass->name ?? 'Class 10' }} - {{ $student->latestEnrollment->section->name ?? 'A' }}</strong></div>
-                <div><span class="text-slate-400 font-semibold">Father's Name:</span> <strong>{{ $student->guardian->father_name ?? 'Vikram Patel' }}</strong></div>
-                <div><span class="text-slate-400 font-semibold">Mother's Name:</span> <strong>{{ $student->guardian->mother_name ?? 'Anjali Patel' }}</strong></div>
+                <div><span class="text-slate-400 font-semibold">Class & Section:</span> <strong>{{ $student->latestEnrollment->schoolClass->name ?? '—' }}{{ $student->latestEnrollment->section ? ' - ' . $student->latestEnrollment->section->name : '' }}</strong></div>
+                <div><span class="text-slate-400 font-semibold">Father's Name:</span> <strong>{{ $student->guardian->father_name ?? '—' }}</strong></div>
+                <div><span class="text-slate-400 font-semibold">Mother's Name:</span> <strong>{{ $student->guardian->mother_name ?? '—' }}</strong></div>
             </div>
             <div class="space-y-1.5">
-                <div><span class="text-slate-400 font-semibold">Date of Birth:</span> <strong>{{ $student->date_of_birth ? \Carbon\Carbon::parse($student->date_of_birth)->format('d-m-Y') : '14-08-2011' }}</strong></div>
-                <div><span class="text-slate-400 font-semibold">Attendance:</span> <strong class="text-emerald-700">{{ $remark->attendance_percentage ?? 94.5 }}%</strong></div>
-                <div><span class="text-slate-400 font-semibold">Overall Result:</span> <strong class="px-2 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-800">PASSED</strong></div>
+                <div><span class="text-slate-400 font-semibold">Date of Birth:</span> <strong>{{ $student->date_of_birth ? \Carbon\Carbon::parse($student->date_of_birth)->format('d-m-Y') : '—' }}</strong></div>
+                <div><span class="text-slate-400 font-semibold">Attendance:</span> <strong class="text-emerald-700">{{ $remark && $remark->attendance_percentage !== null ? $remark->attendance_percentage . '%' : 'Not recorded' }}</strong></div>
+                <div><span class="text-slate-400 font-semibold">Overall Result:</span>
+                    @if($overallResult === 'PASSED')
+                        <strong class="px-2 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-800">PASSED</strong>
+                    @elseif($overallResult)
+                        <strong class="px-2 py-0.5 rounded text-[10px] bg-rose-100 text-rose-800">{{ $overallResult }}</strong>
+                    @else
+                        <strong class="px-2 py-0.5 rounded text-[10px] bg-slate-100 text-slate-500">Not assessed</strong>
+                    @endif
+                </div>
             </div>
         </div>
 
@@ -103,12 +140,13 @@
                     <tr>
                         <td class="p-2.5 border-r border-slate-200 text-slate-500">{{ $idx + 1 }}</td>
                         <td class="p-2.5 border-r border-slate-200 font-bold text-slate-800">{{ $m->schedule->subject->name ?? 'Subject' }}</td>
-                        <td class="p-2.5 border-r border-slate-200 text-center font-medium">{{ $m->schedule->max_marks ?? 100 }}</td>
+                        {{-- The paper's real maximum. Defaulting to 100 changed the percentage printed beside it whenever the schedule said otherwise. --}}
+                        <td class="p-2.5 border-r border-slate-200 text-center font-medium">{{ $m->schedule->max_marks ?? '—' }}</td>
                         <td class="p-2.5 border-r border-slate-200 text-center font-bold {{ $m->is_absent ? 'text-rose-600' : 'text-slate-900' }}">
                             {{ $m->is_absent ? 'AB' : $m->marks_obtained }}
                         </td>
-                        <td class="p-2.5 border-r border-slate-200 text-center font-black text-purple-700">{{ $m->grade ?? 'A1' }}</td>
-                        <td class="p-2.5 text-slate-600">{{ $m->remarks ?? 'Good conceptual understanding' }}</td>
+                        <td class="p-2.5 border-r border-slate-200 text-center font-black text-purple-700">{{ $m->grade ?? '—' }}</td>
+                        <td class="p-2.5 text-slate-600">{{ $m->remarks ?? '' }}</td>
                     </tr>
                     @empty
                     <tr>
@@ -121,8 +159,8 @@
                         <td colspan="2" class="p-2.5 text-right uppercase tracking-wider">Grand Total:</td>
                         <td class="p-2.5 text-center">{{ $totalMax }}</td>
                         <td class="p-2.5 text-center text-sm font-black text-purple-900">{{ $totalScored }}</td>
-                        <td class="p-2.5 text-center text-sm font-black text-purple-900">{{ $overallGrade }}</td>
-                        <td class="p-2.5 text-emerald-700">Percentage: {{ $percentage }}%</td>
+                        <td class="p-2.5 text-center text-sm font-black text-purple-900">{{ $overallGrade ?? '—' }}</td>
+                        <td class="p-2.5 text-emerald-700">Percentage: {{ $percentage !== null ? $percentage . '%' : '—' }}</td>
                     </tr>
                 </tfoot>
             </table>
@@ -165,8 +203,20 @@
         <div class="mt-6 p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-2">
             <div>
                 <strong class="text-purple-900 uppercase tracking-wider text-[11px]">Class Teacher's Remark:</strong>
-                <p class="text-slate-700 mt-0.5 italic">"{{ $remark->class_teacher_remarks ?? 'Shows exemplary academic enthusiasm and disciplined conduct in all co-curricular activities. Promoted to maintain highest academic standards.' }}"</p>
+                {{-- A report card goes home to a parent. An absent remark is left absent rather than
+                     filled with a sentence the class teacher never wrote. --}}
+                @if($remark && trim((string) $remark->class_teacher_remarks) !== '')
+                    <p class="text-slate-700 mt-0.5 italic">"{{ $remark->class_teacher_remarks }}"</p>
+                @else
+                    <p class="text-slate-400 mt-0.5 italic">No remark recorded.</p>
+                @endif
             </div>
+            @if($remark && trim((string) $remark->principal_remarks) !== '')
+                <div>
+                    <strong class="text-purple-900 uppercase tracking-wider text-[11px]">Principal's Remark:</strong>
+                    <p class="text-slate-700 mt-0.5 italic">"{{ $remark->principal_remarks }}"</p>
+                </div>
+            @endif
         </div>
 
         <!-- Official Signatures Row -->

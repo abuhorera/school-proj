@@ -34,7 +34,7 @@
                 <i class="fa-solid fa-calculator text-slate-400 text-xs"></i>
             </div>
             <h3 class="text-xl font-bold text-slate-800">₹{{ number_format($totalAllocations, 0) }}</h3>
-            <span class="text-[10px] text-slate-500 font-medium">Session 2026-27</span>
+            <span class="text-[10px] text-slate-500 font-medium">Session {{ \App\Models\AcademicSession::currentName() }}</span>
         </div>
 
         <div class="bg-white p-4 rounded-xl shadow-sm border border-emerald-200 bg-emerald-50/20">
@@ -134,7 +134,7 @@
                     <h3 class="font-bold text-sm text-slate-800">Last 15 Days</h3>
                     <p class="text-xs text-slate-500">Fee receipts per day (reverted receipts excluded)</p>
                 </div>
-                <span class="text-xs font-semibold px-2.5 py-1 rounded bg-slate-100 text-slate-700">November 2026</span>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded bg-slate-100 text-slate-700">{{ now()->format('F Y') }}</span>
             </div>
             <div class="h-64">
                 <canvas id="feeTrendChart"></canvas>

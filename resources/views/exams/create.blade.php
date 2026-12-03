@@ -46,11 +46,9 @@
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Exam Type / Classification</label>
                     <select name="type" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-purple-500 focus:bg-white transition text-xs">
-                        <option value="Term Exam">Term Examination (Summative)</option>
-                        <option value="Periodic Test">Periodic Unit Test (Formative)</option>
-                        <option value="Pre-Board">Pre-Board Examination</option>
-                        <option value="Final Exam">Final Annual Examination</option>
-                        <option value="Remedial">Remedial Assessment</option>
+                        @foreach(\App\Models\Exam::TYPES as $value => $label)
+                        <option value="{{ $value }}" {{ old('type') === $value ? 'selected' : '' }}>{{ $label }}</option>
+                        @endforeach
                     </select>
                 </div>
 

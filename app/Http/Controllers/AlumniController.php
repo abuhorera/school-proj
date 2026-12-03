@@ -32,7 +32,11 @@ class AlumniController extends Controller
         $totalAlumni = Alumnus::where('status', 'active')->count();
         $batches = Alumnus::where('status', 'active')->whereNotNull('batch_year')->distinct()->pluck('batch_year')->sortDesc();
         $totalBatches = $batches->count();
-        $currentBatchCount = Alumnus::where('status', 'active')->where('batch_year', 2026)->count();
+        // The most recent batch on record, rather than a year hard-coded in the source.
+        $currentBatchYear = $batches->first();
+        $currentBatchCount = $currentBatchYear
+            ? Alumnus::where('status', 'active')->where('batch_year', $currentBatchYear)->count()
+            : 0;
 
         $verifiedCount = Alumnus::where('status', 'active')->where('is_verified', true)->count();
         $verifiedPct = $totalAlumni > 0 ? round(($verifiedCount / $totalAlumni) * 100) : 0;
@@ -73,7 +77,7 @@ class AlumniController extends Controller
             ->count();
 
         return view('alumni.dashboard', compact(
-            'school', 'settings', 'totalAlumni', 'totalBatches', 'currentBatchCount',
+            'school', 'settings', 'totalAlumni', 'totalBatches', 'currentBatchCount', 'currentBatchYear',
             'verifiedCount', 'verifiedPct', 'ownContactPct', 'batchCounts', 'maxBatchCount',
             'recentlyAdded', 'noContactCount', 'parentContactCount', 'unverifiedCount'
         ));

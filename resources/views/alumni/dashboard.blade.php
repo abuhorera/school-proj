@@ -75,7 +75,7 @@
                 <div class="al-stat" style="--acc: var(--tpl-violet); --acc-soft: var(--tpl-violet-soft);">
                     <div class="al-stat-ico"><i class="fas fa-graduation-cap"></i></div>
                     <div class="al-stat-body">
-                        <div class="al-stat-lbl">Batch of 2026</div>
+                        <div class="al-stat-lbl">{{ $currentBatchYear ? 'Batch of ' . $currentBatchYear : 'Latest batch' }}</div>
                         <div class="al-stat-num">{{ $currentBatchCount }}</div>
                     </div>
                 </div>

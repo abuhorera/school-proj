@@ -50,7 +50,7 @@
                 <select name="section_id" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-purple-500 focus:bg-white transition text-xs">
                     <option value="">All Sections</option>
                     @foreach($sections as $sec)
-                    <option value="{{ $sec->id }}" {{ $sectionId == $sec->id ? 'selected' : '' }}>{{ $sec->name }}</option>
+                    <option value="{{ $sec->id }}" {{ $sectionId == $sec->id ? 'selected' : '' }}>{{ $classId ? $sec->name : trim(($sec->schoolClass->name ?? '') . ' - ' . $sec->name, ' -') }}</option>
                     @endforeach
                 </select>
             </div>
@@ -95,15 +95,19 @@
                             <th class="p-3.5 w-24">Attendance %</th>
                             <th class="p-3.5 w-36">Conduct Rating</th>
                             <th class="p-3.5">Report Card Teacher Remarks <span class="text-rose-500">*</span></th>
+                            <th class="p-3.5 w-1/5">Principal's Remark</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach($students as $st)
                         @php
+                            // Blank, not pre-filled with plausible values: a teacher who saves
+                            // the form without touching a row should not thereby record 94%
+                            // attendance and an "Exemplary" rating they never gave.
                             $rem = $existingRemarks->get($st->id);
-                            $note = $rem ? $rem->class_teacher_remarks : 'Shows good academic focus and discipline in class activities.';
-                            $cond = $rem ? $rem->conduct : 'Exemplary';
-                            $att = $rem ? $rem->attendance_percentage : 94.0;
+                            $note = $rem ? $rem->class_teacher_remarks : '';
+                            $cond = $rem ? $rem->conduct : '';
+                            $att = $rem ? $rem->attendance_percentage : null;
                         @endphp
                         <tr class="hover:bg-slate-50 transition">
                             <td class="p-3.5">
@@ -111,10 +115,11 @@
                                 <div class="text-[10px] text-slate-400">Roll No: {{ $st->roll_number ?? '—' }} • Adm: {{ $st->admission_number }}</div>
                             </td>
                             <td class="p-3.5">
-                                <input type="number" step="0.5" name="attendance[{{ $st->id }}]" value="{{ $att }}" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-emerald-700">
+                                <input type="number" step="0.5" min="0" max="100" name="attendance[{{ $st->id }}]" value="{{ $att }}" placeholder="Not recorded" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-emerald-700">
                             </td>
                             <td class="p-3.5">
                                 <select name="conduct[{{ $st->id }}]" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-purple-700">
+                                    <option value="" {{ $cond ? '' : 'selected' }}>Not recorded</option>
                                     <option value="Exemplary" {{ $cond == 'Exemplary' ? 'selected' : '' }}>Exemplary</option>
                                     <option value="Very Good" {{ $cond == 'Very Good' ? 'selected' : '' }}>Very Good</option>
                                     <option value="Good" {{ $cond == 'Good' ? 'selected' : '' }}>Good</option>
@@ -130,6 +135,12 @@
                                     <button type="button" onclick="setRemark({{ $st->id }}, 'Needs more consistent practice in written languages.')" class="px-1.5 py-0.2 bg-slate-100 hover:bg-purple-100 text-[9px] text-slate-600 rounded">Needs Practice</button>
                                     <button type="button" onclick="setRemark({{ $st->id }}, 'Creative thinker with natural leadership qualities.')" class="px-1.5 py-0.2 bg-slate-100 hover:bg-purple-100 text-[9px] text-slate-600 rounded">Leader</button>
                                 </div>
+                            </td>
+                            <td class="p-3.5">
+                                {{-- student_exam_remarks.principal_remarks existed and was printed by
+                                     nothing and written by nothing; the report card now shows it when
+                                     it is filled in here. --}}
+                                <input type="text" name="principal_remarks[{{ $st->id }}]" value="{{ $rem ? $rem->principal_remarks : '' }}" placeholder="Optional" class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-purple-500 focus:bg-white transition">
                             </td>
                         </tr>
                         @endforeach

@@ -116,40 +116,40 @@
                 </div>
             </div>
 
-            <!-- Simulated Responsive Bars -->
+            {{-- Real monthly income and expense from AccountsMetrics. Each bar is that
+                 month's share of the busiest month in the window, so the tallest bar is a
+                 real peak rather than a number someone picked. --}}
+            @php $peakMonth = max(1, max(array_merge(array_column($monthlySeries, 'income'), array_column($monthlySeries, 'expense')))); @endphp
             <div class="h-56 flex items-end justify-between gap-3 pt-6 pb-2 px-2 border-b border-slate-100">
-                @php
-                    $months = ['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'];
-                    $incBars = [45, 60, 75, 95, 80, 70, 85, 90, 65, 88, 92, 78];
-                    $expBars = [30, 42, 38, 55, 48, 52, 60, 58, 45, 50, 48, 35];
-                @endphp
-                @foreach($months as $idx => $m)
+                @foreach($monthlySeries as $row)
                 <div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
                     <div class="w-full flex items-end justify-center gap-1 h-full">
-                        <div style="height: {{ $incBars[$idx] }}%;" class="w-3 sm:w-4 bg-emerald-500 rounded-t-sm transition-all duration-300 group-hover:bg-emerald-600 relative">
-                            <span class="opacity-0 group-hover:opacity-100 absolute -top-7 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[9px] px-1.5 py-0.5 rounded pointer-events-none transition whitespace-nowrap z-20">₹{{ $incBars[$idx] }}k</span>
+                        <div style="height: {{ round(($row['income'] / $peakMonth) * 100, 1) }}%;" class="w-3 sm:w-4 bg-emerald-500 rounded-t-sm transition-all duration-300 group-hover:bg-emerald-600 relative">
+                            <span class="opacity-0 group-hover:opacity-100 absolute -top-7 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[9px] px-1.5 py-0.5 rounded pointer-events-none transition whitespace-nowrap z-20">₹{{ number_format($row['income'], 0) }}</span>
                         </div>
-                        <div style="height: {{ $expBars[$idx] }}%;" class="w-3 sm:w-4 bg-rose-400 rounded-t-sm transition-all duration-300 group-hover:bg-rose-500 relative">
-                            <span class="opacity-0 group-hover:opacity-100 absolute -top-7 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[9px] px-1.5 py-0.5 rounded pointer-events-none transition whitespace-nowrap z-20">₹{{ $expBars[$idx] }}k</span>
+                        <div style="height: {{ round(($row['expense'] / $peakMonth) * 100, 1) }}%;" class="w-3 sm:w-4 bg-rose-400 rounded-t-sm transition-all duration-300 group-hover:bg-rose-500 relative">
+                            <span class="opacity-0 group-hover:opacity-100 absolute -top-7 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[9px] px-1.5 py-0.5 rounded pointer-events-none transition whitespace-nowrap z-20">₹{{ number_format($row['expense'], 0) }}</span>
                         </div>
                     </div>
-                    <span class="text-[10px] text-slate-400 font-semibold uppercase">{{ $m }}</span>
+                    <span class="text-[10px] text-slate-400 font-semibold uppercase">{{ $row['label'] }}</span>
                 </div>
                 @endforeach
             </div>
 
             <div class="grid grid-cols-3 gap-2 pt-2 text-center text-xs">
                 <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <span class="text-[10px] text-slate-400 uppercase font-bold">Annual Inflow</span>
-                    <div class="font-extrabold text-slate-800 text-sm mt-0.5">₹8,92,000</div>
+                    <span class="text-[10px] text-slate-400 uppercase font-bold">Inflow · {{ $annual['label'] }}</span>
+                    <div class="font-extrabold text-slate-800 text-sm mt-0.5">₹{{ number_format($annual['income'], 0) }}</div>
                 </div>
                 <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <span class="text-[10px] text-slate-400 uppercase font-bold">Annual Outflow</span>
-                    <div class="font-extrabold text-slate-800 text-sm mt-0.5">₹5,41,000</div>
+                    <span class="text-[10px] text-slate-400 uppercase font-bold">Outflow · {{ $annual['label'] }}</span>
+                    <div class="font-extrabold text-slate-800 text-sm mt-0.5">₹{{ number_format($annual['expense'], 0) }}</div>
                 </div>
-                <div class="bg-emerald-50 p-2.5 rounded-xl border border-emerald-100">
-                    <span class="text-[10px] text-emerald-600 uppercase font-bold">Net Operating Surplus</span>
-                    <div class="font-extrabold text-emerald-700 text-sm mt-0.5">+₹3,51,000</div>
+                <div class="{{ $annual['surplus'] < 0 ? 'bg-rose-50 border-rose-100' : 'bg-emerald-50 border-emerald-100' }} p-2.5 rounded-xl border">
+                    <span class="text-[10px] {{ $annual['surplus'] < 0 ? 'text-rose-600' : 'text-emerald-600' }} uppercase font-bold">Net Operating {{ $annual['surplus'] < 0 ? 'Deficit' : 'Surplus' }}</span>
+                    <div class="font-extrabold {{ $annual['surplus'] < 0 ? 'text-rose-700' : 'text-emerald-700' }} text-sm mt-0.5">
+                        {{ $annual['surplus'] < 0 ? '-' : '+' }}₹{{ number_format(abs($annual['surplus']), 0) }}
+                    </div>
                 </div>
             </div>
         </div>
@@ -183,20 +183,42 @@
                 </div>
                 @endforeach
 
-                <!-- Petty Cash in Hand -->
+                {{-- Petty cash has no ledger in this system. The figure comes from
+                     config('accounts.petty_cash') and is zero until a school declares a
+                     float; it used to be a hard-coded ₹45,000 marked "Verified", and was
+                     added into Total Cash & Bank. --}}
                 <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center justify-between">
                     <div class="space-y-0.5">
                         <div class="font-bold text-xs text-slate-800 flex items-center space-x-1.5">
                             <i class="fa-solid fa-money-bill-1 text-slate-400 text-xs"></i>
                             <span>School Petty Cash Chest</span>
                         </div>
-                        <div class="text-[11px] text-slate-500">Campus Counter Safe</div>
+                        <div class="text-[11px] text-slate-500">
+                            {{ $pettyCash > 0 ? 'Declared float · config/accounts.php' : 'No float declared' }}
+                        </div>
                     </div>
                     <div class="text-right">
-                        <div class="font-extrabold text-sm text-slate-800">₹45,000.00</div>
-                        <span class="text-[10px] font-bold text-emerald-600">Verified</span>
+                        <div class="font-extrabold text-sm text-slate-800">₹{{ number_format($pettyCash, 2) }}</div>
+                        <span class="text-[10px] font-bold text-slate-400">Not tracked</span>
                     </div>
                 </div>
+
+                {{-- Counter cash taken but not yet banked: real money the school is holding. --}}
+                @if($feeCashToBank > 0)
+                <div class="p-3.5 rounded-xl border border-amber-200 bg-amber-50/50 flex items-center justify-between">
+                    <div class="space-y-0.5">
+                        <div class="font-bold text-xs text-slate-800 flex items-center space-x-1.5">
+                            <i class="fa-solid fa-sack-dollar text-amber-500 text-xs"></i>
+                            <span>Counter Cash Awaiting Deposit</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500">Collected at the counter, not yet banked</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="font-extrabold text-sm text-slate-800">₹{{ number_format($feeCashToBank, 2) }}</div>
+                        <span class="text-[10px] font-bold text-amber-600">To bank</span>
+                    </div>
+                </div>
+                @endif
             </div>
 
             <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">

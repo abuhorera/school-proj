@@ -30,7 +30,7 @@
             <p class="text-xs text-slate-400 mt-1">Define learning areas, syllabus strands, and demonstrable learning outcome criteria (NEP 2020 / CBC)</p>
         </div>
         <div class="flex items-center space-x-2">
-            <button onclick="document.getElementById('addStrandModal').classList.remove('hidden')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-2 shadow-xs">
+            <button onclick="openStrandModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-2 shadow-xs">
                 <i class="fa-solid fa-plus"></i>
                 <span>Add Curriculum Strand</span>
             </button>
@@ -108,7 +108,9 @@
                             <div>
                                 <div class="flex items-center space-x-2">
                                     <h3 class="font-bold text-slate-800 text-sm">{{ $strand->name }}</h3>
+                                    @if($strand->code)
                                     <span class="text-[10px] bg-slate-200 text-slate-700 font-mono px-2 py-0.5 rounded font-semibold">{{ $strand->code }}</span>
+                                    @endif
                                     <span class="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">{{ $strand->outcomes->count() }} Outcomes</span>
                                 </div>
                                 @if($strand->description)
@@ -121,7 +123,17 @@
                                 <i class="fa-solid fa-plus text-[10px]"></i>
                                 <span>Add Outcome</span>
                             </button>
-                            <form action="{{ route('cbc.strands.destroy', $strand->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this strand and its outcomes?')" class="inline">
+                            <button type="button"
+                                    onclick="editStrand(this.dataset)"
+                                    data-id="{{ $strand->id }}"
+                                    data-name="{{ $strand->name }}"
+                                    data-code="{{ $strand->code }}"
+                                    data-order="{{ $strand->sort_order }}"
+                                    data-description="{{ $strand->description }}"
+                                    class="p-1.5 text-slate-400 hover:text-indigo-600 transition" title="Edit strand">
+                                <i class="fa-solid fa-pen text-xs"></i>
+                            </button>
+                            <form action="{{ route('cbc.strands.destroy', $strand->id) }}" method="POST" onsubmit="return confirm('Delete “{{ $strand->name }}” and its {{ $strand->outcomes->count() }} learning outcome(s)? Any rubric levels recorded against those outcomes will no longer refer to one.')" class="inline">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="p-1.5 text-slate-400 hover:text-rose-600 transition" title="Delete Strand">
@@ -143,7 +155,9 @@
                                     </div>
                                     <div>
                                         <div class="flex items-center space-x-2">
+                                            @if($outcome->code)
                                             <span class="text-[10px] font-mono font-bold bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded">{{ $outcome->code }}</span>
+                                            @endif
                                             <h4 class="font-semibold text-slate-800 text-xs">{{ $outcome->name }}</h4>
                                         </div>
                                         @if($outcome->description)
@@ -151,13 +165,24 @@
                                         @endif
                                     </div>
                                 </div>
-                                <form action="{{ route('cbc.outcomes.destroy', $outcome->id) }}" method="POST" onsubmit="return confirm('Remove this learning outcome?')" class="inline ml-3">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="text-slate-300 hover:text-rose-500 p-1 transition" title="Delete Outcome">
-                                        <i class="fa-solid fa-xmark text-xs"></i>
+                                <div class="flex items-center ml-3 shrink-0">
+                                    <button type="button"
+                                            onclick="editOutcome(this.dataset)"
+                                            data-id="{{ $outcome->id }}"
+                                            data-name="{{ $outcome->name }}"
+                                            data-code="{{ $outcome->code }}"
+                                            data-description="{{ $outcome->description }}"
+                                            class="text-slate-300 hover:text-indigo-600 p-1 transition" title="Edit outcome">
+                                        <i class="fa-solid fa-pen text-xs"></i>
                                     </button>
-                                </form>
+                                    <form action="{{ route('cbc.outcomes.destroy', $outcome->id) }}" method="POST" onsubmit="return confirm('Remove “{{ $outcome->name }}”? Any rubric levels recorded against it are removed with it.')" class="inline">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="text-slate-300 hover:text-rose-500 p-1 transition" title="Delete Outcome">
+                                            <i class="fa-solid fa-xmark text-xs"></i>
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                             @endforeach
                         </div>
@@ -180,7 +205,7 @@
                     </div>
                     <h3 class="font-bold text-slate-800 text-sm">No Curriculum Strands Created</h3>
                     <p class="text-xs text-slate-400 max-w-md mx-auto mt-1 mb-4">Start by adding a curriculum strand for {{ $selectedSubject->name }} to structure competencies and demonstrable learning outcomes.</p>
-                    <button onclick="document.getElementById('addStrandModal').classList.remove('hidden')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-xs">
+                    <button onclick="openStrandModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-xs">
                         <i class="fa-solid fa-plus mr-1"></i> Add Strand for {{ $selectedSubject->name }}
                     </button>
                 </div>
@@ -199,14 +224,18 @@
 <div id="addStrandModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl border border-slate-100 shadow-xl max-w-md w-full overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h3 class="font-bold text-slate-800 text-sm">Add Curriculum Strand</h3>
-            <button onclick="document.getElementById('addStrandModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+            <h3 id="strandModalTitle" class="font-bold text-slate-800 text-sm">Add Curriculum Strand</h3>
+            <button onclick="closeStrandModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <form action="{{ route('cbc.strands.store') }}" method="POST" class="p-5 space-y-4">
+        <form id="strandForm" action="{{ route('cbc.strands.store') }}" method="POST" class="p-5 space-y-4">
             @csrf
-            <div>
+            {{-- Switched to PUT by editStrand(). The screen had create and delete only,
+                 so correcting a strand's name meant deleting it — and its outcomes, and
+                 every rubric level recorded against them. --}}
+            <input type="hidden" name="_method" id="strandMethod" value="POST">
+            <div id="strandSubjectWrap">
                 <label class="block text-xs font-bold text-slate-700 mb-1">Subject / Domain <span class="text-rose-500">*</span></label>
-                <select name="subject_id" required class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden">
+                <select name="subject_id" id="strandSubject" required class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden">
                     @foreach($subjects as $sub)
                     <option value="{{ $sub->id }}" {{ $selectedSubjectId == $sub->id ? 'selected' : '' }}>{{ $sub->name }} ({{ $sub->code ?? 'SUB' }})</option>
                     @endforeach
@@ -214,24 +243,24 @@
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Strand Name <span class="text-rose-500">*</span></label>
-                <input type="text" name="name" required placeholder="e.g. Numbers & Operations, Living Things" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden">
+                <input type="text" name="name" id="strandName" required placeholder="e.g. Numbers &amp; Operations, Living Things" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden">
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Strand Code</label>
-                    <input type="text" name="code" placeholder="e.g. MATH-NUM" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden">
+                    <input type="text" name="code" id="strandCode" placeholder="e.g. MATH-NUM" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Sort Order</label>
-                    <input type="number" name="sort_order" value="1" min="1" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden">
+                    <input type="number" name="sort_order" id="strandOrder" min="1" max="9999" placeholder="Next" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden">
                 </div>
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Description / Focus Area</label>
-                <textarea name="description" rows="3" placeholder="Brief outline of concepts covered under this strand..." class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"></textarea>
+                <textarea name="description" id="strandDescription" rows="3" placeholder="Brief outline of concepts covered under this strand..." class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"></textarea>
             </div>
             <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100">
-                <button type="button" onclick="document.getElementById('addStrandModal').classList.add('hidden')" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
+                <button type="button" onclick="closeStrandModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
                 <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs">Save Strand</button>
             </div>
         </form>
@@ -242,33 +271,34 @@
 <div id="addOutcomeModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl border border-slate-100 shadow-xl max-w-md w-full overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h3 class="font-bold text-slate-800 text-sm">Add Learning Outcome</h3>
-            <button onclick="document.getElementById('addOutcomeModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+            <h3 id="outcomeModalTitle" class="font-bold text-slate-800 text-sm">Add Learning Outcome</h3>
+            <button onclick="closeOutcomeModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <form action="{{ route('cbc.outcomes.store') }}" method="POST" class="p-5 space-y-4">
+        <form id="outcomeForm" action="{{ route('cbc.outcomes.store') }}" method="POST" class="p-5 space-y-4">
             @csrf
-            <div>
+            <input type="hidden" name="_method" id="outcomeMethod" value="POST">
+            <div id="outcomeStrandWrap">
                 <label class="block text-xs font-bold text-slate-700 mb-1">Curriculum Strand <span class="text-rose-500">*</span></label>
                 <select id="modal_strand_id" name="cbc_strand_id" required class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-hidden">
                     @foreach($strands as $str)
-                    <option value="{{ $str->id }}">{{ $str->name }} ({{ $str->code }})</option>
+                    <option value="{{ $str->id }}">{{ $str->name }}{{ $str->code ? ' (' . $str->code . ')' : '' }}</option>
                     @endforeach
                 </select>
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Outcome Code</label>
-                <input type="text" name="code" placeholder="e.g. LO-MTH-01" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-hidden">
+                <input type="text" name="code" id="outcomeCode" placeholder="e.g. LO-MTH-01" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-hidden">
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Demonstrable Learning Outcome <span class="text-rose-500">*</span></label>
-                <input type="text" name="name" required placeholder="e.g. Solves multi-step real-world problems with fractions" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-hidden">
+                <input type="text" name="name" id="outcomeName" required placeholder="e.g. Solves multi-step real-world problems with fractions" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-hidden">
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Rubric Criteria & Observable Evidence</label>
-                <textarea name="description" rows="3" placeholder="What specific evidence indicates mastery? (e.g. Demonstrates correct step-by-step logic, verifies answer...)" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-hidden"></textarea>
+                <textarea name="description" id="outcomeDescription" rows="3" placeholder="What specific evidence indicates mastery? (e.g. Demonstrates correct step-by-step logic, verifies answer...)" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-hidden"></textarea>
             </div>
             <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100">
-                <button type="button" onclick="document.getElementById('addOutcomeModal').classList.add('hidden')" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
+                <button type="button" onclick="closeOutcomeModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
                 <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs">Save Outcome</button>
             </div>
         </form>
@@ -276,10 +306,78 @@
 </div>
 
 <script>
+const strandStoreUrl = "{{ route('cbc.strands.store') }}";
+const strandUpdateBase = "{{ url('/school/cbc/strands') }}";
+const outcomeStoreUrl = "{{ route('cbc.outcomes.store') }}";
+const outcomeUpdateBase = "{{ url('/school/cbc/outcomes') }}";
+
+function closeStrandModal() {
+    document.getElementById('addStrandModal').classList.add('hidden');
+}
+
+function openStrandModal() {
+    const form = document.getElementById('strandForm');
+    form.action = strandStoreUrl;
+    document.getElementById('strandMethod').value = 'POST';
+    document.getElementById('strandModalTitle').textContent = 'Add Curriculum Strand';
+    document.getElementById('strandName').value = '';
+    document.getElementById('strandCode').value = '';
+    document.getElementById('strandOrder').value = '';
+    document.getElementById('strandDescription').value = '';
+    document.getElementById('strandSubjectWrap').classList.remove('hidden');
+    document.getElementById('strandSubject').disabled = false;
+    document.getElementById('addStrandModal').classList.remove('hidden');
+}
+
+function editStrand(data) {
+    const form = document.getElementById('strandForm');
+    form.action = strandUpdateBase + '/' + data.id;
+    document.getElementById('strandMethod').value = 'PUT';
+    document.getElementById('strandModalTitle').textContent = 'Edit Curriculum Strand';
+    document.getElementById('strandName').value = data.name || '';
+    document.getElementById('strandCode').value = data.code || '';
+    document.getElementById('strandOrder').value = data.order || '';
+    document.getElementById('strandDescription').value = data.description || '';
+    // updateStrand does not move a strand between subjects: its outcomes are scored
+    // against assessments of this subject.
+    document.getElementById('strandSubjectWrap').classList.add('hidden');
+    document.getElementById('strandSubject').disabled = true;
+    document.getElementById('addStrandModal').classList.remove('hidden');
+}
+
+function closeOutcomeModal() {
+    document.getElementById('addOutcomeModal').classList.add('hidden');
+}
+
 function openOutcomeModalForStrand(strandId, strandName) {
+    const form = document.getElementById('outcomeForm');
+    form.action = outcomeStoreUrl;
+    document.getElementById('outcomeMethod').value = 'POST';
+    document.getElementById('outcomeModalTitle').textContent = 'Add Learning Outcome';
+    document.getElementById('outcomeName').value = '';
+    document.getElementById('outcomeCode').value = '';
+    document.getElementById('outcomeDescription').value = '';
+    document.getElementById('outcomeStrandWrap').classList.remove('hidden');
     const select = document.getElementById('modal_strand_id');
     if (select) {
+        select.disabled = false;
         select.value = strandId;
+    }
+    document.getElementById('addOutcomeModal').classList.remove('hidden');
+}
+
+function editOutcome(data) {
+    const form = document.getElementById('outcomeForm');
+    form.action = outcomeUpdateBase + '/' + data.id;
+    document.getElementById('outcomeMethod').value = 'PUT';
+    document.getElementById('outcomeModalTitle').textContent = 'Edit Learning Outcome';
+    document.getElementById('outcomeName').value = data.name || '';
+    document.getElementById('outcomeCode').value = data.code || '';
+    document.getElementById('outcomeDescription').value = data.description || '';
+    document.getElementById('outcomeStrandWrap').classList.add('hidden');
+    const select = document.getElementById('modal_strand_id');
+    if (select) {
+        select.disabled = true;
     }
     document.getElementById('addOutcomeModal').classList.remove('hidden');
 }

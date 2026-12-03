@@ -177,17 +177,29 @@
                                 </select>
                             </div>
 
-                            <div class="flex items-center sm:pt-5">
-                                <label class="flex items-center space-x-2 cursor-pointer text-xs text-slate-600 font-medium">
-                                    <input type="checkbox" name="archive_document" value="1" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
-                                    <span>Archive a digital copy in student records</span>
-                                </label>
-                            </div>
                         </div>
 
                         <!-- Collapsible Advanced Print Layout Setup -->
                         <div id="student-print-layout-panel" class="p-4 bg-slate-50/75 rounded-xl border border-slate-200/80 space-y-3">
                             <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Print Layout &mdash; Sheet &amp; Card Setup</div>
+
+                            {{-- What the chosen design prints. The field list was invisible
+                                 here, and the card ignored it anyway, so the eight shipped
+                                 designs looked interchangeable apart from their colour. --}}
+                            <div class="text-[11px] text-slate-500 space-y-1">
+                                <div>
+                                    <span class="font-semibold text-slate-600">{{ $selectedTemplate->title ?? 'Standard design' }}</span>
+                                    prints:
+                                    @foreach($templateFields as $f)<span class="inline-block bg-white border border-slate-200 rounded px-1.5 py-0.5 mr-1 mb-1 text-[10px] font-semibold text-slate-600">{{ $f }}</span>@endforeach
+                                </div>
+                                <div class="text-slate-400">A line whose value is not on the record is left off that card rather than filled in.</div>
+                                @if(count($templateUnprintable))
+                                    <div class="text-amber-700">
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                        Nothing in the records answers {{ implode(', ', $templateUnprintable) }}.
+                                    </div>
+                                @endif
+                            </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 text-xs">
                                 <div>
                                     <label class="block text-[11px] font-semibold text-slate-600 mb-1">Card Size</label>
@@ -232,14 +244,6 @@
                                     <label class="block text-[11px] font-semibold text-slate-600 mb-1">Gap (mm)</label>
                                     <input type="number" name="gap_mm" value="3" min="0" max="30" class="w-full text-xs rounded-lg border-slate-200 bg-white py-1.5 px-2.5">
                                 </div>
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Back Side</label>
-                                    <select name="back_mode" class="w-full text-xs rounded-lg border-slate-200 bg-white py-1.5 px-2.5">
-                                        <option value="none">None</option>
-                                        <option value="duplex">Duplex (flip short edge)</option>
-                                        <option value="simplex">Separate simplex pages</option>
-                                    </select>
-                                </div>
                                 <div class="col-span-2 flex items-center space-x-3 pt-2">
                                     <label class="flex items-center space-x-1.5 cursor-pointer text-[11px] text-slate-700">
                                         <input type="checkbox" name="cut_marks" value="1" checked class="rounded border-slate-300 text-blue-600">
@@ -248,10 +252,6 @@
                                     <label class="flex items-center space-x-1.5 cursor-pointer text-[11px] text-slate-700">
                                         <input type="checkbox" name="align_center" value="1" checked class="rounded border-slate-300 text-blue-600">
                                         <span>Align center</span>
-                                    </label>
-                                    <label class="flex items-center space-x-1.5 cursor-pointer text-[11px] text-slate-700">
-                                        <input type="checkbox" name="cut_stack" value="1" checked class="rounded border-slate-300 text-blue-600">
-                                        <span>Cut &amp; stack</span>
                                     </label>
                                 </div>
                             </div>
@@ -317,6 +317,8 @@
                                 </thead>
                                 <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
                                     @forelse($students as $std)
+                                        @php $card = $cards[$std->id] ?? null; @endphp
+                                        @continue(!$card)
                                         <tr class="hover:bg-slate-50/80 transition">
                                             <td class="py-3 px-4 text-center">
                                                 <input type="checkbox" name="student_ids[]" value="{{ $std->id }}" checked onchange="updateSelectedCount()" class="student-checkbox rounded border-slate-300 text-blue-600 focus:ring-blue-500">
@@ -337,27 +339,27 @@
                                                 @endif
                                             </td>
                                             <td class="py-3 px-4 whitespace-nowrap font-mono text-slate-600">
-                                                <code>{{ $std->admission_no ?? 'ADM-2026' }}</code>
+                                                <code>{{ $std->admission_no ?: '—' }}</code>
                                             </td>
                                             <td class="py-3 px-4 whitespace-nowrap font-semibold text-slate-800">
-                                                {{ $std->roll_no ?? '-' }}
+                                                {{ ($std->roll_no ?? '') !== '' ? $std->roll_no : '—' }}
                                             </td>
-                                            <td class="py-3 px-4 whitespace-nowrap font-semibold text-blue-600">
-                                                {{ $std->class_name ?? ($std->schoolClass->name ?? 'Class') }} &bull; {{ $std->section_name ?? 'A' }}
+                                            <td class="py-3 px-4 whitespace-nowrap font-semibold {{ $card['className'] ? 'text-blue-600' : 'text-amber-600' }}">
+                                                {{-- The card prints the class from the student's latest enrolment. A student
+                                                     with none has no class to print, which the row says rather than
+                                                     defaulting to "Class • A" as it used to. --}}
+                                                {{ $card['className'] ? trim($card['className'] . ($card['sectionName'] ? ' • ' . $card['sectionName'] : '')) : 'Not enrolled' }}
                                             </td>
                                             <td class="py-3 px-4 whitespace-nowrap font-mono text-slate-600">
-                                                {{ $std->phone ?? '9876543210' }}
+                                                {{-- `students` has no `phone` column, so `$std->phone` was always null and
+                                                     every row showed the fallback 9876543210 — which then went onto the
+                                                     printed card as the child's emergency number. --}}
+                                                {{ $std->student_phone ?: ($std->guardian->father_phone ?? $std->guardian->mother_phone ?? '—') }}
                                             </td>
                                             <td class="py-3 px-4 text-right whitespace-nowrap">
-                                                <button type="button" 
+                                                <button type="button"
                                                     data-type="student"
-                                                    data-name="{{ $std->first_name }} {{ $std->last_name }}"
-                                                    data-subinfo="{{ $std->class_name ?? ($std->schoolClass->name ?? 'Class') }} &bull; {{ $std->section_name ?? 'A' }}"
-                                                    data-adm="{{ $std->admission_no ?? 'ADM-2026' }}"
-                                                    data-roll="{{ $std->roll_no ?? '-' }}"
-                                                    data-blood="{{ $std->blood_group ?? 'O+' }}"
-                                                    data-phone="{{ $std->phone ?? '9876543210' }}"
-                                                    data-photo="{{ !empty($std->photo) ? asset($std->photo) : '' }}"
+                                                    data-card="{{ json_encode($card) }}"
                                                     onclick="previewCardFromBtn(this)" 
                                                     class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-600 hover:bg-blue-100 transition cursor-pointer">
                                                     <i class="fa-solid fa-id-card text-[10px]"></i>
@@ -399,33 +401,7 @@
                                     <div class="text-[8px] font-black uppercase tracking-wider">{{ $school->name ?? 'ACADEMY' }}</div>
                                     <div class="text-[6.5px] text-white/80 font-medium">STUDENT IDENTITY CARD</div>
                                 </div>
-                                @php $sampleSt = $students->first(); @endphp
-                                <div class="p-3 flex-1 flex flex-col items-center justify-between text-center space-y-1">
-                                    <div class="w-14 h-14 rounded-full bg-slate-100 border-2 border-white shadow-sm overflow-hidden flex items-center justify-center text-slate-400 text-xl font-bold">
-                                        @if($sampleSt && $sampleSt->photo)
-                                            <img src="{{ asset('storage/' . $sampleSt->photo) }}" class="w-full h-full object-cover">
-                                        @else
-                                            <i class="fa-solid fa-user"></i>
-                                        @endif
-                                    </div>
-                                    <div>
-                                        <div class="text-[11px] font-bold text-slate-900 leading-tight">{{ $sampleSt ? ($sampleSt->first_name . ' ' . $sampleSt->last_name) : 'Student Full Name' }}</div>
-                                        <div class="text-[8px] font-semibold text-blue-600">{{ $sampleSt?->class_name ?? 'Class' }} &bull; Sec {{ $sampleSt?->section_name ?? 'A' }}</div>
-                                    </div>
-                                    <div class="w-full text-[7.5px] text-left border-t border-slate-100 pt-1 space-y-0.5 text-slate-500 font-medium">
-                                        <div class="flex justify-between"><span>Adm No:</span><span class="font-bold text-slate-800">{{ $sampleSt->admission_no ?? 'ADM-001' }}</span></div>
-                                        <div class="flex justify-between"><span>Roll No:</span><span class="font-bold text-slate-800">{{ $sampleSt->roll_no ?? '-' }}</span></div>
-                                        <div class="flex justify-between"><span>Blood Group:</span><span class="font-bold text-rose-600">{{ $sampleSt->blood_group ?? '-' }}</span></div>
-                                        <div class="flex justify-between"><span>Emergency:</span><span class="font-mono text-slate-800">{{ $sampleSt->student_phone ?? '-' }}</span></div>
-                                    </div>
-                                </div>
-                                <div class="px-2 py-1 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[7px] text-slate-400 font-mono">
-                                    <div class="flex items-center space-x-1">
-                                        <i class="fa-solid fa-barcode text-xs text-slate-700"></i>
-                                        <span>{{ $sampleSt->admission_no ?? 'ID-001' }}</span>
-                                    </div>
-                                    <div class="font-serif italic text-[6px]">Principal Sign</div>
-                                </div>
+                                @include('modules.partials.id_card_mini', ['card' => $previewCard, 'accent' => $selectedTemplate->bg_color ?? '#1e40af'])
                             </div>
                         </div>
 
@@ -534,17 +510,29 @@
                                 </select>
                             </div>
 
-                            <div class="flex items-center sm:pt-5">
-                                <label class="flex items-center space-x-2 cursor-pointer text-xs text-slate-600 font-medium">
-                                    <input type="checkbox" name="archive_document" value="1" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
-                                    <span>Archive a digital copy in HR staff file</span>
-                                </label>
-                            </div>
                         </div>
 
                         <!-- Collapsible Layout Setup (Staff) -->
                         <div id="staff-print-layout-panel" class="p-4 bg-slate-50/75 rounded-xl border border-slate-200/80 space-y-3">
                             <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Print Layout &mdash; Sheet &amp; Card Setup</div>
+
+                            {{-- What the chosen design prints. The field list was invisible
+                                 here, and the card ignored it anyway, so the eight shipped
+                                 designs looked interchangeable apart from their colour. --}}
+                            <div class="text-[11px] text-slate-500 space-y-1">
+                                <div>
+                                    <span class="font-semibold text-slate-600">{{ $selectedTemplate->title ?? 'Standard design' }}</span>
+                                    prints:
+                                    @foreach($templateFields as $f)<span class="inline-block bg-white border border-slate-200 rounded px-1.5 py-0.5 mr-1 mb-1 text-[10px] font-semibold text-slate-600">{{ $f }}</span>@endforeach
+                                </div>
+                                <div class="text-slate-400">A line whose value is not on the record is left off that card rather than filled in.</div>
+                                @if(count($templateUnprintable))
+                                    <div class="text-amber-700">
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                        Nothing in the records answers {{ implode(', ', $templateUnprintable) }}.
+                                    </div>
+                                @endif
+                            </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 text-xs">
                                 <div>
                                     <label class="block text-[11px] font-semibold text-slate-600 mb-1">Card Size</label>
@@ -597,10 +585,6 @@
                                     <label class="flex items-center space-x-1.5 cursor-pointer text-[11px] text-slate-700">
                                         <input type="checkbox" name="align_center" value="1" checked class="rounded border-slate-300 text-blue-600">
                                         <span>Align center</span>
-                                    </label>
-                                    <label class="flex items-center space-x-1.5 cursor-pointer text-[11px] text-slate-700">
-                                        <input type="checkbox" name="cut_stack" value="1" checked class="rounded border-slate-300 text-blue-600">
-                                        <span>Cut &amp; stack</span>
                                     </label>
                                 </div>
                             </div>
@@ -666,46 +650,40 @@
                                 </thead>
                                 <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
                                     @forelse($staff as $stf)
+                                        @php $card = $cards[$stf->id] ?? null; @endphp
+                                        @continue(!$card)
                                         <tr class="hover:bg-slate-50/80 transition">
                                             <td class="py-3 px-4 text-center">
                                                 <input type="checkbox" name="staff_ids[]" value="{{ $stf->id }}" checked onchange="updateSelectedStaffCount()" class="staff-checkbox rounded border-slate-300 text-blue-600 focus:ring-blue-500">
                                             </td>
                                             <td class="py-3 px-4">
-                                                <div class="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center font-bold text-slate-600">
-                                                    @if(!empty($stf->photo))
-                                                        <img src="{{ asset($stf->photo) }}" class="w-full h-full object-cover">
-                                                    @else
-                                                        {{ strtoupper(substr($stf->first_name ?? 'S', 0, 1)) }}
-                                                    @endif
+                                                {{-- The `staff` table carries no photo column, so a staff card prints the
+                                                     holder's initial. The column stays so the two tabs read alike. --}}
+                                                <div class="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-slate-600">
+                                                    {{ strtoupper(substr($stf->first_name ?? 'S', 0, 1)) }}
                                                 </div>
                                             </td>
                                             <td class="py-3 px-4 font-bold text-slate-900 whitespace-nowrap">
                                                 {{ $stf->first_name }} {{ $stf->last_name }}
                                             </td>
                                             <td class="py-3 px-4 whitespace-nowrap font-mono text-slate-600">
-                                                <code>{{ $stf->staff_id ?? ($stf->employee_id ?? 'STF-' . $stf->id) }}</code>
+                                                <code>{{ $stf->employee_id ?: '—' }}</code>
                                             </td>
                                             <td class="py-3 px-4 whitespace-nowrap font-semibold text-slate-800">
-                                                {{ $stf->department ?? 'Academics' }}
+                                                {{ $stf->department ?: '—' }}
                                             </td>
                                             <td class="py-3 px-4 whitespace-nowrap">
                                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                    {{ $stf->designation ?? 'Faculty' }}
+                                                    {{ $stf->designation ?: '—' }}
                                                 </span>
                                             </td>
                                             <td class="py-3 px-4 whitespace-nowrap font-mono text-slate-600">
-                                                {{ $stf->phone ?? '9876543210' }}
+                                                {{ $stf->phone ?: '—' }}
                                             </td>
                                             <td class="py-3 px-4 text-right whitespace-nowrap">
-                                                <button type="button" 
+                                                <button type="button"
                                                     data-type="staff"
-                                                    data-name="{{ $stf->first_name }} {{ $stf->last_name }}"
-                                                    data-subinfo="{{ $stf->designation ?? 'Faculty' }} &bull; {{ $stf->department ?? 'Academics' }}"
-                                                    data-adm="{{ $stf->employee_id ?? 'STF-' . $stf->id }}"
-                                                    data-roll="{{ $stf->department ?? 'General' }}"
-                                                    data-blood="{{ $stf->blood_group ?? 'B+' }}"
-                                                    data-phone="{{ $stf->phone ?? '9876543210' }}"
-                                                    data-photo="{{ !empty($stf->photo) ? asset($stf->photo) : '' }}"
+                                                    data-card="{{ json_encode($card) }}"
                                                     onclick="previewCardFromBtn(this)" 
                                                     class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition cursor-pointer">
                                                     <i class="fa-solid fa-id-card text-[10px]"></i>
@@ -747,28 +725,7 @@
                                     <div class="text-[8px] font-black uppercase tracking-wider">{{ $school->name ?? 'ACADEMY' }}</div>
                                     <div class="text-[6.5px] text-white/80 font-medium">FACULTY &amp; STAFF ID</div>
                                 </div>
-                                <div class="p-3 flex-1 flex flex-col items-center justify-between text-center space-y-1">
-                                    <div class="w-14 h-14 rounded-full bg-slate-100 border-2 border-white shadow-sm overflow-hidden flex items-center justify-center text-slate-400 text-xl font-bold">
-                                        <i class="fa-solid fa-user-tie"></i>
-                                    </div>
-                                    <div>
-                                        <div class="text-[11px] font-bold text-slate-900 leading-tight">Faculty Member</div>
-                                        <div class="text-[8px] font-semibold text-emerald-700">Senior Teacher &bull; Mathematics</div>
-                                    </div>
-                                    <div class="w-full text-[7.5px] text-left border-t border-slate-100 pt-1 space-y-0.5 text-slate-500 font-medium">
-                                        <div class="flex justify-between"><span>Staff ID:</span><span class="font-bold text-slate-800">STF-001</span></div>
-                                        <div class="flex justify-between"><span>Dept:</span><span class="font-bold text-slate-800">Mathematics</span></div>
-                                        <div class="flex justify-between"><span>Blood Group:</span><span class="font-bold text-rose-600">B+</span></div>
-                                        <div class="flex justify-between"><span>Phone:</span><span class="font-mono text-slate-800">9876543210</span></div>
-                                    </div>
-                                </div>
-                                <div class="px-2 py-1 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[7px] text-slate-400 font-mono">
-                                    <div class="flex items-center space-x-1">
-                                        <i class="fa-solid fa-qrcode text-xs text-slate-700"></i>
-                                        <span>STF-001</span>
-                                    </div>
-                                    <div class="font-serif italic text-[6px]">Director Sign</div>
-                                </div>
+                                @include('modules.partials.id_card_mini', ['card' => $previewCard, 'accent' => $selectedTemplate->bg_color ?? '#0f172a'])
                             </div>
                         </div>
 
@@ -810,15 +767,20 @@
                                     <div class="p-1 text-white text-[7px] font-black uppercase tracking-wider" style="background: {{ $tpl->bg_color }};">
                                         {{ $school->name ?? 'ACADEMY' }}
                                     </div>
-                                    <div class="flex-1 flex flex-col items-center justify-center p-1 space-y-0.5">
-                                        <div class="w-7 h-7 rounded-full bg-slate-200 flex items-center justify-center text-[10px] text-slate-400">
-                                            <i class="fa-solid fa-user"></i>
+                                    <div class="flex-1 flex flex-col items-center justify-center p-1 space-y-1">
+                                        <div class="w-7 h-7 rounded bg-slate-200 flex items-center justify-center text-[10px] text-slate-400">
+                                            <i class="fa-regular fa-image"></i>
                                         </div>
-                                        <div class="text-[8px] font-bold text-slate-900">Sample Student</div>
-                                        <div class="text-[6.5px] text-blue-600 font-semibold">Class 1 &bull; Roll 101</div>
+                                        <div class="w-16 h-1 rounded bg-slate-300"></div>
+                                        <div class="w-10 h-1 rounded" style="background: {{ $tpl->bg_color }}; opacity: 0.6;"></div>
+                                        <div class="w-20 space-y-0.5 pt-0.5">
+                                            <div class="h-0.5 rounded bg-slate-200"></div>
+                                            <div class="h-0.5 rounded bg-slate-200"></div>
+                                            <div class="h-0.5 rounded bg-slate-200"></div>
+                                        </div>
                                     </div>
-                                    <div class="p-0.5 bg-slate-100 border-t border-slate-200 text-[6px] font-mono text-slate-400">
-                                        ||| |||| |||
+                                    <div class="p-0.5 bg-slate-100 border-t border-slate-200 text-[6px] font-semibold text-slate-400 uppercase tracking-wider">
+                                        Layout mock-up
                                     </div>
                                 </div>
                             </div>
@@ -839,6 +801,22 @@
                                         <span>&bull;</span>
                                         <span>{{ $tpl->layout }}</span>
                                     </div>
+
+                                    @php
+                                        $tplFields = \App\Support\IdCard::fieldsFor($tpl, $tpl->card_type);
+                                        $tplMissing = \App\Support\IdCard::unprintableFields($tpl, $tpl->card_type);
+                                    @endphp
+                                    <div class="mt-2 flex flex-wrap gap-1">
+                                        @foreach($tplFields as $f)
+                                            <span class="text-[9px] font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">{{ $f }}</span>
+                                        @endforeach
+                                    </div>
+                                    @if(count($tplMissing))
+                                        <div class="mt-2 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
+                                            <i class="fa-solid fa-triangle-exclamation"></i>
+                                            Nothing in the records answers {{ implode(', ', $tplMissing) }}, so {{ count($tplMissing) === 1 ? 'it is' : 'they are' }} left off the card.
+                                        </div>
+                                    @endif
                                 </div>
 
                                 <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
@@ -855,15 +833,13 @@
                                                 </button>
                                             </form>
                                         @endif
-                                        @if($tpl->id > 5)
-                                            <form method="POST" action="{{ route('id-cards.templates.delete', $tpl->id) }}" onsubmit="return confirm('Delete this card design?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer" title="Delete">
-                                                    <i class="fa-solid fa-trash-can text-xs"></i>
-                                                </button>
-                                            </form>
-                                        @endif
+                                        <form method="POST" action="{{ route('id-cards.templates.delete', $tpl->id) }}" onsubmit="return confirm('Delete the design &quot;{{ $tpl->title }}&quot;? Cards already printed are unaffected.')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer" title="Delete">
+                                                <i class="fa-solid fa-trash-can text-xs"></i>
+                                            </button>
+                                        </form>
                                     </div>
                                 </div>
                             </div>
@@ -895,15 +871,20 @@
                                     <div class="p-1 text-white text-[7px] font-black uppercase tracking-wider" style="background: {{ $tpl->bg_color }};">
                                         {{ $school->name ?? 'ACADEMY' }}
                                     </div>
-                                    <div class="flex-1 flex flex-col items-center justify-center p-1 space-y-0.5">
-                                        <div class="w-7 h-7 rounded-full bg-slate-200 flex items-center justify-center text-[10px] text-slate-400">
-                                            <i class="fa-solid fa-user-tie"></i>
+                                    <div class="flex-1 flex flex-col items-center justify-center p-1 space-y-1">
+                                        <div class="w-7 h-7 rounded bg-slate-200 flex items-center justify-center text-[10px] text-slate-400">
+                                            <i class="fa-regular fa-image"></i>
                                         </div>
-                                        <div class="text-[8px] font-bold text-slate-900">Staff Member</div>
-                                        <div class="text-[6.5px] text-emerald-700 font-semibold">Faculty &bull; STF-01</div>
+                                        <div class="w-16 h-1 rounded bg-slate-300"></div>
+                                        <div class="w-10 h-1 rounded" style="background: {{ $tpl->bg_color }}; opacity: 0.6;"></div>
+                                        <div class="w-20 space-y-0.5 pt-0.5">
+                                            <div class="h-0.5 rounded bg-slate-200"></div>
+                                            <div class="h-0.5 rounded bg-slate-200"></div>
+                                            <div class="h-0.5 rounded bg-slate-200"></div>
+                                        </div>
                                     </div>
-                                    <div class="p-0.5 bg-slate-100 border-t border-slate-200 text-[6px] font-mono text-slate-400">
-                                        [QR CODE]
+                                    <div class="p-0.5 bg-slate-100 border-t border-slate-200 text-[6px] font-semibold text-slate-400 uppercase tracking-wider">
+                                        Layout mock-up
                                     </div>
                                 </div>
                             </div>
@@ -924,6 +905,22 @@
                                         <span>&bull;</span>
                                         <span>{{ $tpl->layout }}</span>
                                     </div>
+
+                                    @php
+                                        $tplFields = \App\Support\IdCard::fieldsFor($tpl, $tpl->card_type);
+                                        $tplMissing = \App\Support\IdCard::unprintableFields($tpl, $tpl->card_type);
+                                    @endphp
+                                    <div class="mt-2 flex flex-wrap gap-1">
+                                        @foreach($tplFields as $f)
+                                            <span class="text-[9px] font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">{{ $f }}</span>
+                                        @endforeach
+                                    </div>
+                                    @if(count($tplMissing))
+                                        <div class="mt-2 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
+                                            <i class="fa-solid fa-triangle-exclamation"></i>
+                                            Nothing in the records answers {{ implode(', ', $tplMissing) }}, so {{ count($tplMissing) === 1 ? 'it is' : 'they are' }} left off the card.
+                                        </div>
+                                    @endif
                                 </div>
 
                                 <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
@@ -940,6 +937,13 @@
                                                 </button>
                                             </form>
                                         @endif
+                                        <form method="POST" action="{{ route('id-cards.templates.delete', $tpl->id) }}" onsubmit="return confirm('Delete the design &quot;{{ $tpl->title }}&quot;? Cards already printed are unaffected.')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer" title="Delete">
+                                                <i class="fa-solid fa-trash-can text-xs"></i>
+                                            </button>
+                                        </form>
                                     </div>
                                 </div>
                             </div>
@@ -975,7 +979,7 @@
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Card Category <span class="text-rose-500">*</span></label>
-                    <select name="card_type" required class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                    <select name="card_type" required onchange="filterDesignFields(this.value)" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
                         <option value="Student">Student ID Card</option>
                         <option value="Staff">Faculty &amp; Staff Badge</option>
                     </select>
@@ -997,6 +1001,26 @@
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Height (mm)</label>
                     <input type="number" step="0.1" name="height_mm" id="modalHeightInput" value="85.6" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">What the card prints</label>
+                <p class="text-[11px] text-slate-500 mb-2">Tick the lines this design carries. A line whose value is not on the record is left off that card rather than filled in.</p>
+                <div class="max-h-44 overflow-y-auto border border-slate-200 rounded-lg p-2 grid grid-cols-2 gap-1" id="modalFieldList">
+                    @foreach(\App\Support\IdCard::FIELDS as $label => $spec)
+                        @continue($spec['kind'] === 'none')
+                        <label class="flex items-start space-x-1.5 text-[11px] text-slate-700 cursor-pointer p-1 rounded hover:bg-slate-50"
+                               data-for="{{ $spec['for'] }}">
+                            <input type="checkbox" name="fields[]" value="{{ $label }}"
+                                   @checked(in_array($label, \App\Support\IdCard::DEFAULT_STUDENT_FIELDS, true))
+                                   class="mt-0.5 rounded border-slate-300 text-blue-600">
+                            <span>
+                                {{ $label }}
+                                <span class="block text-[9px] text-slate-400 font-mono">{{ $spec['source'] }}</span>
+                            </span>
+                        </label>
+                    @endforeach
                 </div>
             </div>
 
@@ -1036,33 +1060,14 @@
                     <i class="fa-solid fa-user text-slate-400 text-2xl"></i>
                 </div>
                 <div>
-                    <h4 id="pvchName" class="text-xs font-bold text-slate-900">Student Name</h4>
-                    <p id="pvchSubinfo" class="text-[10px] text-blue-600 font-semibold">Class 1 &bull; Sec A</p>
+                    <h4 id="pvchName" class="text-xs font-bold text-slate-900"></h4>
+                    <p id="pvchSubinfo" class="text-[10px] text-blue-600 font-semibold"></p>
                 </div>
-                <div class="w-full text-[9px] border-t border-slate-100 pt-1.5 space-y-1 text-slate-600 text-left font-medium">
-                    <div class="flex justify-between">
-                        <span id="pvchAdmLabel" class="text-slate-400">Admission No:</span>
-                        <span id="pvchAdm" class="font-bold text-slate-800">ADM-001</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span id="pvchRollLabel" class="text-slate-400">Roll No:</span>
-                        <span id="pvchRoll" class="font-bold text-slate-800">101</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-400">Blood Group:</span>
-                        <span id="pvchBlood" class="font-bold text-rose-600">O+</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-400">Emergency:</span>
-                        <span id="pvchPhone" class="font-mono text-slate-800">9876543210</span>
-                    </div>
-                </div>
+                <div id="pvchRows" class="w-full text-[9px] border-t border-slate-100 pt-1.5 space-y-1 text-slate-600 text-left font-medium"></div>
             </div>
 
             <div class="px-3 py-1.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-                <div class="font-mono text-[8px] text-slate-400 flex items-center space-x-1">
-                    <i class="fa-solid fa-barcode text-base text-slate-700"></i>
-                </div>
+                <div id="pvchBarcode" class="font-mono text-[8px] text-slate-500 flex items-center space-x-1"></div>
                 <div class="text-[7px] text-slate-400 border-t border-slate-400 pt-0.5 font-serif italic">
                     Authorized Sign
                 </div>
@@ -1094,6 +1099,20 @@ function closeModal(id) {
     el.classList.add('hidden');
     el.classList.remove('flex');
     document.body.classList.remove('overflow-hidden');
+}
+
+// Show only the fields that apply to the chosen card type, and untick the rest so
+// the form cannot post a staff field on a student design (the server drops those too).
+function filterDesignFields(cardType) {
+    document.querySelectorAll('#modalFieldList label[data-for]').forEach(function (label) {
+        const scope = label.getAttribute('data-for');
+        const applies = (scope === 'both' || scope === cardType);
+        label.classList.toggle('hidden', !applies);
+        if (!applies) {
+            const box = label.querySelector('input[type=checkbox]');
+            if (box) box.checked = false;
+        }
+    });
 }
 
 // Update modal dimension defaults based on orientation
@@ -1141,7 +1160,9 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // 2. Initial counts
+    // 2. Initial field scope and counts
+    const typeSelect = document.querySelector('#newTemplateModal select[name=card_type]');
+    if (typeSelect) filterDesignFields(typeSelect.value);
     updateSelectedCount();
     updateSelectedStaffCount();
 });
@@ -1283,46 +1304,75 @@ function submitGenerateForm(formId, outputType, autoImages) {
     return true;
 }
 
-// Open Single Card Fullscreen Preview from Row Button Data Attributes
+// Open the fullscreen row preview from the card payload the server built.
+//
+// This used to read eight data- attributes and substitute a literal for each one it
+// did not find — "ADM-001", "101", "O+", "9876543210" — so a student with no phone on
+// file was previewed with somebody else's number. There is one payload now, the same
+// one the printed sheet renders, and a field that is absent from it is absent here.
 function previewCardFromBtn(btn) {
-    const type = btn.getAttribute('data-type') || 'student';
-    const name = btn.getAttribute('data-name') || 'Name';
-    const subinfo = btn.getAttribute('data-subinfo') || '';
-    const adm = btn.getAttribute('data-adm') || 'ADM-001';
-    const roll = btn.getAttribute('data-roll') || '101';
-    const blood = btn.getAttribute('data-blood') || 'O+';
-    const phone = btn.getAttribute('data-phone') || '9876543210';
-    const photo = btn.getAttribute('data-photo') || '';
-
-    document.getElementById('pvchName').textContent = name;
-    document.getElementById('pvchSubinfo').innerHTML = subinfo;
-    document.getElementById('pvchAdm').textContent = adm;
-    document.getElementById('pvchRoll').textContent = roll;
-    document.getElementById('pvchBlood').textContent = blood;
-    document.getElementById('pvchPhone').textContent = phone;
-
-    const photoWrap = document.getElementById('pvchPhotoWrap');
-    if (photoWrap) {
-        if (photo) {
-            photoWrap.innerHTML = '<img src="' + photo + '" class="w-full h-full object-cover">';
-        } else {
-            const initial = (name.trim()[0] || 'S').toUpperCase();
-            photoWrap.innerHTML = '<span class="text-2xl font-bold text-slate-400">' + initial + '</span>';
-        }
+    var type = btn.getAttribute('data-type') || 'student';
+    var card;
+    try {
+        card = JSON.parse(btn.getAttribute('data-card') || '{}');
+    } catch (e) {
+        card = {};
     }
 
-    if (type === 'staff') {
-        document.getElementById('pvchCardSubtitle').textContent = 'FACULTY & STAFF ID';
-        document.getElementById('pvchTopBand').style.background = '#0f172a';
-        document.getElementById('pvchSubinfo').className = 'text-[10px] text-emerald-600 font-semibold';
-        document.getElementById('pvchAdmLabel').textContent = 'Staff ID:';
-        document.getElementById('pvchRollLabel').textContent = 'Department:';
-    } else {
-        document.getElementById('pvchCardSubtitle').textContent = 'STUDENT IDENTITY CARD';
-        document.getElementById('pvchTopBand').style.background = '#1e40af';
-        document.getElementById('pvchSubinfo').className = 'text-[10px] text-blue-600 font-semibold';
-        document.getElementById('pvchAdmLabel').textContent = 'Admission No:';
-        document.getElementById('pvchRollLabel').textContent = 'Roll No:';
+    var accent = type === 'staff' ? '#0f172a' : '#1e40af';
+
+    document.getElementById('pvchName').textContent = card.name || 'No name on record';
+    var sub = document.getElementById('pvchSubinfo');
+    sub.textContent = card.subtitle || '';
+    sub.className = 'text-[10px] font-semibold ' + (type === 'staff' ? 'text-emerald-600' : 'text-blue-600');
+
+    document.getElementById('pvchCardSubtitle').textContent =
+        type === 'staff' ? 'STAFF IDENTITY CARD' : 'STUDENT IDENTITY CARD';
+    document.getElementById('pvchTopBand').style.background = accent;
+
+    var rows = document.getElementById('pvchRows');
+    rows.innerHTML = '';
+    (card.rows || []).forEach(function (row) {
+        var line = document.createElement('div');
+        line.className = 'flex justify-between gap-2';
+
+        var label = document.createElement('span');
+        label.className = 'text-slate-400';
+        label.textContent = row.label + ':';
+
+        var value = document.createElement('span');
+        value.className = 'font-bold text-right ' + (row.accent ? 'text-rose-600' : 'text-slate-800')
+            + (row.mono ? ' font-mono' : '');
+        value.textContent = row.value;
+
+        line.appendChild(label);
+        line.appendChild(value);
+        rows.appendChild(line);
+    });
+    if (!rows.children.length) {
+        var none = document.createElement('div');
+        none.className = 'text-slate-400 italic';
+        none.textContent = 'This design prints no detail rows for this record.';
+        rows.appendChild(none);
+    }
+
+    var barcode = document.getElementById('pvchBarcode');
+    barcode.textContent = card.barcode ? card.barcode.text : '';
+
+    var photoWrap = document.getElementById('pvchPhotoWrap');
+    if (photoWrap) {
+        photoWrap.innerHTML = '';
+        if (card.photo) {
+            var img = document.createElement('img');
+            img.src = card.photo;
+            img.className = 'w-full h-full object-cover';
+            photoWrap.appendChild(img);
+        } else {
+            var initial = document.createElement('span');
+            initial.className = 'text-2xl font-bold text-slate-400';
+            initial.textContent = card.initial || '?';
+            photoWrap.appendChild(initial);
+        }
     }
 
     openModal('singleCardPreviewModal');

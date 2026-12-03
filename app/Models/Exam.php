@@ -10,6 +10,25 @@ class Exam extends Model
     use HasFactory;
     protected $guarded = [];
 
+    /**
+     * The values `exams.type` is allowed to hold, as value => label.
+     *
+     * This is a label on the exam, not a reference to `exam_types` — that table is the
+     * paper-component scheme (Theory, Practical, Viva), and the only thing pointing at it
+     * is osm_sessions.exam_type_id. The two were confused: the Add Exam form wrote these
+     * values from a hardcoded dropdown while the Type filter on Manage Exams offered
+     * `exam_types` names, so six of its seven options could never match a single exam and
+     * the seventh ('Periodic Test') only matched because the two lists happened to share
+     * a string. Both screens now read this list, so they cannot drift apart again.
+     */
+    public const TYPES = [
+        'Term Exam' => 'Term Examination (Summative)',
+        'Periodic Test' => 'Periodic Unit Test (Formative)',
+        'Pre-Board' => 'Pre-Board Examination',
+        'Final Exam' => 'Final Annual Examination',
+        'Remedial' => 'Remedial Assessment',
+    ];
+
     protected $casts = [
         'class_ids' => 'array',
         'is_published' => 'boolean',

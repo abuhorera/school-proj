@@ -9,9 +9,10 @@ class ExampleTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_root_redirects_to_dashboard()
+    public function test_root_shows_public_website()
     {
-        $this->get('/')->assertRedirect(route('dashboard'));
+        $this->get('/')->assertOk()->assertSee('Welcome to IDPS');
+        $this->get('/site')->assertRedirect('/');
     }
 
     public function test_login_page_renders()

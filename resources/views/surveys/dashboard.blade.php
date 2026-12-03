@@ -75,7 +75,7 @@
                 <div class="card border-0 shadow-sm h-100" style="border-radius: 10px; background: #eff6ff;">
                     <div class="card-body p-3">
                         <div class="text-primary small font-weight-bold text-uppercase" style="font-size: 11px;">Avg Response Rate</div>
-                        <div class="h3 font-weight-bold text-primary my-1">{{ $stats['avg_response_rate'] }}%</div>
+                        <div class="h3 font-weight-bold text-primary my-1">{{ $stats['avg_response_rate'] !== null ? $stats['avg_response_rate'] . '%' : '—' }}</div>
                         <div class="small text-muted">Audience engagement</div>
                     </div>
                 </div>

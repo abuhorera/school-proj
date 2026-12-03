@@ -29,7 +29,8 @@ class SurveyController extends Controller
         $openFeedbackCount = FeedbackTriageItem::whereIn('status', ['New', 'In progress'])->count();
 
         $allPublished = Survey::where('status', 'published')->get();
-        $avgResponseRate = 86;
+        // Null rather than a stand-in 86%: no published survey means no response rate.
+        $avgResponseRate = null;
         if ($allPublished->isNotEmpty()) {
             $rates = $allPublished->map(fn($s) => $s->response_rate);
             $avgResponseRate = round($rates->avg());

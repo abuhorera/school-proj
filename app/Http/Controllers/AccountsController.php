@@ -22,32 +22,26 @@ class AccountsController extends Controller
     {
         $school = School::first();
 
-        // 1. Stats
-        $today = Carbon::today()->format('Y-m-d');
-        $startOfMonth = Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endOfMonth = Carbon::now()->endOfMonth()->format('Y-m-d');
+        // 1. Stats. Every figure on this page comes from AccountsMetrics, so the KPI cards
+        // and the twelve-month chart below them count the same things the same way.
+        $metrics = app(\App\Services\AccountsMetrics::class);
 
-        // Today collection (Fee payments + Incomes today)
-        // Receipts posted to Accounts are already in the incomes; only unposted (older) ones are added.
-        $todayFees = FeePayment::whereNull('accounts_posted_at')->whereDate('payment_date', $today)->sum('amount_paid');
-        $todayIncomes = Income::whereDate('date', $today)->sum('amount');
-        $todayCollection = $todayFees + $todayIncomes;
+        $todayCollection = $metrics->todayCollection();
 
-        // This Month Income (Fees + other income)
-        $monthFees = FeePayment::whereNull('accounts_posted_at')->whereBetween('payment_date', [$startOfMonth, $endOfMonth])->sum('amount_paid')
-            + Income::where('source_type', 'fee_payment')->whereBetween('date', [$startOfMonth, $endOfMonth])->sum('amount');
-        $monthOtherIncome = Income::whereNull('source_type')->whereBetween('date', [$startOfMonth, $endOfMonth])->sum('amount');
-        $monthIncome = $monthFees + $monthOtherIncome;
+        $month = $metrics->monthToDate();
+        $monthIncome = $month['income'];
+        $monthFees = $month['fees'];
+        $monthOtherIncome = $month['other'];
+        $monthExpense = $month['expense'];
 
-        // This Month Expense
-        $monthExpense = Expense::whereBetween('date', [$startOfMonth, $endOfMonth])->sum('amount');
-
-        // Total Cash & Bank live ledger balance
-        $totalBank = BankAccount::sum('current_balance');
-        $pettyCash = 45000.00;
-        // Fee cash taken at the counter and not yet banked is still money the school holds.
-        $feeCashToBank = max(0.0, app(\App\Services\Fees\BankDepositService::class)->cashToBank());
-        $totalCashAndBank = $totalBank + $pettyCash + $feeCashToBank;
+        // Total Cash & Bank live ledger balance. Petty cash comes from config and is zero
+        // unless a school sets it: it used to be a hard-coded ₹45,000 added in here, which
+        // overstated the school's cash by that much.
+        $cash = $metrics->cashPosition();
+        $totalBank = $cash['bank'];
+        $pettyCash = $cash['petty_cash'];
+        $feeCashToBank = $cash['fee_cash_to_bank'];
+        $totalCashAndBank = $cash['total'];
 
         // 2. Recent Vouchers (Combines Fee receipts, Other Incomes, and Expenses)
         $recentIncomes = Income::with('incomeHead')->orderBy('date', 'desc')->limit(6)->get()->map(function ($item) {
@@ -57,6 +51,7 @@ class AccountsController extends Controller
                 'particular' => $item->name,
                 'head' => $item->incomeHead->name ?? 'General Income',
                 'date' => Carbon::parse($item->date)->format('d M Y'),
+                'sort_date' => Carbon::parse($item->date)->toDateString(),
                 'amount' => $item->amount,
                 'is_debit' => false,
             ];
@@ -69,34 +64,51 @@ class AccountsController extends Controller
                 'particular' => $item->name ?? $item->title,
                 'head' => $item->expenseHead->name ?? $item->category ?? 'General Expense',
                 'date' => Carbon::parse($item->date)->format('d M Y'),
+                'sort_date' => Carbon::parse($item->date)->toDateString(),
                 'amount' => $item->amount,
                 'is_debit' => true,
             ];
         });
 
-        $recentFees = FeePayment::with('student')->whereNull('accounts_posted_at')->orderBy('payment_date', 'desc')->limit(6)->get()->map(function ($item) {
-            return (object)[
-                'type' => 'Fee Receipt',
-                'voucher' => $item->invoice_no,
-                'particular' => 'Tuition & Academic Fees - ' . ($item->student ? ($item->student->first_name . ' ' . $item->student->last_name) : 'Student'),
-                'head' => 'Tuition Fee Head',
-                'date' => Carbon::parse($item->payment_date)->format('d M Y'),
-                'amount' => $item->amount_paid,
-                'is_debit' => false,
-            ];
-        });
+        $recentFees = FeePayment::with(['student', 'items.allocation.feeMaster.feeType.feeGroup'])
+            ->whereNull('accounts_posted_at')->orderBy('payment_date', 'desc')->limit(6)->get()
+            ->map(function ($item) {
+                // The head is what the receipt actually paid for. Every fee receipt used to
+                // be labelled "Tuition Fee Head" and "Tuition & Academic Fees" whatever it
+                // covered, so a transport or exam receipt was filed under tuition.
+                $groups = $item->fee_group_names;
+                $who = $item->student ? trim($item->student->first_name . ' ' . $item->student->last_name) : 'Student';
 
+                return (object) [
+                    'type' => 'Fee Receipt',
+                    'voucher' => $item->invoice_no,
+                    'particular' => ($groups ?: 'Fees') . ' \u2014 ' . $who,
+                    'head' => $groups ?: 'Fees',
+                    'date' => Carbon::parse($item->payment_date)->format('d M Y'),
+                    'sort_date' => Carbon::parse($item->payment_date)->toDateString(),
+                    'amount' => $item->amount_paid,
+                    'is_debit' => false,
+                ];
+            });
+
+        // Sorted on the raw date, not on a re-parse of the "d M Y" string built for display.
         $recentVouchers = $recentIncomes->concat($recentExpenses)->concat($recentFees)
-            ->sortByDesc(function ($v) {
-                return strtotime($v->date);
-            })->values()->take(10);
+            ->sortByDesc('sort_date')
+            ->values()
+            ->take(10);
 
         // Bank Accounts Summary
         $bankAccounts = BankAccount::all();
 
+        // The twelve-month chart and the annual totals used to be literal arrays in the
+        // Blade template, under a comment reading "Simulated Responsive Bars".
+        $monthlySeries = $metrics->monthlySeries(12);
+        $annual = $metrics->annual();
+
         return view('accounts.dashboard', compact(
-            'school', 'todayCollection', 'monthIncome', 'monthExpense', 'totalCashAndBank', 
-            'recentVouchers', 'bankAccounts', 'monthFees', 'monthOtherIncome'
+            'school', 'todayCollection', 'monthIncome', 'monthExpense', 'totalCashAndBank',
+            'recentVouchers', 'bankAccounts', 'monthFees', 'monthOtherIncome',
+            'monthlySeries', 'annual', 'pettyCash', 'totalBank', 'feeCashToBank'
         ));
     }
 

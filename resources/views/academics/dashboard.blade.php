@@ -65,7 +65,7 @@
             </div>
             <div class="mt-2 flex items-baseline space-x-1">
                 <span class="text-2xl font-bold text-slate-800">{{ $totalStudents }}</span>
-                <span class="text-[10px] text-slate-400">enrolled</span>
+                <span class="text-[10px] text-slate-400">enrolled{{ $viewedSession ? ' ' . $viewedSession->name : '' }}</span>
             </div>
             <a href="{{ route('students.index') }}" class="mt-2 text-[11px] font-medium text-amber-600 hover:text-amber-800 flex items-center space-x-1">
                 <span>Directory</span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
@@ -80,8 +80,10 @@
                 </span>
             </div>
             <div class="mt-2 flex items-baseline space-x-1">
-                <span class="text-2xl font-bold text-slate-800">{{ $totalTimeSlots }}</span>
-                <span class="text-[10px] text-slate-400">time slots</span>
+                <span class="text-2xl font-bold text-slate-800">{{ $totalPeriods }}</span>
+                <span class="text-[10px] text-slate-400">
+                    teaching{{ $totalBreaks ? ' + ' . $totalBreaks . ' ' . Str::plural('break', $totalBreaks) : '' }}
+                </span>
             </div>
             <a href="{{ route('academics.time-slots') }}" class="mt-2 text-[11px] font-medium text-purple-600 hover:text-purple-800 flex items-center space-x-1">
                 <span>Periods</span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
@@ -137,6 +139,7 @@
                                 <th class="p-3.5">Class Name</th>
                                 <th class="p-3.5">Sections</th>
                                 <th class="p-3.5">Class Coordinator</th>
+                                <th class="p-3.5 text-center">Subjects</th>
                                 <th class="p-3.5 text-center">Enrolled</th>
                                 <th class="p-3.5 text-right">Actions</th>
                             </tr>
@@ -174,8 +177,13 @@
                                         @endif
                                     </td>
                                     <td class="p-3.5 text-center">
+                                        <span class="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full text-[11px]">
+                                            {{ $cls->subject_count }}
+                                        </span>
+                                    </td>
+                                    <td class="p-3.5 text-center">
                                         <span class="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full text-[11px]">
-                                            {{ $cls->students_count }}
+                                            {{ $cls->enrolled_count }}
                                         </span>
                                     </td>
                                     <td class="p-3.5 text-right">
@@ -194,7 +202,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="p-6 text-center text-slate-400">
+                                    <td colspan="6" class="p-6 text-center text-slate-400">
                                         No classes configured yet. Click "Add Class" to get started.
                                     </td>
                                 </tr>
@@ -202,6 +210,14 @@
                         </tbody>
                     </table>
                 </div>
+                @if($classes->count() > 8)
+                    <div class="px-4 py-2.5 border-t border-slate-100 bg-slate-50/60 text-[11px] text-slate-500 flex items-center justify-between">
+                        <span>Showing 8 of {{ $classes->count() }} classes</span>
+                        <a href="{{ route('academics.classes') }}" class="font-semibold text-indigo-600 hover:text-indigo-800">
+                            See all {{ $classes->count() }} &rarr;
+                        </a>
+                    </div>
+                @endif
             </div>
 
             <!-- Today's Timetable Schedule Snapshot -->
@@ -210,9 +226,14 @@
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 flex items-center space-x-2">
                             <i class="fa-regular fa-clock text-rose-600"></i>
-                            <span>Today's Academic Schedule Snapshot ({{ date('l') }})</span>
+                            <span>Today's Academic Schedule ({{ $todayName }})</span>
                         </h3>
-                        <p class="text-xs text-slate-500">Live timetable allocation across classrooms and teachers</p>
+                        <p class="text-xs text-slate-500">
+                            Timetable allocation for {{ $todayName }}, in period order
+                            @if($totalTimetableEntries)
+                                &middot; {{ $totalTimetableEntries }} {{ Str::plural('slot', $totalTimetableEntries) }} scheduled across the week
+                            @endif
+                        </p>
                     </div>
                     <a href="{{ route('academics.timetable') }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
                         Open Full Timetable Grid &rarr;
@@ -225,19 +246,26 @@
                                 <span class="font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">{{ $item->timeSlot->name ?? 'Period' }}</span>
                                 <span class="text-slate-400">{{ $item->timeSlot ? date('h:i A', strtotime($item->timeSlot->start_time)) : '' }}</span>
                             </div>
-                            <div class="font-bold text-slate-800 text-xs">{{ $item->subject->name ?? 'Subject' }}</div>
+                            <div class="font-bold text-slate-800 text-xs">{{ $item->subject->name ?? '—' }}</div>
                             <div class="text-[11px] text-slate-600 mt-1 flex items-center justify-between">
-                                <span>{{ $item->schoolClass->name ?? '' }} - Sec {{ $item->section->name ?? '' }}</span>
-                                <span class="text-slate-400">Room {{ $item->room_number ?? '101' }}</span>
+                                <span>{{ $item->schoolClass->name ?? '' }}{{ $item->section ? ' - Sec ' . $item->section->name : '' }}</span>
+                                {{-- No room is shown when none is recorded; this used to print "Room 101" for every unroomed lesson. --}}
+                                @if($item->room_number)
+                                    <span class="text-slate-400">Room {{ $item->room_number }}</span>
+                                @endif
                             </div>
-                            <div class="text-[10px] text-indigo-600 font-medium mt-1">
+                            <div class="text-[10px] font-medium mt-1 {{ $item->teacher ? 'text-indigo-600' : 'text-amber-600' }}">
                                 <i class="fa-solid fa-chalkboard-user mr-1"></i>
-                                {{ $item->teacher ? $item->teacher->first_name . ' ' . $item->teacher->last_name : 'Teacher TBD' }}
+                                {{ $item->teacher ? $item->teacher->first_name . ' ' . $item->teacher->last_name : 'No teacher assigned' }}
                             </div>
                         </div>
                     @empty
                         <div class="col-span-4 text-center py-6 text-xs text-slate-400">
-                            No active timetable slots scheduled for today.
+                            @if($totalTimetableEntries)
+                                Nothing is scheduled for {{ $todayName }}.
+                            @else
+                                No timetable has been built yet.
+                            @endif
                         </div>
                     @endforelse
                 </div>
@@ -292,10 +320,11 @@
                 <div class="flex items-center justify-between mb-4">
                     <div>
                         <h4 class="text-sm font-bold text-slate-800">Teacher Workload</h4>
-                        <p class="text-xs text-slate-500">Subject assignments per faculty</p>
+                        <p class="text-xs text-slate-500">Distinct subjects and weekly periods per teacher</p>
                     </div>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700">
-                        {{ $totalStaff }} Teachers
+                    {{-- Teaching staff, not total staff: the badge used to label every staff member a teacher. --}}
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700" title="Active staff holding a subject assignment, of {{ $totalStaff }} active staff">
+                        {{ $teachingStaffCount }} / {{ $totalStaff }} teaching
                     </span>
                 </div>
 
@@ -312,14 +341,20 @@
                                 </div>
                             </div>
                             <div class="text-right">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $tw->subjects_count > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600' }}">
-                                    {{ $tw->subjects_count }} {{ Str::plural('Subject', $tw->subjects_count) }}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                    {{ $tw->subjects_count }} {{ Str::plural('subject', $tw->subjects_count) }}
                                 </span>
+                                <div class="text-[10px] text-slate-400 mt-0.5">
+                                    {{ $tw->assignments_count }} {{ Str::plural('class', $tw->assignments_count) }}
+                                    @if($tw->periods_count)
+                                        &middot; {{ $tw->periods_count }} {{ Str::plural('period', $tw->periods_count) }}/wk
+                                    @endif
+                                </div>
                             </div>
                         </div>
                     @empty
                         <div class="text-center py-4 text-xs text-slate-400">
-                            No faculty workload recorded yet.
+                            No subject teachers assigned yet.
                         </div>
                     @endforelse
                 </div>
@@ -348,12 +383,61 @@
                 @else
                     <div class="text-xs text-slate-400">No active session designated.</div>
                 @endif
+
+                {{-- Enrolment figures above are counted in the session selected here. --}}
+                @if($sessions->count() > 1)
+                    <form method="GET" action="{{ route('academics.dashboard') }}" class="mt-3">
+                        <label for="session_id" class="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                            Count enrolment in
+                        </label>
+                        <div class="flex items-center space-x-2">
+                            <select name="session_id" id="session_id" onchange="this.form.submit()"
+                                    class="flex-1 text-xs rounded-lg border border-slate-300 p-2 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                                @foreach($sessions as $s)
+                                    <option value="{{ $s->id }}" @selected($viewedSession && $viewedSession->id === $s->id)>
+                                        {{ $s->name }}@if($s->is_current) (current)@endif
+                                    </option>
+                                @endforeach
+                            </select>
+                            <noscript>
+                                <button type="submit" class="px-2.5 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-lg">Go</button>
+                            </noscript>
+                        </div>
+                    </form>
+                    @unless($isCurrentSessionView)
+                        <div class="mt-2 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                            <i class="fa-solid fa-circle-info mr-1"></i>
+                            Showing enrolment for a past session, not the current one.
+                        </div>
+                    @endunless
+                @endif
+
                 <div class="mt-3 text-right">
                     <a href="{{ route('academics.sessions') }}" class="text-xs font-medium text-slate-600 hover:text-slate-900">
                         Manage Academic Sessions &rarr;
                     </a>
                 </div>
             </div>
+
+            <!-- Setup Gaps: real row counts, only what is actually missing -->
+            @if(count($setupGaps))
+                <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
+                    <div class="flex items-center space-x-2 text-xs font-bold text-slate-800 mb-3">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
+                        <span>Needs Attention</span>
+                    </div>
+                    <div class="space-y-2">
+                        @foreach($setupGaps as $gap)
+                            <a href="{{ route($gap['route']) }}" class="flex items-center justify-between p-2.5 bg-amber-50/60 hover:bg-amber-50 rounded-lg border border-amber-100 transition">
+                                <span class="text-xs text-slate-700">{{ $gap['label'] }}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-900">
+                                    {{ $gap['count'] }}
+                                </span>
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
         </div>
     </div>

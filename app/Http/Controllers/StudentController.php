@@ -46,6 +46,7 @@ class StudentController extends Controller
         $boysCount = Student::where('gender', 'male')->count();
         $girlsCount = Student::where('gender', 'female')->count();
         $sessionTotal = $totalStudents;
+        $currentSessionName = \App\Models\AcademicSession::currentName();
 
         // Class-wise strength
         $classes = SchoolClass::withCount('enrollments')->get();
@@ -54,9 +55,15 @@ class StudentController extends Controller
         $recentStudents = Student::with(['latestEnrollment.schoolClass', 'latestEnrollment.section'])
             ->orderBy('id', 'desc')->take(6)->get();
 
+        // Share of students actually allocated to a house, for the "House Mentor Sync"
+        // line that used to read a flat "100% Assigned".
+        $housedCount = Student::where('status', 'active')->whereNotNull('house_id')->count();
+        $housedPercent = $activeStudents > 0 ? (int) round(($housedCount / $activeStudents) * 100) : null;
+
         return view('students.dashboard', compact(
-            'school', 'totalStudents', 'activeStudents', 'boysCount', 'girlsCount', 
-            'sessionTotal', 'classes', 'houses', 'categories', 'recentStudents'
+            'school', 'totalStudents', 'activeStudents', 'boysCount', 'girlsCount',
+            'sessionTotal', 'classes', 'houses', 'categories', 'recentStudents',
+            'currentSessionName', 'housedCount', 'housedPercent'
         ));
     }
 

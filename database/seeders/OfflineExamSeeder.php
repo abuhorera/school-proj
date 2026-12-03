@@ -8,6 +8,7 @@ use App\Models\Grade;
 use App\Models\Exam;
 use App\Models\ExamSchedule;
 use App\Models\ExamMark;
+use App\Models\CocurricularArea;
 use App\Models\CocurricularGrade;
 use App\Models\UploadedMarksheet;
 use App\Models\StudentExamRemark;
@@ -184,13 +185,16 @@ class OfflineExamSeeder extends Seeder
             }
         }
 
-        // 5. Cocurricular Grades
-        $cocurricularAreas = [
-            'Work Education (Cookery, Gardening)',
-            'Art Education (Drawing & Sketching)',
-            'Health & Physical Education (Sports)',
-            'Discipline & Moral Ethics',
-        ];
+        // 5. Cocurricular Grades, against the areas the school lists in cocurricular_areas.
+        // This used to be a second copy of the hardcoded list the controller carried, so
+        // the two could disagree about which areas exist.
+        CocurricularArea::seedDefaults($schoolId);
+
+        $cocurricularAreas = CocurricularArea::where('school_id', $schoolId)
+            ->active()
+            ->orderBy('sort_order')
+            ->pluck('name')
+            ->all();
 
         if ($midterm) {
             foreach ($students->take(8) as $stu) {

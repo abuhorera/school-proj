@@ -34,14 +34,18 @@
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between hover:border-blue-300 transition">
             <div class="flex items-center justify-between">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Students</span>
-                <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">+12%</span>
+                @if($studentGrowth !== null)
+                    <span class="text-[10px] font-bold {{ $studentGrowth >= 0 ? 'text-emerald-600 bg-emerald-50' : 'text-rose-600 bg-rose-50' }} px-1.5 py-0.5 rounded"
+                          title="Change over the last 30 days">{{ $studentGrowth >= 0 ? '+' : '' }}{{ $studentGrowth }}%</span>
+                @endif
             </div>
             <div class="my-2">
-                <div class="text-2xl font-black text-slate-900 leading-none">248</div>
-                <div class="text-[10px] text-slate-500 mt-1">This Session</div>
+                <div class="text-2xl font-black text-slate-900 leading-none">{{ number_format($totalStudents) }}</div>
+                <div class="text-[10px] text-slate-500 mt-1">Active {{ \Illuminate\Support\Str::plural('student', $totalStudents) }}</div>
             </div>
+            {{-- The bar shows seats filled; with no capacity set there is nothing to show. --}}
             <div class="w-full bg-slate-100 h-1 rounded-full overflow-hidden">
-                <div class="bg-blue-600 h-full rounded-full" style="width: 78%"></div>
+                <div class="bg-blue-600 h-full rounded-full" style="width: {{ min(100, $capacityPercent ?? 0) }}%"></div>
             </div>
         </div>
 
@@ -49,14 +53,17 @@
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between hover:border-blue-300 transition">
             <div class="flex items-center justify-between">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Staff</span>
-                <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">+2%</span>
+                @if($leavesToday > 0)
+                    <span class="text-[10px] font-bold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded">{{ $leavesToday }} on leave</span>
+                @endif
             </div>
             <div class="my-2">
-                <div class="text-2xl font-black text-slate-900 leading-none">{{ $totalStaff }}</div>
-                <div class="text-[10px] text-slate-500 mt-1">Teaching & Admin</div>
+                <div class="text-2xl font-black text-slate-900 leading-none">{{ number_format($totalStaff) }}</div>
+                <div class="text-[10px] text-slate-500 mt-1">Teaching &amp; Admin</div>
             </div>
+            {{-- Proportion at work today. --}}
             <div class="w-full bg-slate-100 h-1 rounded-full overflow-hidden">
-                <div class="bg-indigo-600 h-full rounded-full" style="width: 90%"></div>
+                <div class="bg-indigo-600 h-full rounded-full" style="width: {{ $totalStaff > 0 ? round((($totalStaff - $leavesToday) / $totalStaff) * 100) : 0 }}%"></div>
             </div>
         </div>
 
@@ -71,12 +78,19 @@
             </div>
             <div class="my-2">
                 <div class="text-sm font-black text-slate-800 leading-tight">
-                    {{ $todayAttendanceCount > 0 ? $attendanceRate . '%' : 'Not marked yet' }}
+                    {{ $attendanceRate !== null ? $attendanceRate . '%' : 'Not marked yet' }}
                 </div>
-                <div class="text-[10px] text-slate-500 mt-1">Today's Register</div>
+                <div class="text-[10px] text-slate-500 mt-1">
+                    @if($attendanceRate !== null)
+                        {{ number_format($attendancePresent) }} of {{ number_format($attendanceMarked) }} present
+                    @else
+                        Today's Register
+                    @endif
+                </div>
             </div>
+            {{-- Empty when nothing is marked: a bar at 40% used to imply a rate nobody recorded. --}}
             <div class="w-full bg-slate-100 h-1 rounded-full overflow-hidden">
-                <div class="bg-amber-500 h-full rounded-full" style="width: {{ $attendanceRate > 0 ? $attendanceRate : 40 }}%"></div>
+                <div class="bg-amber-500 h-full rounded-full" style="width: {{ $attendanceRate ?? 0 }}%"></div>
             </div>
         </div>
 
@@ -88,10 +102,18 @@
             </div>
             <div class="my-2">
                 <div class="text-xl font-black text-emerald-600 leading-none">₹{{ number_format($collectedToday, 0) }}</div>
-                <div class="text-[10px] text-slate-500 mt-1">Realtime Counter</div>
+                <div class="text-[10px] text-slate-500 mt-1">
+                    @if($collectedToday > $feeCollectedToday)
+                        incl. ₹{{ number_format($collectedToday - $feeCollectedToday, 0) }} held as credit
+                    @else
+                        Realtime Counter
+                    @endif
+                </div>
             </div>
+            {{-- Today against the best day in the last fortnight. --}}
+            @php $peak = max(array_column($financialTrend, 'amount') ?: [0]); @endphp
             <div class="w-full bg-slate-100 h-1 rounded-full overflow-hidden">
-                <div class="bg-emerald-500 h-full rounded-full" style="width: 60%"></div>
+                <div class="bg-emerald-500 h-full rounded-full" style="width: {{ $peak > 0 ? round(min(100, ($collectedToday / $peak) * 100)) : 0 }}%"></div>
             </div>
         </div>
 
@@ -102,11 +124,13 @@
                 <span class="text-[9px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded">CRITICAL</span>
             </div>
             <div class="my-2">
-                <div class="text-lg font-black text-rose-700 leading-none">₹4,999,399</div>
+                <div class="text-lg font-black text-rose-700 leading-none">₹{{ number_format($feesDue, 0) }}</div>
                 <div class="text-[10px] text-rose-600/80 mt-1">All Academic Years</div>
             </div>
+            {{-- Share of everything ever charged that is still owed. --}}
+            @php $charged = $feesDue + $collectedToday; @endphp
             <div class="w-full bg-rose-200 h-1 rounded-full overflow-hidden">
-                <div class="bg-rose-600 h-full rounded-full" style="width: 85%"></div>
+                <div class="bg-rose-600 h-full rounded-full" style="width: {{ $charged > 0 ? round(min(100, ($feesDue / $charged) * 100)) : 0 }}%"></div>
             </div>
         </div>
 
@@ -114,14 +138,19 @@
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between hover:border-blue-300 transition">
             <div class="flex items-center justify-between">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Net Income</span>
-                <span class="text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">8%</span>
+                <span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">{{ now()->format('M') }}</span>
             </div>
             <div class="my-2">
-                <div class="text-xl font-black text-slate-900 leading-none">₹0</div>
-                <div class="text-[10px] text-slate-500 mt-1">Current Cycle</div>
+                <div class="text-xl font-black {{ $netIncome < 0 ? 'text-rose-600' : 'text-slate-900' }} leading-none">
+                    {{ $netIncome < 0 ? '-' : '' }}₹{{ number_format(abs($netIncome), 0) }}
+                </div>
+                <div class="text-[10px] text-slate-500 mt-1">
+                    ₹{{ number_format($monthIncome, 0) }} in · ₹{{ number_format($monthExpense, 0) }} out
+                </div>
             </div>
+            {{-- Expenses as a share of income this month. --}}
             <div class="w-full bg-slate-100 h-1 rounded-full overflow-hidden">
-                <div class="bg-blue-600 h-full rounded-full" style="width: 30%"></div>
+                <div class="bg-blue-600 h-full rounded-full" style="width: {{ $monthIncome > 0 ? round(min(100, ($monthExpense / $monthIncome) * 100)) : 0 }}%"></div>
             </div>
         </div>
 
@@ -129,14 +158,16 @@
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between hover:border-blue-300 transition">
             <div class="flex items-center justify-between">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Leaves Today</span>
-                <span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">2 Pending</span>
+                @if($leavesPending > 0)
+                    <span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">{{ $leavesPending }} pending</span>
+                @endif
             </div>
             <div class="my-2">
-                <div class="text-2xl font-black text-slate-900 leading-none">0</div>
+                <div class="text-2xl font-black text-slate-900 leading-none">{{ number_format($leavesToday) }}</div>
                 <div class="text-[10px] text-slate-500 mt-1">Staff on Leave</div>
             </div>
             <div class="w-full bg-slate-100 h-1 rounded-full overflow-hidden">
-                <div class="bg-purple-500 h-full rounded-full" style="width: 20%"></div>
+                <div class="bg-purple-500 h-full rounded-full" style="width: {{ $totalStaff > 0 ? round(min(100, ($leavesToday / $totalStaff) * 100)) : 0 }}%"></div>
             </div>
         </div>
 
@@ -144,14 +175,21 @@
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between hover:border-blue-300 transition">
             <div class="flex items-center justify-between">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Capacity</span>
-                <span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">248/1000</span>
+                @if($capacitySeats !== null)
+                    <span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">{{ number_format($capacityUsed) }}/{{ number_format($capacitySeats) }}</span>
+                @endif
             </div>
             <div class="my-2">
-                <div class="text-2xl font-black text-slate-900 leading-none">2%</div>
-                <div class="text-[10px] text-slate-500 mt-1">Campus Desks</div>
+                {{-- Seats are the sum of the sections' capacities, not a round number. --}}
+                <div class="text-2xl font-black text-slate-900 leading-none">
+                    {{ $capacityPercent !== null ? $capacityPercent . '%' : '—' }}
+                </div>
+                <div class="text-[10px] text-slate-500 mt-1">
+                    {{ $capacitySeats !== null ? 'Campus Desks' : 'No section capacity set' }}
+                </div>
             </div>
             <div class="w-full bg-slate-100 h-1 rounded-full overflow-hidden">
-                <div class="bg-cyan-600 h-full rounded-full" style="width: 25%"></div>
+                <div class="bg-cyan-600 h-full rounded-full" style="width: {{ min(100, $capacityPercent ?? 0) }}%"></div>
             </div>
         </div>
     </div>
@@ -211,15 +249,15 @@
 
                 <!-- Prompt Chips -->
                 <div class="space-y-2 mt-4">
-                    <button onclick="askAi('Today attendance summary')" class="w-full text-left bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 p-2.5 rounded-xl text-xs text-slate-200 flex items-center justify-between transition">
+                    <button onclick="askAi('attendance')" class="w-full text-left bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 p-2.5 rounded-xl text-xs text-slate-200 flex items-center justify-between transition">
                         <span>Today's attendance summary</span>
                         <span class="text-[10px] bg-blue-600/40 text-blue-300 font-semibold px-2 py-0.5 rounded">Ask AI</span>
                     </button>
-                    <button onclick="askAi('Fee collection this month')" class="w-full text-left bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 p-2.5 rounded-xl text-xs text-slate-200 flex items-center justify-between transition">
+                    <button onclick="askAi('fees')" class="w-full text-left bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 p-2.5 rounded-xl text-xs text-slate-200 flex items-center justify-between transition">
                         <span>Fee collection this month</span>
                         <span class="text-[10px] bg-blue-600/40 text-blue-300 font-semibold px-2 py-0.5 rounded">Ask AI</span>
                     </button>
-                    <button onclick="askAi('Total student enrollment')" class="w-full text-left bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 p-2.5 rounded-xl text-xs text-slate-200 flex items-center justify-between transition">
+                    <button onclick="askAi('enrollment')" class="w-full text-left bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 p-2.5 rounded-xl text-xs text-slate-200 flex items-center justify-between transition">
                         <span>Total student enrollment</span>
                         <span class="text-[10px] bg-blue-600/40 text-blue-300 font-semibold px-2 py-0.5 rounded">Ask AI</span>
                     </button>
@@ -257,11 +295,12 @@
                                 <i class="fa-solid fa-users"></i>
                             </div>
                             <div>
-                                <div class="text-xs font-semibold text-slate-800">Active On Campus</div>
-                                <div class="text-[10px] text-slate-500">Students & staff physically in school</div>
+                                <div class="text-xs font-semibold text-slate-800">Present Today</div>
+                                <div class="text-[10px] text-slate-500">Students marked present on the register</div>
                             </div>
                         </div>
-                        <div class="text-sm font-black text-slate-900">{{ $todayAttendanceCount }}</div>
+                        {{-- Present, not every row on the register: the old count included absentees. --}}
+                        <div class="text-sm font-black text-slate-900">{{ number_format($attendancePresent) }}</div>
                     </div>
 
                     <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -287,7 +326,8 @@
                                 <div class="text-[10px] text-slate-500">Active Gate Passes issued</div>
                             </div>
                         </div>
-                        <div class="text-sm font-black text-purple-700">{{ $gatePasses->count() }}</div>
+                        {{-- A real count; $gatePasses is capped at 5 for the list below it. --}}
+                        <div class="text-sm font-black text-purple-700">{{ number_format($visitorsInside) }}</div>
                     </div>
                 </div>
             </div>
@@ -295,10 +335,23 @@
             <!-- Setup Progress Badge -->
             <div class="mt-4 pt-3 border-t border-slate-100">
                 <div class="flex items-center justify-between text-xs mb-1">
-                    <span class="font-semibold text-slate-700">Setup 75% complete</span>
-                    <span class="text-[10px] text-amber-600 font-bold">Needs attention</span>
+                    <span class="font-semibold text-slate-700">Setup {{ $setup['percent'] }}% complete</span>
+                    @if($setup['done'] < $setup['total'])
+                        <span class="text-[10px] text-amber-600 font-bold">Needs attention</span>
+                    @else
+                        <span class="text-[10px] text-emerald-600 font-bold">All set</span>
+                    @endif
                 </div>
-                <div class="text-[10px] text-slate-500">3 of 4 key integrations configured • Telegram Bot pending</div>
+                <div class="w-full bg-slate-100 h-1 rounded-full overflow-hidden mb-1.5">
+                    <div class="bg-amber-500 h-full rounded-full" style="width: {{ $setup['percent'] }}%"></div>
+                </div>
+                <div class="text-[10px] text-slate-500">
+                    {{ $setup['done'] }} of {{ $setup['total'] }} configured
+                    @php $pending = collect($setup['items'])->reject->done->take(2); @endphp
+                    @if($pending->isNotEmpty())
+                        • next: {{ $pending->pluck('label')->implode(', ') }}
+                    @endif
+                </div>
             </div>
         </div>
 
@@ -490,18 +543,29 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 });
 
-function askAi(query) {
+{{-- Blade comment, not a JS one: notes about the data belong in the source, not in the
+     page served to the browser. The three answers below are computed from the database by
+     DashboardMetrics. They used to be hard-coded strings quoting an attendance rate, a
+     collection total and a student count that stayed on screen whatever the database held. --}}
+const ASSISTANT_ANSWERS = {!! json_encode([
+    'attendance' => ['title' => 'Attendance', 'body' => $assistantAnswers['attendance']],
+    'fees'       => ['title' => 'Fee collection', 'body' => $assistantAnswers['fees']],
+    'enrollment' => ['title' => 'Enrolment', 'body' => $assistantAnswers['enrollment']],
+], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
+
+function askAi(key) {
     const box = document.getElementById('aiResponse');
     const txt = document.getElementById('aiResponseText');
-    box.classList.remove('hidden');
+    const answer = ASSISTANT_ANSWERS[key];
+    if (!answer) { return; }
 
-    if (query.includes('attendance')) {
-        txt.innerHTML = "<strong>Attendance Analysis:</strong> Today's student attendance is recorded across all 13 classes with an active rate of <strong>94.2%</strong>. Nursery and Class 10 reported 100% attendance.";
-    } else if (query.includes('Fee')) {
-        txt.innerHTML = "<strong>Financial Status:</strong> Total collections for active academic session 2026-27 stand at <strong>₹111,000</strong>. Outstanding due fee alert is active for Quarter 2 tuition charges.";
-    } else {
-        txt.innerHTML = "<strong>Enrollment Summary:</strong> Active student strength is <strong>248 students</strong> distributed across Nursery to Class 10. Overall campus capacity utilization is <strong>2%</strong> (target 1,000).";
-    }
+    box.classList.remove('hidden');
+    {{-- textContent, not innerHTML: these strings carry real school data. --}}
+    txt.textContent = '';
+    const label = document.createElement('strong');
+    label.textContent = answer.title + ': ';
+    txt.appendChild(label);
+    txt.appendChild(document.createTextNode(answer.body));
 }
 </script>
 @endsection

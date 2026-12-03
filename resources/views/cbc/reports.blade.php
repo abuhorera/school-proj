@@ -69,13 +69,16 @@
             <div class="flex items-center justify-between">
                 <div>
                     <span class="text-slate-500 text-xs font-semibold uppercase tracking-wider">Mastery Rate</span>
-                    <h3 class="text-2xl font-black text-emerald-600 mt-1">{{ $masteryRate }}%</h3>
+                    {{-- null when no evaluation has been recorded. The controller used to
+                         return 0 here, so an untouched module reported "0%" as though
+                         every child had been assessed and none had met expectations. --}}
+                    <h3 class="text-2xl font-black {{ $masteryRate === null ? 'text-slate-300' : 'text-emerald-600' }} mt-1">{{ $masteryRate === null ? '—' : $masteryRate . '%' }}</h3>
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
                     <i class="fa-solid fa-award"></i>
                 </div>
             </div>
-            <p class="text-[11px] text-emerald-600 font-semibold mt-3">EE + ME Achievement Level</p>
+            <p class="text-[11px] {{ $masteryRate === null ? 'text-slate-400' : 'text-emerald-600' }} font-semibold mt-3">{{ $masteryRate === null ? 'No evaluations recorded yet' : 'EE + ME, across ' . $totalEvaluations . ' evaluation(s)' }}</p>
         </div>
 
         <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs">
@@ -104,11 +107,16 @@
                 <select id="quickStudentSelect" class="bg-white text-slate-800 text-xs font-semibold rounded-lg px-3 py-2 border-0 focus:ring-2 focus:ring-white">
                     <option value="">-- Choose a Student --</option>
                     @foreach($students as $st)
-                    <option value="{{ $st->id }}">{{ $st->first_name }} {{ $st->last_name }} ({{ $st->admission_number ?? 'ID: '.$st->id }})</option>
+                    {{-- `admission_number` is not a column on students; it is `admission_no`,
+                         so every option fell through to the invented "ID: {id}". --}}
+                    <option value="{{ $st->id }}">{{ $st->first_name }} {{ $st->last_name }}{{ $st->admission_no ? ' (' . $st->admission_no . ')' : '' }}</option>
                     @endforeach
                 </select>
+                <button onclick="goToStudentProfile()" class="px-4 py-2 bg-white/15 text-white hover:bg-white/25 font-bold rounded-lg text-xs transition border border-white/30" title="Record core competency observations and the holistic summary">
+                    Record <i class="fa-solid fa-pen ml-1"></i>
+                </button>
                 <button onclick="goToStudentReport()" class="px-4 py-2 bg-white text-indigo-700 hover:bg-indigo-50 font-black rounded-lg text-xs transition shadow-xs">
-                    View Report <i class="fa-solid fa-arrow-right ml-1"></i>
+                    View Card <i class="fa-solid fa-arrow-right ml-1"></i>
                 </button>
             </div>
         </div>
@@ -128,14 +136,27 @@
                     <tr>
                         <th class="py-3 px-4">Class</th>
                         <th class="py-3 px-4">Sections</th>
-                        <th class="py-3 px-4">Enrolled Students</th>
-                        <th class="py-3 px-4">Evaluation Status</th>
+                        <th class="py-3 px-4">Enrolled</th>
+                        <th class="py-3 px-4">Assessments</th>
+                        <th class="py-3 px-4">Evaluation Coverage</th>
                         <th class="py-3 px-4">Competency Mastery</th>
                         <th class="py-3 px-4 text-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700">
                     @forelse($classes as $c)
+                    @php
+                        // Measured per class by CbcAcademicsController::classStats().
+                        //
+                        // This row used to print a green "Ready" badge for every class
+                        // whatever had been recorded, and a mastery bar showing the
+                        // SCHOOL-WIDE rate — or the literal 85% when there was no data —
+                        // labelled as that class's competency mastery.
+                        $stats = $classStats[$c->id] ?? ['assessments' => 0, 'students_scored' => 0, 'evaluations' => 0, 'mastery' => null];
+                        $enrolled = (int) $c->students_count;
+                        $scored = (int) $stats['students_scored'];
+                        $coverage = $enrolled > 0 ? (int) round(($scored / $enrolled) * 100) : null;
+                    @endphp
                     <tr class="hover:bg-slate-50/60 transition">
                         <td class="py-3 px-4 font-bold text-slate-900">{{ $c->name }}</td>
                         <td class="py-3 px-4">
@@ -147,21 +168,38 @@
                                 @endforelse
                             </div>
                         </td>
+                        <td class="py-3 px-4"><span class="font-bold">{{ $enrolled }}</span></td>
                         <td class="py-3 px-4">
-                            <span class="font-bold">{{ $c->students_count }}</span> Students
+                            <span class="{{ $stats['assessments'] > 0 ? 'font-bold text-slate-800' : 'text-slate-400' }}">{{ $stats['assessments'] }}</span>
                         </td>
                         <td class="py-3 px-4">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span> Ready
+                            @if($enrolled === 0)
+                            <span class="text-[10px] text-slate-400 italic">No students enrolled</span>
+                            @elseif($scored === 0)
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                                <span class="w-1.5 h-1.5 rounded-full bg-slate-400 mr-1.5"></span> Not started
                             </span>
+                            @elseif($scored < $enrolled)
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800" title="{{ $stats['evaluations'] }} evaluation(s) recorded">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 mr-1.5"></span> {{ $scored }} of {{ $enrolled }} ({{ $coverage }}%)
+                            </span>
+                            @else
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800" title="{{ $stats['evaluations'] }} evaluation(s) recorded">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span> All {{ $enrolled }} scored
+                            </span>
+                            @endif
                         </td>
                         <td class="py-3 px-4">
+                            @if($stats['mastery'] === null)
+                            <span class="text-[10px] text-slate-400 italic">—</span>
+                            @else
                             <div class="flex items-center space-x-2">
                                 <div class="w-24 bg-slate-100 rounded-full h-2 overflow-hidden">
-                                    <div class="bg-emerald-500 h-2 rounded-full" style="width: {{ $masteryRate > 0 ? $masteryRate : 85 }}%"></div>
+                                    <div class="bg-emerald-500 h-2 rounded-full" style="width: {{ $stats['mastery'] }}%"></div>
                                 </div>
-                                <span class="text-[10px] font-bold text-slate-600">{{ $masteryRate > 0 ? $masteryRate : 85 }}%</span>
+                                <span class="text-[10px] font-bold text-slate-600">{{ $stats['mastery'] }}%</span>
                             </div>
+                            @endif
                         </td>
                         <td class="py-3 px-4 text-right">
                             <a href="{{ route('cbc.assessments', ['class_id' => $c->id]) }}" class="px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-lg text-[11px] transition inline-flex items-center space-x-1">
@@ -172,7 +210,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="p-6 text-center text-slate-400">No classes configured.</td>
+                        <td colspan="7" class="p-6 text-center text-slate-400">No classes configured.</td>
                     </tr>
                     @endforelse
                 </tbody>
@@ -182,13 +220,32 @@
 </div>
 
 <script>
-function goToStudentReport() {
+// Built from the named routes with a placeholder id, so the /school prefix is not
+// spelled out here a second time.
+const studentReportUrl = "{{ route('cbc.reports.student', ['id' => '__ID__']) }}";
+const studentProfileUrl = "{{ route('cbc.reports.profile', ['id' => '__ID__']) }}";
+
+function selectedStudentId() {
     const studentId = document.getElementById('quickStudentSelect').value;
     if (!studentId) {
         alert('Please select a student from the dropdown first.');
-        return;
+        return null;
     }
-    window.location.href = "{{ url('/school/cbc/reports/student') }}/" + studentId;
+    return studentId;
+}
+
+function goToStudentReport() {
+    const studentId = selectedStudentId();
+    if (studentId) {
+        window.location.href = studentReportUrl.replace('__ID__', studentId);
+    }
+}
+
+function goToStudentProfile() {
+    const studentId = selectedStudentId();
+    if (studentId) {
+        window.location.href = studentProfileUrl.replace('__ID__', studentId);
+    }
 }
 </script>
 @endsection

@@ -35,8 +35,10 @@
             <div>
                 <select name="type" onchange="this.form.submit()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-purple-500 focus:bg-white transition">
                     <option value="">All Exam Types</option>
-                    @foreach($types as $t)
-                    <option value="{{ $t->name }}" {{ request('type') == $t->name ? 'selected' : '' }}>{{ $t->name }}</option>
+                    {{-- The values exams.type actually holds (App\Models\Exam::TYPES), not the
+                         exam_types paper-component scheme, which never matched one. --}}
+                    @foreach(\App\Models\Exam::TYPES as $value => $label)
+                    <option value="{{ $value }}" {{ request('type') === $value ? 'selected' : '' }}>{{ $label }}</option>
                     @endforeach
                 </select>
             </div>

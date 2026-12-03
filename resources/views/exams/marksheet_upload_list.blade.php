@@ -53,17 +53,20 @@
                             <div class="font-bold text-slate-800 text-sm">{{ $up->student ? $up->student->full_name : 'Student #' . $up->student_id }}</div>
                             <div class="text-[10px] text-slate-400 font-mono">{{ $up->student ? $up->student->admission_number : '' }}</div>
                         </td>
+                        {{-- A student with no enrollment on record shows no class and no section.
+                             These used to fall back to 'Nursery' and 'A', naming a class the
+                             child had never been put in. --}}
                         <td class="p-3.5 font-semibold text-slate-700">
-                            {{ $up->student && $up->student->latestEnrollment && $up->student->latestEnrollment->schoolClass ? $up->student->latestEnrollment->schoolClass->name : 'Nursery' }}
+                            {{ $up->student->latestEnrollment->schoolClass->name ?? '—' }}
                         </td>
                         <td class="p-3.5 text-slate-600">
-                            {{ $up->student && $up->student->latestEnrollment && $up->student->latestEnrollment->section ? $up->student->latestEnrollment->section->name : 'A' }}
+                            {{ $up->student->latestEnrollment->section->name ?? '—' }}
                         </td>
                         <td class="p-3.5 font-bold text-slate-800">
                             {{ $up->title }}
                         </td>
                         <td class="p-3.5 text-slate-600">
-                            {{ $up->exam ? $up->exam->name : 'General Assessment' }}
+                            {{ $up->exam->name ?? 'Not filed under an exam' }}
                         </td>
                         <td class="p-3.5">
                             <form action="{{ route('exams.marksheet.upload.toggle', $up->id) }}" method="POST" class="inline">
@@ -75,9 +78,17 @@
                         </td>
                         <td class="p-3.5 text-right">
                             <div class="flex items-center justify-end space-x-2">
-                                <span class="px-2 py-1 bg-slate-100 text-slate-600 rounded text-[11px] font-medium" title="File on record">
-                                    <i class="fa-solid fa-file-pdf text-rose-500 mr-1"></i>PDF
-                                </span>
+                                {{-- The chip claimed "File on record" on every row, including rows
+                                     that had no file. It now reflects what is actually stored. --}}
+                                @if($up->file_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($up->file_path))
+                                    <a href="{{ route('exams.marksheet.upload.download', $up->id) }}" class="px-2 py-1 bg-slate-100 hover:bg-purple-100 text-slate-700 rounded text-[11px] font-medium transition" title="Download the stored file">
+                                        <i class="fa-solid fa-file-arrow-down text-rose-500 mr-1"></i>Download
+                                    </a>
+                                @else
+                                    <span class="px-2 py-1 bg-slate-50 text-slate-400 rounded text-[11px] font-medium" title="No file was uploaded for this record">
+                                        <i class="fa-solid fa-file-circle-xmark mr-1"></i>No file
+                                    </span>
+                                @endif
                                 <form action="{{ route('exams.marksheet.upload.delete', $up->id) }}" method="POST" onsubmit="return confirm('Delete uploaded marksheet \'{{ addslashes($up->title) }}\'?');" class="inline">
                                     @csrf
                                     <button type="submit" class="p-1 rounded text-slate-400 hover:text-rose-600 transition" title="Delete">

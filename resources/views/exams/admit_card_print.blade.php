@@ -42,14 +42,41 @@
     <div class="max-w-3xl mx-auto bg-white p-8 rounded-2xl shadow-lg border border-slate-300 relative print-border">
         <!-- Header -->
         <div class="border-b-2 border-slate-900 pb-4 text-center">
+            @php
+                // Same rule as the report card: the school's own record, and nothing where
+                // it has entered nothing.
+                $monogram = collect(preg_split('/\s+/', trim((string) ($school->name ?? ''))))
+                    ->filter()
+                    ->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))
+                    ->take(3)
+                    ->implode('');
+
+                $accreditation = array_filter([
+                    ($compliance?->board) ? 'Affiliated to ' . $compliance->board : null,
+                    ($compliance?->affiliation_no) ? 'Affiliation No: ' . $compliance->affiliation_no : null,
+                ]);
+
+                $contact = array_filter([
+                    $school->address ?? null,
+                    ($school->phone ?? null) ? 'Helpline: ' . $school->phone : null,
+                ]);
+            @endphp
             <div class="flex items-center justify-center space-x-3 mb-1.5">
-                <div class="w-14 h-14 rounded-full bg-purple-900 text-white flex items-center justify-center font-black text-xl shadow-xs">
-                    YIS
+                <div class="w-14 h-14 rounded-full bg-purple-900 text-white flex items-center justify-center font-black text-xl shadow-xs overflow-hidden shrink-0">
+                    @if($school->logo ?? null)
+                        <img src="{{ asset($school->logo) }}" alt="" class="w-full h-full object-cover">
+                    @else
+                        {{ $monogram !== '' ? $monogram : '—' }}
+                    @endif
                 </div>
                 <div>
-                    <h1 class="text-xl font-black tracking-wide text-slate-900 uppercase">{{ $school->name ?? 'YUG INTERNATIONAL SCHOOL' }}</h1>
-                    <p class="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Affiliated to CBSE, New Delhi • Affiliation No: 2130842</p>
-                    <p class="text-[10px] text-slate-500">Knowledge Park Sector III, Delhi NCR • Helpline: +91 98111 22334</p>
+                    <h1 class="text-xl font-black tracking-wide text-slate-900 uppercase">{{ $school->name ?? '—' }}</h1>
+                    @if($accreditation)
+                        <p class="text-[10px] font-bold text-slate-600 uppercase tracking-widest">{{ implode(' • ', $accreditation) }}</p>
+                    @endif
+                    @if($contact)
+                        <p class="text-[10px] text-slate-500">{{ implode(' • ', $contact) }}</p>
+                    @endif
                 </div>
             </div>
             <div class="inline-block mt-1 px-4 py-0.5 bg-purple-900 text-white font-black text-[11px] uppercase tracking-widest rounded-full">
@@ -63,8 +90,9 @@
                 <div><span class="text-slate-400 font-semibold">Candidate Name:</span> <strong class="text-slate-900 block text-sm">{{ $student->full_name }}</strong></div>
                 <div><span class="text-slate-400 font-semibold">Hall Ticket No:</span> <strong class="font-mono text-purple-700 block text-sm">HT-26-{{ str_pad($student->id, 4, '0', STR_PAD_LEFT) }}</strong></div>
                 <div><span class="text-slate-400 font-semibold">Admission No:</span> <strong>{{ $student->admission_number }}</strong></div>
-                <div><span class="text-slate-400 font-semibold">Roll Number:</span> <strong>{{ $student->roll_number ?? '12' }}</strong></div>
-                <div><span class="text-slate-400 font-semibold">Class & Section:</span> <strong>{{ $student->latestEnrollment->schoolClass->name ?? 'Class 10' }} - {{ $student->latestEnrollment->section->name ?? 'A' }}</strong></div>
+                <div><span class="text-slate-400 font-semibold">Roll Number:</span> <strong>{{ $student->roll_number ?? '—' }}</strong></div>
+                {{-- The student's real class, or nothing. This used to print "Class 10 - A" on the admit card of anyone whose enrolment was missing. --}}
+                <div><span class="text-slate-400 font-semibold">Class & Section:</span> <strong>{{ $student->latestEnrollment->schoolClass->name ?? '—' }}{{ $student->latestEnrollment->section->name ?? null ? ' - ' . $student->latestEnrollment->section->name : '' }}</strong></div>
                 <div><span class="text-slate-400 font-semibold">Exam Center:</span> <strong>Main Academic Campus (Hall A)</strong></div>
             </div>
 
@@ -98,8 +126,9 @@
                         <td class="p-2 border-r border-slate-200 text-slate-500">{{ $idx + 1 }}</td>
                         <td class="p-2 border-r border-slate-200 font-bold text-slate-800">{{ $s->subject->name ?? 'Subject' }}</td>
                         <td class="p-2 border-r border-slate-200 text-slate-700 font-medium">{{ \Carbon\Carbon::parse($s->exam_date)->format('d-m-Y') }}</td>
-                        <td class="p-2 border-r border-slate-200 text-slate-600">{{ $s->start_time ? substr($s->start_time, 0, 5) : '09:00' }} - {{ $s->end_time ? substr($s->end_time, 0, 5) : '12:00' }}</td>
-                        <td class="p-2 border-r border-slate-200 font-medium text-slate-700">{{ $s->room_no ?? 'Hall A' }}</td>
+                        <td class="p-2 border-r border-slate-200 text-slate-600">{{ $s->start_time && $s->end_time ? substr($s->start_time, 0, 5) . ' - ' . substr($s->end_time, 0, 5) : '—' }}</td>
+                        {{-- Blank when no hall is allocated: "Hall A" sent every unallocated candidate to a room the school never assigned. --}}
+                        <td class="p-2 border-r border-slate-200 font-medium text-slate-700">{{ $s->room_no ?: '—' }}</td>
                         <td class="p-2 border-r border-slate-200 text-center"></td>
                     </tr>
                     @empty

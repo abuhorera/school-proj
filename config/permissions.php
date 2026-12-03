@@ -40,8 +40,14 @@ return [
             'courses.orders',
         ],
 
-        // Teachers keep every academic module; no finance.
-        'TEACHER' => [],
+        // Teachers keep every academic module; no finance. They hold the CBC
+        // abilities because recording rubric evaluations is their job; which
+        // teacher may do it in which module is then decided per user by
+        // EnsureModuleAllowed, from the admin's grants in config/modules.php.
+        'TEACHER' => [
+            'cbc.view', 'cbc.manage',
+            'idcards.view', 'idcards.manage',
+        ],
     ],
 
     /** Role given to accounts whose role is empty or unknown: no finance access. */
@@ -58,8 +64,15 @@ return [
 
     'actions' => [
 
+        // ── Who may open which module (admins only) ───────────────────────
+        // The screens that hand out per-teacher module access.
+        'teachers.permissions' => ['TeacherAccessController@*'],
+
         // ── Audit log (admins only) ───────────────────────────────────────
         'audit.view' => ['AuditLogController@*'],
+
+        // ── Public website content (admins only edit; anyone signed in can view) ──
+        'website.manage' => ['POST|PUT|PATCH|DELETE SchoolWebsiteController@*'],
 
         // ── Fees ──────────────────────────────────────────────────────────
         // Reports show collection by cashier and class: accountants and admins only.
@@ -120,6 +133,34 @@ return [
         'inventory.purchasing' => [
             'InventoryController@purchaseOrders*', 'InventoryController@grn*', 'InventoryController@supplierPayments*',
         ],
+
+        // ── ID cards (student & staff identity cards) ─────────────────
+        // No rule covered the ID card actions, and abilityForRoute returns null for an
+        // uncovered action, which EnsureActionAllowed passes through. So every signed-in
+        // role — a cashier included — could open any class's roll, read each child's
+        // admission number, class, guardian's name and emergency contact on screen, and
+        // print or download a sheet of their cards with their photo, date of birth and
+        // blood group on it. Printing identity documents for children is an office job,
+        // not a counter job.
+        'idcards.manage' => [
+            'POST|PUT|PATCH|DELETE ModulesController@generateStudentIdCards',
+            'POST|PUT|PATCH|DELETE ModulesController@generateStaffIdCards',
+            'POST|PUT|PATCH|DELETE ModulesController@storeIdCardTemplate',
+            'POST|PUT|PATCH|DELETE ModulesController@setDefaultTemplate',
+            'POST|PUT|PATCH|DELETE ModulesController@deleteIdCardTemplate',
+        ],
+        'idcards.view' => ['ModulesController@idCards*'],
+
+        // ── Competency-Based Curriculum ───────────────────────────────────
+        // No rule covered CbcAcademicsController at all, and abilityForRoute
+        // returns null for an uncovered action, which EnsureActionAllowed passes
+        // through. EnsureModuleAllowed only gates "managed" roles (TEACHER), so
+        // every other signed-in role — accountant, cashier — could create, edit
+        // and delete curriculum strands, outcomes and pathways, record rubric
+        // evaluations against named children, and print any student's progress
+        // card. These two rules put CBC behind the same gate as the rest.
+        'cbc.manage' => ['POST|PUT|PATCH|DELETE CbcAcademicsController@*'],
+        'cbc.view' => ['CbcAcademicsController@*', 'ManagementController@hpcCbc'],
 
         // ── Online course sales ───────────────────────────────────────────
         'courses.refund' => ['CourseController@refundOrder'],

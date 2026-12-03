@@ -24,7 +24,9 @@
             <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
                 <div class="text-2xl font-black text-slate-800">{{ $completedMonth }}</div>
                 <div class="text-[11px] font-bold text-slate-600 mt-0.5">completed this month</div>
-                <div class="text-[10px] text-slate-400 mt-1">26% of all enrolments completed</div>
+                <div class="text-[10px] text-slate-400 mt-1">
+                    {{ $completionRate !== null ? $completionRate . '% of all enrolments completed' : 'No enrolments yet' }}
+                </div>
             </div>
             <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
                 <div class="text-2xl font-black text-slate-800">{{ $certificatesIssued }}</div>
@@ -37,7 +39,7 @@
             <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
                 <div class="text-2xl font-black text-slate-800">₹{{ number_format($revenueMonth, 2) }}</div>
                 <div class="text-[11px] font-bold text-slate-600 mt-0.5">course revenue this month</div>
-                <div class="text-[10px] text-slate-400 mt-1">0 paid · ₹0 refunded</div>
+                <div class="text-[10px] text-slate-400 mt-1">{{ $paidOrdersMonth }} paid · ₹{{ number_format($refundedMonth, 0) }} refunded</div>
             </div>
         </div>
 

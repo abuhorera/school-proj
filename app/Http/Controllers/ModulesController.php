@@ -16,7 +16,12 @@ use App\Models\StudyMaterial;
 use App\Models\StudyClasswork;
 use App\Models\StudyHomework;
 use App\Models\StudyHomeworkSubmission;
+use App\Models\AcademicSession;
+use App\Support\IdCard;
+use App\Support\IdCardSheet;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class ModulesController extends Controller
 {
@@ -475,21 +480,73 @@ class ModulesController extends Controller
 
     // =========================================================================
     // 5. ID CARDS
+    //
+    // A printed identity card is a document the school hands a child, and the gate, the
+    // library desk and the hospital read it back. So this module holds to three rules
+    // that the previous version did not:
+    //
+    //  1. Every line comes from a record. A value that is not in the database leaves the
+    //     line off the card. It is never filled with a plausible literal — the old card
+    //     printed "Parent / Guardian" as the father's name, "9876543210" as the emergency
+    //     contact and blood group "B+" for staff, a column that does not exist.
+    //  2. Only this school's people. Every query was `School::first()` and
+    //     `Student::whereIn($ids)` with no school filter, so any id in the POST printed
+    //     that person's card, photo, date of birth and blood group included.
+    //  3. The design decides the fields. `id_card_templates.fields_json` was stored and
+    //     never read; see App\Support\IdCard.
     // =========================================================================
+
+    /** The signed-in user's school; a fallback only so a single-school install still works. */
+    private function idCardSchool(): ?School
+    {
+        $schoolId = Auth::user()->school_id ?? null;
+
+        if ($schoolId) {
+            $school = School::find($schoolId);
+            if ($school) {
+                return $school;
+            }
+        }
+
+        return School::query()->orderBy('id')->first();
+    }
+
+    /**
+     * One action per tab, so EnsureActionAllowed has a "Controller@action" to resolve an
+     * ability from. These three screens were closure routes, which the middleware cannot
+     * match against any rule in config/permissions.php.
+     */
+    public function idCardsStudents(Request $request)
+    {
+        return $this->idCards($request, 'students');
+    }
+
+    public function idCardsStaff(Request $request)
+    {
+        return $this->idCards($request, 'staff');
+    }
+
+    public function idCardsDesigns(Request $request)
+    {
+        return $this->idCards($request, 'designs');
+    }
+
     public function idCards(Request $request, $activeTab = null)
     {
-        $school = School::first();
-        $tab = $activeTab ?? $request->query('tab', 'students');
-        $classes = SchoolClass::with('sections')->get();
-        $departments = DB::table('staff')->whereNotNull('department')->distinct()->pluck('department');
-        $designations = DB::table('staff')->whereNotNull('designation')->distinct()->pluck('designation');
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
+        $tab = in_array($activeTab ?? $request->query('tab'), ['students', 'staff', 'designs'], true)
+            ? ($activeTab ?? $request->query('tab'))
+            : 'students';
 
-        // Templates
-        $studentTemplates = DB::table('id_card_templates')->where('card_type', 'Student')->get();
-        $staffTemplates = DB::table('id_card_templates')->where('card_type', 'Staff')->get();
-        $templates = DB::table('id_card_templates')->get();
+        $classes = SchoolClass::where('school_id', $schoolId)->with('sections')->orderBy('name')->get();
+        $departments = Staff::where('school_id', $schoolId)->whereNotNull('department')->distinct()->orderBy('department')->pluck('department');
+        $designations = Staff::where('school_id', $schoolId)->whereNotNull('designation')->distinct()->orderBy('designation')->pluck('designation');
 
-        // Selected filter values
+        $templates = DB::table('id_card_templates')->orderBy('card_type')->orderBy('title')->get();
+        $studentTemplates = $templates->where('card_type', 'Student')->values();
+        $staffTemplates = $templates->where('card_type', 'Staff')->values();
+
         $classId = $request->query('class_id');
         $sectionId = $request->query('section_id');
         $roleId = $request->query('role_id');
@@ -498,307 +555,455 @@ class ModulesController extends Controller
         $search = $request->query('search');
         $templateId = $request->query('template_id');
 
-        // Dynamic sections for chosen class
-        $selectedClass = $classId ? $classes->firstWhere('id', $classId) : null;
+        $selectedClass = $classId ? $classes->firstWhere('id', (int) $classId) : null;
         $activeSections = $selectedClass ? $selectedClass->sections : collect();
 
-        // Query students
-        $studentsQuery = Student::query()
-            ->leftJoin('student_enrollments', 'students.id', '=', 'student_enrollments.student_id')
-            ->leftJoin('classes', 'student_enrollments.class_id', '=', 'classes.id')
-            ->leftJoin('sections', 'student_enrollments.section_id', '=', 'sections.id')
-            ->select('students.*', 'classes.name as class_name', 'sections.name as section_name')
-            ->groupBy('students.id');
+        // Students. The old query left-joined student_enrollments and grouped by
+        // students.id while selecting students.*, which is invalid under any strict SQL
+        // mode and, for a student enrolled in more than one session, picked an arbitrary
+        // row — so the card could print last year's class. The class and section now come
+        // from the student's latest enrolment, and filtering is a whereHas so no join
+        // duplicates a row.
+        $students = $schoolId
+            ? $this->idCardStudentQuery($schoolId, $classId, $sectionId, $search)->take(200)->get()
+            : collect();
 
-        if ($classId) {
-            $studentsQuery->where('student_enrollments.class_id', $classId);
-        }
-        if ($sectionId) {
-            $studentsQuery->where('student_enrollments.section_id', $sectionId);
-        }
-        if ($search) {
-            $studentsQuery->where(function($q) use ($search) {
-                $q->where('students.first_name', 'like', "%{$search}%")
-                  ->orWhere('students.last_name', 'like', "%{$search}%")
-                  ->orWhere('students.admission_no', 'like', "%{$search}%")
-                  ->orWhere('students.roll_no', 'like', "%{$search}%");
-            });
-        }
-        $students = $studentsQuery->take(50)->get();
-        if ($students->isEmpty() && !$classId && !$search) {
-            $students = Student::take(16)->get();
-        }
+        $staff = $schoolId
+            ? $this->idCardStaffQuery($schoolId, $departmentId, $designationId, $search)->take(200)->get()
+            : collect();
 
-        // Query staff
-        $staffQuery = Staff::query();
+        // The template a card is actually printed with. Asking for a Staff design on the
+        // student tab used to be honoured, printing student records through staff field
+        // lists; a mismatched id is now ignored in favour of that type's default.
+        $wantedType = $tab === 'staff' ? 'Staff' : 'Student';
+        $selectedTemplate = $templateId
+            ? $templates->first(fn ($t) => (int) $t->id === (int) $templateId && $t->card_type === $wantedType)
+            : null;
+        $selectedTemplate ??= $this->defaultTemplate($wantedType, $templates);
 
-        if ($departmentId) {
-            $staffQuery->where('department', $departmentId);
-        }
-        if ($designationId) {
-            $staffQuery->where('designation', $designationId);
-        }
-        if ($search) {
-            $staffQuery->where(function($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                  ->orWhere('last_name', 'like', "%{$search}%")
-                  ->orWhere('employee_id', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
-            });
-        }
-        $staff = $staffQuery->take(50)->get();
+        $templateFields = IdCard::fieldsFor($selectedTemplate, $wantedType);
+        $templateUnprintable = IdCard::unprintableFields($selectedTemplate, $wantedType);
 
-        // Selected Template
-        $selectedTemplate = null;
-        if ($templateId) {
-            $selectedTemplate = DB::table('id_card_templates')->where('id', $templateId)->first();
+        // One card payload per listed person, built by the same code that builds the
+        // printed sheet — so the row preview, the sticky live preview and the printed
+        // card are the same card. The old screen had three separate renderings of it:
+        // a Blade mock-up with its own fallbacks, a second one in the modal markup, and
+        // a third assembled in JavaScript from data- attributes that defaulted to
+        // "O+" and "9876543210".
+        $cards = collect();
+        if ($tab === 'staff') {
+            $cards = $staff->mapWithKeys(fn ($s) => [$s->id => $this->buildCard($s, 'staff', $templateFields)]);
+        } elseif ($tab === 'students') {
+            $cards = $students->mapWithKeys(fn ($s) => [$s->id => $this->buildCard($s, 'student', $templateFields)]);
         }
-        if (!$selectedTemplate) {
-            $selectedTemplate = ($tab === 'staff')
-                ? ($staffTemplates->where('is_default', 1)->first() ?? $staffTemplates->first())
-                : ($studentTemplates->where('is_default', 1)->first() ?? $studentTemplates->first());
-        }
+        $previewCard = $cards->first();
 
         return view('modules.id_cards', compact(
-            'school',
-            'tab',
-            'templates',
-            'studentTemplates',
-            'staffTemplates',
-            'selectedTemplate',
-            'students',
-            'staff',
-            'classes',
-            'activeSections',
-            'departments',
-            'designations',
-            'classId',
-            'sectionId',
-            'roleId',
-            'departmentId',
-            'designationId',
-            'search',
-            'templateId'
+            'school', 'tab', 'templates', 'studentTemplates', 'staffTemplates',
+            'selectedTemplate', 'templateFields', 'templateUnprintable', 'previewCard', 'cards',
+            'students', 'staff', 'classes', 'activeSections', 'departments', 'designations',
+            'classId', 'sectionId', 'roleId', 'departmentId', 'designationId', 'search', 'templateId'
         ));
+    }
+
+    /** Students of this school, with everything a card needs eager-loaded. */
+    private function idCardStudentQuery(int $schoolId, $classId, $sectionId, $search)
+    {
+        return Student::query()
+            ->where('students.school_id', $schoolId)
+            ->with(['guardian', 'latestEnrollment.schoolClass', 'latestEnrollment.section'])
+            ->when($classId, fn ($q) => $q->whereHas('enrollments', fn ($e) => $e->where('class_id', $classId)))
+            ->when($sectionId, fn ($q) => $q->whereHas('enrollments', fn ($e) => $e->where('section_id', $sectionId)))
+            ->when($search, function ($q) use ($search) {
+                $q->where(function ($inner) use ($search) {
+                    $inner->where('students.first_name', 'like', "%{$search}%")
+                        ->orWhere('students.last_name', 'like', "%{$search}%")
+                        ->orWhere('students.admission_no', 'like', "%{$search}%")
+                        ->orWhere('students.roll_no', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy('students.first_name')
+            ->orderBy('students.id');
+    }
+
+    private function idCardStaffQuery(int $schoolId, $department, $designation, $search)
+    {
+        return Staff::query()
+            ->where('school_id', $schoolId)
+            ->when($department, fn ($q) => $q->where('department', $department))
+            ->when($designation, fn ($q) => $q->where('designation', $designation))
+            ->when($search, function ($q) use ($search) {
+                $q->where(function ($inner) use ($search) {
+                    $inner->where('first_name', 'like', "%{$search}%")
+                        ->orWhere('last_name', 'like', "%{$search}%")
+                        ->orWhere('employee_id', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy('first_name')
+            ->orderBy('id');
+    }
+
+    private function defaultTemplate(string $cardType, $templates = null)
+    {
+        $templates ??= DB::table('id_card_templates')->get();
+        $ofType = $templates->where('card_type', $cardType);
+
+        return $ofType->firstWhere('is_default', 1) ?? $ofType->first();
+    }
+
+    /**
+     * Everything one card prints, resolved from the record.
+     *
+     * A field whose value is null yields no row: that is the whole point of building the
+     * card here rather than in the Blade file, where each line ended in `?? 'literal'`.
+     */
+    private function buildCard($record, string $type, array $fields): array
+    {
+        $isStaff = ($type === 'staff');
+        $name = trim(($record->first_name ?? '') . ' ' . ($record->last_name ?? ''));
+        $name = $name !== '' ? $name : null;
+
+        $idNumber = $isStaff
+            ? ($record->employee_id ?: null)
+            : ($record->admission_no ?: null);
+
+        $enrollment = $isStaff ? null : $record->latestEnrollment;
+        $className = $enrollment?->schoolClass?->name;
+        $sectionName = $enrollment?->section?->name;
+        $guardian = $isStaff ? null : $record->guardian;
+
+        $subtitle = null;
+        if (in_array('Class & Section', $fields, true) || in_array('Role/Class', $fields, true)) {
+            if ($isStaff) {
+                $subtitle = $this->joinParts([$record->designation ?: null, $record->department ?: null], ' • ');
+            } else {
+                $subtitle = $className
+                    ? $this->joinParts([$className, $sectionName ? 'Section ' . $sectionName : null], ' • ')
+                    : null;
+            }
+        }
+
+        $rows = [];
+        foreach ($fields as $field) {
+            $spec = IdCard::FIELDS[$field] ?? null;
+            if (!$spec || $spec['kind'] !== 'row') {
+                continue;
+            }
+
+            $value = $this->fieldValue($field, $record, $isStaff, $guardian, $idNumber);
+            if ($value === null || $value === '') {
+                continue;
+            }
+
+            $rows[] = [
+                'label' => $spec['label'] ?? $field,
+                'value' => $value,
+                'mono' => (bool) ($spec['mono'] ?? false),
+                'accent' => (bool) ($spec['accent'] ?? false),
+            ];
+        }
+
+        $wantsBarcode = (bool) array_intersect($fields, ['Barcode', 'QR Code']);
+
+        return [
+            'id' => $record->id,
+            'name' => $name,
+            'subtitle' => $subtitle,
+            'initial' => strtoupper(substr($name ?? ($idNumber ?? '?'), 0, 1)),
+            'photo' => in_array('Photo', $fields, true) ? $this->cardPhotoUrl($record) : null,
+            'wantsPhoto' => in_array('Photo', $fields, true),
+            'rows' => $rows,
+            'barcode' => $wantsBarcode ? IdCard::code39($idNumber) : null,
+            'showSignature' => in_array('Authorized Signature', $fields, true),
+            'idNumber' => $idNumber,
+            'className' => $className,
+            'sectionName' => $sectionName,
+        ];
+    }
+
+    /** The one value a field may print, or null. No field has a fallback. */
+    private function fieldValue(string $field, $record, bool $isStaff, $guardian, ?string $idNumber)
+    {
+        switch ($field) {
+            case 'Admission No':
+                return $record->admission_no ?: null;
+
+            case 'ID No':
+            case 'Employee Code':
+            case 'Staff ID':
+                return $idNumber;
+
+            case 'Roll No':
+                return ($record->roll_no ?? '') !== '' ? (string) $record->roll_no : null;
+
+            case 'DOB':
+                return $this->formatCardDate($record->dob ?? null);
+
+            case 'Joining Date':
+                return $this->formatCardDate($record->joining_date ?? null);
+
+            case 'Blood Group':
+                // `staff` carries no blood_group column. The old card printed "B+" on
+                // every staff ID because of it; now the row simply is not there.
+                return $isStaff ? null : ($record->blood_group ?: null);
+
+            case 'Father Name':
+                return $guardian?->father_name ?: null;
+
+            case 'Parent Phone':
+                return $guardian ? ($guardian->father_phone ?: ($guardian->mother_phone ?: null)) : null;
+
+            case 'Emergency Contact':
+                return $guardian
+                    ? ($guardian->emergency_contact_phone
+                        ?: ($guardian->emergency_contact
+                            ?: ($guardian->father_phone ?: ($guardian->mother_phone ?: null))))
+                    : null;
+
+            case 'Emergency Phone':
+                return $isStaff ? ($record->phone ?: null) : null;
+
+            case 'Phone':
+                return $isStaff ? ($record->phone ?: null) : ($record->student_phone ?: null);
+
+            case 'Address':
+                return $isStaff ? null : ($record->current_address ?: null);
+
+            case 'Department':
+                return $isStaff ? ($record->department ?: null) : null;
+
+            case 'Designation':
+                return $isStaff ? ($record->designation ?: null) : null;
+
+            case 'Qualification':
+                return $isStaff ? ($record->qualification ?: null) : null;
+
+            case 'Valid Upto':
+                $end = AcademicSession::whereKey(AcademicSession::currentId())->value('end_date');
+                return $this->formatCardDate($end);
+
+            case 'RFID Chip UID':
+                if ($isStaff) {
+                    return null;
+                }
+                return DB::table('canteen_wallets')->where('student_id', $record->id)->value('card_uid') ?: null;
+        }
+
+        return null;
+    }
+
+    private function formatCardDate($value): ?string
+    {
+        if (empty($value)) {
+            return null;
+        }
+
+        try {
+            return \Illuminate\Support\Carbon::parse($value)->format('d M Y');
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    private function joinParts(array $parts, string $glue): ?string
+    {
+        $parts = array_filter($parts, fn ($p) => $p !== null && $p !== '');
+
+        return $parts === [] ? null : implode($glue, $parts);
+    }
+
+    /**
+     * The photo as a URL the printer can fetch, or null.
+     *
+     * `students.photo` holds a path relative to public/, e.g. "uploads/students/x.jpg"
+     * (see App\Services\Students\StudentImageService). The print view looked for
+     * `public_path('uploads/' . $photo)`, which resolves to public/uploads/uploads/...
+     * and therefore never existed — so no card ever printed a photo, however many had
+     * one. `staff` has no photo column at all.
+     */
+    private function cardPhotoUrl($record): ?string
+    {
+        $photo = $record->photo ?? null;
+        if (!is_string($photo) || trim($photo) === '') {
+            return null;
+        }
+
+        $photo = ltrim(str_replace('\\', '/', trim($photo)), '/');
+
+        // Never let a stored value walk out of public/.
+        if (str_contains($photo, '..')) {
+            return null;
+        }
+
+        return file_exists(public_path($photo)) ? asset($photo) : null;
+    }
+
+    // ── Printing ──────────────────────────────────────────────────────────────
+
+    /** Shared rules for both generate endpoints. Nothing geometric reaches CSS unvalidated. */
+    private function sheetRules(): array
+    {
+        return [
+            'template_id' => ['nullable', 'integer', 'exists:id_card_templates,id'],
+            'card_size' => ['nullable', Rule::in(IdCardSheet::cardSizeChoices())],
+            'custom_card_width_mm' => ['nullable', 'numeric', 'min:' . IdCardSheet::MIN_CARD_MM, 'max:' . IdCardSheet::MAX_CARD_MM],
+            'custom_card_height_mm' => ['nullable', 'numeric', 'min:' . IdCardSheet::MIN_CARD_MM, 'max:' . IdCardSheet::MAX_CARD_MM],
+            'paper' => ['nullable', Rule::in(IdCardSheet::paperKeys())],
+            'paper_orientation' => ['nullable', Rule::in(IdCardSheet::ORIENTATIONS)],
+            'margin_mm' => ['nullable', 'numeric', 'min:0', 'max:50'],
+            'gap_mm' => ['nullable', 'numeric', 'min:0', 'max:30'],
+            'output_type' => ['nullable', Rule::in(IdCardSheet::OUTPUT_TYPES)],
+            'auto_images' => ['nullable', 'boolean'],
+            'cut_marks' => ['nullable'],
+            'align_center' => ['nullable'],
+        ];
     }
 
     public function generateStudentIdCards(Request $request)
     {
-        $studentIds = (array) $request->input('student_ids', []);
-        $templateId = $request->input('template_id', 1);
-        $cardSize = $request->input('card_size', 'cr80_portrait');
-        $paper = $request->input('paper', 'a4');
-        $paperOrientation = $request->input('paper_orientation', 'portrait');
-        $marginMm = (float) $request->input('margin_mm', 10);
-        $gapMm = (float) $request->input('gap_mm', 3);
-        $cutMarks = $request->has('cut_marks');
-        $alignCenter = $request->has('align_center');
-        $cutStack = $request->has('cut_stack');
-        $outputType = $request->input('output_type', 'preview');
-        $autoImages = $request->input('auto_images', 0);
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
 
-        if (empty($studentIds)) {
-            return redirect()->back()->with('error', 'Please tick at least one student before printing.');
-        }
+        $validated = $request->validate(array_merge($this->sheetRules(), [
+            'student_ids' => ['required', 'array', 'min:1'],
+            // Scoped to this school, so an id from another school's roll is rejected
+            // rather than printed.
+            'student_ids.*' => ['integer', Rule::exists('students', 'id')->where('school_id', $schoolId)],
+        ]), [
+            'student_ids.required' => 'Please tick at least one student before printing.',
+            'student_ids.*.exists' => 'One of the selected students is not on this school\'s roll.',
+        ]);
 
-        $template = DB::table('id_card_templates')->where('id', $templateId)->first()
-            ?? DB::table('id_card_templates')->first();
-
-        $students = Student::whereIn('students.id', $studentIds)
-            ->leftJoin('student_enrollments', 'students.id', '=', 'student_enrollments.student_id')
-            ->leftJoin('classes', 'student_enrollments.class_id', '=', 'classes.id')
-            ->leftJoin('sections', 'student_enrollments.section_id', '=', 'sections.id')
-            ->select('students.*', 'classes.name as class_name', 'sections.name as section_name')
-            ->groupBy('students.id')
+        $students = Student::query()
+            ->where('school_id', $schoolId)
+            ->whereIn('id', $validated['student_ids'])
+            ->with(['guardian', 'latestEnrollment.schoolClass', 'latestEnrollment.section'])
+            ->orderBy('first_name')
+            ->orderBy('id')
             ->get();
 
         if ($students->isEmpty()) {
             return redirect()->back()->with('error', 'No student records found to generate ID cards.');
         }
 
-        // Custom dimension calculation
-        $customWidth = (float) $request->input('custom_card_width_mm', 54);
-        $customHeight = (float) $request->input('custom_card_height_mm', 85.6);
-        $dimensions = $this->calculateCardDimensions($cardSize, $template, $customWidth, $customHeight);
-
-        // ZIP download output
-        if ($outputType === 'images' || $autoImages == 1) {
-            return $this->downloadCardsZip($students, 'student', $template);
-        }
-
-        $sheetSpecs = $this->calculateSheetSpecs($paper, $paperOrientation, $dimensions['width'], $dimensions['height'], $marginMm, $gapMm, $alignCenter);
-
-        return view('modules.id_cards_print', [
-            'type' => 'student',
-            'school' => School::first(),
-            'records' => $students,
-            'students' => $students,
-            'template' => $template,
-            'cardSize' => $cardSize,
-            'cardWidthMm' => $dimensions['width'],
-            'cardHeightMm' => $dimensions['height'],
-            'paper' => $paper,
-            'paperOrientation' => $paperOrientation,
-            'marginMm' => $marginMm,
-            'gapMm' => $gapMm,
-            'cutMarks' => $cutMarks,
-            'alignCenter' => $alignCenter,
-            'cutStack' => $cutStack,
-            'outputType' => $outputType,
-            'sheetSpecs' => $sheetSpecs,
-            'pages' => $students->chunk($sheetSpecs['perSheet'])
-        ]);
+        return $this->renderCardSheet($request, $validated, $students, 'student', $school);
     }
 
     public function generateStaffIdCards(Request $request)
     {
-        $staffIds = (array) $request->input('staff_ids', []);
-        $templateId = $request->input('template_id', 6);
-        $cardSize = $request->input('card_size', 'cr80_portrait');
-        $paper = $request->input('paper', 'a4');
-        $paperOrientation = $request->input('paper_orientation', 'portrait');
-        $marginMm = (float) $request->input('margin_mm', 10);
-        $gapMm = (float) $request->input('gap_mm', 3);
-        $cutMarks = $request->has('cut_marks');
-        $alignCenter = $request->has('align_center');
-        $cutStack = $request->has('cut_stack');
-        $outputType = $request->input('output_type', 'preview');
-        $autoImages = $request->input('auto_images', 0);
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
 
-        if (empty($staffIds)) {
-            return redirect()->back()->with('error', 'Please tick at least one staff member before printing.');
-        }
+        $validated = $request->validate(array_merge($this->sheetRules(), [
+            'staff_ids' => ['required', 'array', 'min:1'],
+            'staff_ids.*' => ['integer', Rule::exists('staff', 'id')->where('school_id', $schoolId)],
+        ]), [
+            'staff_ids.required' => 'Please tick at least one staff member before printing.',
+            'staff_ids.*.exists' => 'One of the selected staff members is not on this school\'s register.',
+        ]);
 
-        $template = DB::table('id_card_templates')->where('id', $templateId)->first()
-            ?? DB::table('id_card_templates')->where('card_type', 'Staff')->first()
-            ?? DB::table('id_card_templates')->first();
-
-        $staff = Staff::whereIn('id', $staffIds)->get();
+        $staff = Staff::query()
+            ->where('school_id', $schoolId)
+            ->whereIn('id', $validated['staff_ids'])
+            ->orderBy('first_name')
+            ->orderBy('id')
+            ->get();
 
         if ($staff->isEmpty()) {
             return redirect()->back()->with('error', 'No staff records found to generate ID cards.');
         }
 
-        // Custom dimension calculation
-        $customWidth = (float) $request->input('custom_card_width_mm', 54);
-        $customHeight = (float) $request->input('custom_card_height_mm', 85.6);
-        $dimensions = $this->calculateCardDimensions($cardSize, $template, $customWidth, $customHeight);
+        return $this->renderCardSheet($request, $validated, $staff, 'staff', $school);
+    }
 
-        // ZIP download output
-        if ($outputType === 'images' || $autoImages == 1) {
-            return $this->downloadCardsZip($staff, 'staff', $template);
+    /** Impose the chosen people onto sheets, or hand back a ZIP of single cards. */
+    private function renderCardSheet(Request $request, array $validated, $records, string $type, ?School $school)
+    {
+        $cardType = $type === 'staff' ? 'Staff' : 'Student';
+
+        $template = null;
+        if (!empty($validated['template_id'])) {
+            $template = DB::table('id_card_templates')
+                ->where('id', $validated['template_id'])
+                ->where('card_type', $cardType)
+                ->first();
+        }
+        // No hardcoded seeder ids: the old code defaulted to template 1 for students and
+        // 6 for staff, which are whatever the seeder happened to insert.
+        $template ??= $this->defaultTemplate($cardType);
+
+        $cardSize = $validated['card_size'] ?? 'cr80_portrait';
+        $paper = $validated['paper'] ?? 'a4';
+        $orientation = $validated['paper_orientation'] ?? 'portrait';
+        $marginMm = (float) ($validated['margin_mm'] ?? 10);
+        $gapMm = (float) ($validated['gap_mm'] ?? 3);
+        $cutMarks = $request->boolean('cut_marks');
+        $alignCenter = $request->boolean('align_center');
+        $outputType = $validated['output_type'] ?? 'preview';
+
+        $dimensions = IdCardSheet::cardDimensions(
+            $cardSize,
+            $template,
+            isset($validated['custom_card_width_mm']) ? (float) $validated['custom_card_width_mm'] : null,
+            isset($validated['custom_card_height_mm']) ? (float) $validated['custom_card_height_mm'] : null
+        );
+
+        $fields = IdCard::fieldsFor($template, $cardType);
+        $cards = $records->map(fn ($r) => $this->buildCard($r, $type, $fields))->values();
+
+        if ($outputType === 'images' || $request->boolean('auto_images')) {
+            return $this->downloadCardsZip($cards, $type, $template, $school, $dimensions['width'] > $dimensions['height']);
         }
 
-        $sheetSpecs = $this->calculateSheetSpecs($paper, $paperOrientation, $dimensions['width'], $dimensions['height'], $marginMm, $gapMm, $alignCenter);
+        $sheetSpecs = IdCardSheet::specs(
+            $paper,
+            $orientation,
+            $dimensions['width'],
+            $dimensions['height'],
+            $marginMm,
+            $gapMm,
+            $alignCenter
+        );
 
         return view('modules.id_cards_print', [
-            'type' => 'staff',
-            'school' => School::first(),
-            'records' => $staff,
-            'staff' => $staff,
+            'type' => $type,
+            'school' => $school,
+            'records' => $records,
+            'cards' => $cards,
             'template' => $template,
+            'fields' => $fields,
             'cardSize' => $cardSize,
             'cardWidthMm' => $dimensions['width'],
             'cardHeightMm' => $dimensions['height'],
             'paper' => $paper,
-            'paperOrientation' => $paperOrientation,
-            'marginMm' => $marginMm,
-            'gapMm' => $gapMm,
+            'paperOrientation' => $orientation,
+            'cssPageSize' => IdCardSheet::cssPageSize($paper, $orientation),
+            'marginMm' => $sheetSpecs['marginMm'],
+            'gapMm' => $sheetSpecs['gapMm'],
             'cutMarks' => $cutMarks,
             'alignCenter' => $alignCenter,
-            'cutStack' => $cutStack,
             'outputType' => $outputType,
             'sheetSpecs' => $sheetSpecs,
-            'pages' => $staff->chunk($sheetSpecs['perSheet'])
+            'pages' => $cards->chunk($sheetSpecs['perSheet']),
         ]);
     }
 
-    private function calculateCardDimensions($cardSize, $template, $customWidth, $customHeight)
+    /**
+     * One PNG per card in a ZIP, for a PVC card printer.
+     *
+     * The previous version drew its text with GD's built-in bitmap fonts, whose largest
+     * face is 9×15 pixels: on a 638×1011 image the name was about 1.5% of the card's
+     * height and unreadable, and the "barcode" was the literal string "|||| | ||||| ||".
+     * Text is now drawn with a TrueType face when one is available, and the card carries
+     * the same Code 39 bars as the printed sheet.
+     */
+    private function downloadCardsZip($cards, string $type, $template, ?School $school, bool $landscape = false)
     {
-        if ($cardSize === 'custom') {
-            return [
-                'width' => $customWidth > 0 ? $customWidth : 54.0,
-                'height' => $customHeight > 0 ? $customHeight : 85.6
-            ];
-        } elseif ($cardSize === 'cr80_landscape') {
-            return ['width' => 85.6, 'height' => 54.0];
-        } elseif ($cardSize === 'a7_portrait') {
-            return ['width' => 74.0, 'height' => 105.0];
-        } elseif ($cardSize === 'a6_portrait') {
-            return ['width' => 105.0, 'height' => 148.0];
-        } elseif ($cardSize === 'a6_landscape') {
-            return ['width' => 148.0, 'height' => 105.0];
-        } elseif ($cardSize === 'template' && $template) {
-            return [
-                'width' => (float)($template->width_mm ?? 54.0),
-                'height' => (float)($template->height_mm ?? 85.6)
-            ];
-        }
-        return ['width' => 54.0, 'height' => 85.6];
-    }
-
-    private function calculateSheetSpecs($paper, $paperOrientation, $cardW, $cardH, $marginMm, $gapMm, $alignCenter)
-    {
-        $specs = [
-            'a4' => [210.0, 297.0],
-            'a3' => [297.0, 420.0],
-            'letter' => [215.9, 279.4],
-        ];
-        $base = $specs[strtolower($paper)] ?? [210.0, 297.0];
-        if (strtolower($paperOrientation) === 'landscape') {
-            $sheetW = max($base[0], $base[1]);
-            $sheetH = min($base[0], $base[1]);
-        } else {
-            $sheetW = min($base[0], $base[1]);
-            $sheetH = max($base[0], $base[1]);
+        if (!class_exists(\ZipArchive::class) || !function_exists('imagecreatetruecolor')) {
+            return redirect()->back()->with('error', 'This server is missing the ZIP or GD extension, so cards cannot be exported as images. Use Print Preview instead.');
         }
 
-        $cardW = (float) $cardW;
-        $cardH = (float) $cardH;
-        $margin = (float) $marginMm;
-        $gap = (float) $gapMm;
-
-        $cols = max(1, (int) floor(($sheetW - 2 * $margin + $gap) / ($cardW + $gap)));
-        $rows = max(1, (int) floor(($sheetH - 2 * $margin + $gap) / ($cardH + $gap)));
-        $perSheet = $cols * $rows;
-
-        $gridW = $cols * $cardW + ($cols - 1) * $gap;
-        $gridH = $rows * $cardH + ($rows - 1) * $gap;
-
-        $startX = $alignCenter ? ($sheetW - $gridW) / 2 : $margin;
-        $startY = $alignCenter ? ($sheetH - $gridH) / 2 : $margin;
-
-        $colCuts = [];
-        for ($c = 0; $c < $cols; $c++) {
-            $left = $startX + $c * ($cardW + $gap);
-            $right = $left + $cardW;
-            $colCuts[] = ['left' => round($left, 1), 'right' => round($right, 1)];
-        }
-
-        $rowCuts = [];
-        for ($r = 0; $r < $rows; $r++) {
-            $top = $startY + $r * ($cardH + $gap);
-            $bottom = $top + $cardH;
-            $rowCuts[] = ['top' => round($top, 1), 'bottom' => round($bottom, 1)];
-        }
-
-        return [
-            'sheetW' => $sheetW,
-            'sheetH' => $sheetH,
-            'cols' => $cols,
-            'rows' => $rows,
-            'perSheet' => $perSheet,
-            'startX' => round($startX, 1),
-            'startY' => round($startY, 1),
-            'colCuts' => $colCuts,
-            'rowCuts' => $rowCuts
-        ];
-    }
-
-    private function downloadCardsZip($records, $type, $template)
-    {
-        $school = School::first();
-        $schoolName = $school->name ?? 'DEMO INTERNATIONAL SCHOOL';
         $zipFile = tempnam(sys_get_temp_dir(), 'idcards_') . '.zip';
         $zip = new \ZipArchive();
 
@@ -806,159 +1011,308 @@ class ModulesController extends Controller
             return redirect()->back()->with('error', 'Unable to create ZIP package on the server.');
         }
 
-        foreach ($records as $index => $rec) {
-            $isStaff = ($type === 'staff');
-            $personData = [
-                'name' => $rec->first_name . ' ' . $rec->last_name,
-                'role_info' => $isStaff
-                    ? ($rec->designation ?? 'Faculty') . ' • ' . ($rec->department ?? 'Academics')
-                    : ($rec->class_name ?? 'Class') . ' - ' . ($rec->section_name ?? 'A'),
-                'adm_no' => $isStaff ? ($rec->employee_id ?? 'STF-' . $rec->id) : ($rec->admission_no ?? 'ADM-' . $rec->id),
-                'roll_dept' => $isStaff ? ($rec->department ?? 'General') : ($rec->roll_no ?? ($index + 1)),
-                'blood_group' => $rec->blood_group ?? 'O+',
-                'phone' => $rec->phone ?? '9876543210'
-            ];
+        $used = [];
+        foreach ($cards as $card) {
+            $png = $this->createCardPng($card, $type, $template, $school, $landscape);
 
-            $pngData = $this->createCardPng($personData, $type, $template, $schoolName);
-            $filename = 'ID_Card_' . preg_replace('/[^A-Za-z0-9_-]/', '_', $personData['adm_no']) . '.png';
-            $zip->addFromString($filename, $pngData);
+            // Two people with no id number used to collide on one filename and the second
+            // card silently replaced the first inside the archive.
+            $stem = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) ($card['idNumber'] ?: ('ID-' . $card['id'])));
+            $name = $stem;
+            $n = 1;
+            while (isset($used[$name])) {
+                $name = $stem . '_' . (++$n);
+            }
+            $used[$name] = true;
+
+            $zip->addFromString('ID_Card_' . $name . '.png', $png);
         }
 
         $zip->close();
-        $downloadName = ($type === 'staff' ? 'Staff_ID_Cards.zip' : 'Student_ID_Cards.zip');
-        return response()->download($zipFile, $downloadName)->deleteFileAfterSend(true);
+
+        return response()
+            ->download($zipFile, $type === 'staff' ? 'Staff_ID_Cards.zip' : 'Student_ID_Cards.zip')
+            ->deleteFileAfterSend(true);
     }
 
-    private function createCardPng($person, $type, $template, $schoolName)
+    /** A single card as a 300 dpi PNG, drawn from the same payload as the printed sheet. */
+    private function createCardPng(array $card, string $type, $template, ?School $school, bool $landscape = false): string
     {
-        $width = 638;
-        $height = 1011;
-        $layout = $template->layout ?? 'Vertical';
-        if ($layout === 'Horizontal') {
-            $width = 1011;
-            $height = 638;
-        }
+        // 300 dpi on CR80: 54mm ≈ 638px, 85.6mm ≈ 1011px. The orientation is the one the
+        // operator chose on the form, not the template's own, so the ZIP and the printed
+        // sheet agree.
+
+        $width = $landscape ? 1011 : 638;
+        $height = $landscape ? 638 : 1011;
 
         $im = imagecreatetruecolor($width, $height);
         $white = imagecolorallocate($im, 255, 255, 255);
-        $bgLight = imagecolorallocate($im, 248, 250, 252);
-        $slate900 = imagecolorallocate($im, 15, 23, 42);
-        $slate700 = imagecolorallocate($im, 51, 65, 85);
-        $slate500 = imagecolorallocate($im, 100, 116, 139);
-        $slate200 = imagecolorallocate($im, 226, 232, 240);
-        $blue = imagecolorallocate($im, 37, 99, 235);
-        $emerald = imagecolorallocate($im, 5, 150, 105);
+        $ink = imagecolorallocate($im, 15, 23, 42);
+        $muted = imagecolorallocate($im, 100, 116, 139);
+        $hair = imagecolorallocate($im, 203, 213, 225);
+        $panel = imagecolorallocate($im, 248, 250, 252);
+        imagefilledrectangle($im, 0, 0, $width, $height, $white);
 
-        imagefill($im, 0, 0, $white);
+        [$r, $g, $b] = $this->hexToRgb($template->bg_color ?? '#1e40af');
+        $brand = imagecolorallocate($im, $r, $g, $b);
 
-        // Header accent
-        $headerColor = ($type === 'staff') ? $slate900 : $blue;
-        imagefilledrectangle($im, 0, 0, $width, 180, $headerColor);
+        $font = $this->cardTtfPath();
+        $pad = (int) round($width * 0.07);
+        $headerH = (int) round($height * 0.14);
+        imagefilledrectangle($im, 0, 0, $width, $headerH, $brand);
 
-        // Header text
-        $schoolTitle = strtoupper($schoolName);
-        imagestring($im, 5, max(20, (int)(($width - strlen($schoolTitle) * 9) / 2)), 60, $schoolTitle, $white);
-        $subTitle = ($type === 'staff') ? 'FACULTY & STAFF IDENTITY CARD' : 'STUDENT IDENTITY CARD';
-        imagestring($im, 4, max(20, (int)(($width - strlen($subTitle) * 8) / 2)), 110, $subTitle, $white);
+        $this->pngText($im, strtoupper($school->name ?? ''), $width / 2, (int) ($headerH * 0.45), 20, $white, $font, 'center');
+        $this->pngText(
+            $im,
+            $type === 'staff' ? 'STAFF IDENTITY CARD' : 'STUDENT IDENTITY CARD',
+            $width / 2,
+            (int) ($headerH * 0.78),
+            12,
+            $white,
+            $font,
+            'center'
+        );
 
-        // Photo circle
-        $cx = (int)($width / 2);
-        $cy = 340;
-        imagefilledellipse($im, $cx, $cy, 220, 220, $slate200);
-        $initial = strtoupper(substr($person['name'] ?? 'S', 0, 1));
-        imagestring($im, 5, $cx - 10, $cy - 15, $initial, $slate700);
+        $y = $headerH + (int) round($height * 0.035);
 
-        // Name
-        $name = strtoupper($person['name'] ?? 'PERSON NAME');
-        imagestring($im, 5, max(20, (int)(($width - strlen($name) * 9) / 2)), 480, $name, $slate900);
+        // Photo, or the holder's initial where there is none.
+        $photoW = (int) round($width * 0.36);
+        $photoH = (int) round($photoW * 1.2);
+        $photoX = (int) (($width - $photoW) / 2);
+        imagefilledrectangle($im, $photoX, $y, $photoX + $photoW, $y + $photoH, $panel);
+        imagerectangle($im, $photoX, $y, $photoX + $photoW, $y + $photoH, $hair);
 
-        // Role Info
-        $roleText = $person['role_info'] ?? '';
-        $roleColor = ($type === 'staff') ? $emerald : $blue;
-        imagestring($im, 4, max(20, (int)(($width - strlen($roleText) * 8) / 2)), 520, $roleText, $roleColor);
-
-        // Details block
-        imagefilledrectangle($im, 40, 570, $width - 40, 840, $bgLight);
-        imagerectangle($im, 40, 570, $width - 40, 840, $slate200);
-
-        $y = 600;
-        $fields = [
-            ($type === 'staff' ? 'Staff ID: ' : 'Adm No: ') => $person['adm_no'] ?? 'N/A',
-            ($type === 'staff' ? 'Dept: ' : 'Roll No: ') => $person['roll_dept'] ?? 'N/A',
-            'Blood Group: ' => $person['blood_group'] ?? 'O+',
-            'Phone: ' => $person['phone'] ?? '9876543210',
-        ];
-
-        foreach ($fields as $label => $val) {
-            imagestring($im, 4, 70, $y, $label, $slate500);
-            imagestring($im, 4, 300, $y, (string)$val, $slate900);
-            $y += 50;
+        $drawn = false;
+        if (!empty($card['photo'])) {
+            $local = public_path(ltrim(parse_url($card['photo'], PHP_URL_PATH) ?? '', '/'));
+            if (is_file($local)) {
+                $src = @imagecreatefromstring((string) @file_get_contents($local));
+                if ($src) {
+                    imagecopyresampled($im, $src, $photoX, $y, 0, 0, $photoW, $photoH, imagesx($src), imagesy($src));
+                    imagedestroy($src);
+                    $drawn = true;
+                }
+            }
+        }
+        if (!$drawn) {
+            // Same as the printed sheet: no photo on file is stated, so the initial is
+            // not mistaken for a likeness.
+            $this->pngText($im, $card['initial'] ?? '?', $width / 2, $y + (int) ($photoH * 0.55), 56, $muted, $font, 'center');
+            $this->pngText($im, 'NO PHOTO', $width / 2, $y + (int) ($photoH * 0.78), 11, $hair, $font, 'center');
         }
 
-        // Footer Barcode & Signature
-        imagefilledrectangle($im, 0, $height - 100, $width, $height, $slate200);
-        imagestring($im, 4, 40, $height - 60, "|||| | ||||| || ||||||", $slate700);
-        imagestring($im, 4, $width - 240, $height - 60, "Authorized Signatory", $slate700);
+        $y += $photoH + (int) round($height * 0.035);
+
+        if (!empty($card['name'])) {
+            $this->pngText($im, strtoupper($card['name']), $width / 2, $y, 22, $ink, $font, 'center');
+            $y += (int) round($height * 0.035);
+        }
+        if (!empty($card['subtitle'])) {
+            $this->pngText($im, $card['subtitle'], $width / 2, $y, 14, $brand, $font, 'center');
+            $y += (int) round($height * 0.03);
+        }
+
+        $y += (int) round($height * 0.012);
+        imageline($im, $pad, $y, $width - $pad, $y, $hair);
+        $y += (int) round($height * 0.028);
+
+        foreach ($card['rows'] as $row) {
+            $this->pngText($im, $row['label'], $pad, $y, 12, $muted, $font, 'left');
+            $this->pngText($im, (string) $row['value'], $width - $pad, $y, 13, $ink, $font, 'right');
+            $y += (int) round($height * 0.03);
+        }
+
+        // Code 39, drawn as real bars so a scanner reads the card.
+        if (!empty($card['barcode'])) {
+            $barTop = $height - (int) round($height * 0.115);
+            $barH = (int) round($height * 0.055);
+            $avail = $width - 2 * $pad;
+            $unit = max(1.0, $avail / max(1, $card['barcode']['units']));
+            $x = (float) $pad;
+            foreach ($card['barcode']['bars'] as $bar) {
+                $w = $unit * $bar['units'];
+                if ($bar['dark']) {
+                    imagefilledrectangle($im, (int) round($x), $barTop, (int) round($x + $w) - 1, $barTop + $barH, $ink);
+                }
+                $x += $w;
+            }
+            $this->pngText($im, $card['barcode']['text'], $width / 2, $barTop + $barH + (int) round($height * 0.028), 12, $muted, $font, 'center');
+        }
+
+        if (!empty($card['showSignature'])) {
+            $sigY = $height - (int) round($height * 0.022);
+            imageline($im, $width - $pad - (int) ($width * 0.3), $sigY - 18, $width - $pad, $sigY - 18, $hair);
+            $this->pngText($im, 'Authorized Signatory', $width - $pad, $sigY, 10, $muted, $font, 'right');
+        }
 
         ob_start();
         imagepng($im);
-        $data = ob_get_clean();
+        $data = (string) ob_get_clean();
         imagedestroy($im);
 
         return $data;
     }
 
+    /** A TrueType face to draw with, or null to fall back to GD's bitmap fonts. */
+    private function cardTtfPath(): ?string
+    {
+        if (!function_exists('imagettftext')) {
+            return null;
+        }
+
+        foreach ([
+            resource_path('fonts/DejaVuSans.ttf'),
+            'C:/Windows/Fonts/arial.ttf',
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+            '/Library/Fonts/Arial.ttf',
+        ] as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /** Draw text left-, centre- or right-aligned at a baseline, TrueType where possible. */
+    private function pngText($im, string $text, $x, int $baseline, int $size, int $colour, ?string $font, string $align = 'left'): void
+    {
+        if ($text === '') {
+            return;
+        }
+
+        if ($font !== null) {
+            $box = imagettfbbox($size, 0, $font, $text);
+            $textW = (int) abs($box[2] - $box[0]);
+            $drawX = match ($align) {
+                'center' => (int) round($x - $textW / 2),
+                'right' => (int) round($x - $textW),
+                default => (int) round($x),
+            };
+            imagettftext($im, $size, 0, $drawX, $baseline, $colour, $font, $text);
+
+            return;
+        }
+
+        // GD's largest built-in face, so the card is at least legible without a font file.
+        $gdFont = 5;
+        $textW = imagefontwidth($gdFont) * strlen($text);
+        $drawX = match ($align) {
+            'center' => (int) round($x - $textW / 2),
+            'right' => (int) round($x - $textW),
+            default => (int) round($x),
+        };
+        imagestring($im, $gdFont, $drawX, $baseline - imagefontheight($gdFont), $text, $colour);
+    }
+
+    private function hexToRgb(?string $hex): array
+    {
+        $hex = ltrim((string) $hex, '#');
+        if (strlen($hex) === 3) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+        if (!preg_match('/^[0-9a-fA-F]{6}$/', $hex)) {
+            return [30, 64, 175];
+        }
+
+        return [hexdec(substr($hex, 0, 2)), hexdec(substr($hex, 2, 2)), hexdec(substr($hex, 4, 2))];
+    }
+
+    // ── Designs ───────────────────────────────────────────────────────────────
+
     public function storeIdCardTemplate(Request $request)
     {
-        $request->validate([
-            'title' => 'required|string|max:255',
-            'card_type' => 'required|in:Student,Staff',
-            'layout' => 'required|in:Vertical,Horizontal',
-            'bg_color' => 'required|string',
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'card_type' => ['required', Rule::in(['Student', 'Staff'])],
+            'layout' => ['required', Rule::in(['Vertical', 'Horizontal'])],
+            'bg_color' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'width_mm' => ['nullable', 'numeric', 'min:' . IdCardSheet::MIN_CARD_MM, 'max:' . IdCardSheet::MAX_CARD_MM],
+            'height_mm' => ['nullable', 'numeric', 'min:' . IdCardSheet::MIN_CARD_MM, 'max:' . IdCardSheet::MAX_CARD_MM],
+            'fields' => ['nullable', 'array'],
+            'fields.*' => [Rule::in(array_keys(IdCard::FIELDS))],
+        ], [
+            'bg_color.regex' => 'Pick a colour as a six-digit hex value, e.g. #1e40af.',
         ]);
 
-        $defaultWidth = $request->layout === 'Horizontal' ? 85.60 : 54.00;
-        $defaultHeight = $request->layout === 'Horizontal' ? 54.00 : 85.60;
-        $width = (float) $request->input('width_mm', $defaultWidth);
-        $height = (float) $request->input('height_mm', $defaultHeight);
-        if ($width <= 0) $width = $defaultWidth;
-        if ($height <= 0) $height = $defaultHeight;
+        $horizontal = $validated['layout'] === 'Horizontal';
+        $width = (float) ($validated['width_mm'] ?? 0) ?: ($horizontal ? 85.60 : 54.00);
+        $height = (float) ($validated['height_mm'] ?? 0) ?: ($horizontal ? 54.00 : 85.60);
+
+        // A design with no fields chosen takes that card type's standard set, so it can
+        // never print a card with nothing on it.
+        $fields = $validated['fields'] ?? [];
+        $fields = array_values(array_filter(
+            $fields,
+            fn ($f) => in_array(IdCard::FIELDS[$f]['for'], [IdCard::BOTH, $validated['card_type']], true)
+                && IdCard::FIELDS[$f]['kind'] !== 'none'
+        ));
+        if ($fields === []) {
+            $fields = $validated['card_type'] === 'Staff'
+                ? IdCard::DEFAULT_STAFF_FIELDS
+                : IdCard::DEFAULT_STUDENT_FIELDS;
+        }
 
         $newId = DB::table('id_card_templates')->insertGetId([
-            'title' => $request->title,
-            'card_type' => $request->card_type,
-            'layout' => $request->layout,
+            'title' => $validated['title'],
+            'card_type' => $validated['card_type'],
+            'layout' => $validated['layout'],
             'width_mm' => $width,
             'height_mm' => $height,
-            'bg_color' => $request->bg_color,
-            'fields_json' => json_encode(['Photo', 'Name', 'ID No', 'Role/Class', 'Blood Group', 'Barcode']),
+            'bg_color' => $validated['bg_color'],
+            'fields_json' => json_encode($fields),
             'is_default' => 0,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        $redirectUrl = ($request->card_type === 'Staff')
+        $redirectUrl = $validated['card_type'] === 'Staff'
             ? route('id-cards.staff', ['template_id' => $newId])
             : route('id-cards.students', ['template_id' => $newId]);
 
-        return redirect($redirectUrl)->with('success', 'New ID Card design template "' . $request->title . '" created successfully.');
+        return redirect($redirectUrl)->with('success', 'Card design "' . $validated['title'] . '" created.');
     }
 
     public function setDefaultTemplate($id)
     {
         $tpl = DB::table('id_card_templates')->where('id', $id)->first();
-        if ($tpl) {
-            DB::table('id_card_templates')->where('card_type', $tpl->card_type)->update(['is_default' => 0]);
-            DB::table('id_card_templates')->where('id', $id)->update(['is_default' => 1]);
+        if (!$tpl) {
+            return redirect()->back()->with('error', 'That card design no longer exists.');
         }
 
-        return redirect()->back()->with('success', 'Default card template updated.');
+        DB::transaction(function () use ($tpl, $id) {
+            DB::table('id_card_templates')->where('card_type', $tpl->card_type)->update(['is_default' => 0]);
+            DB::table('id_card_templates')->where('id', $id)->update(['is_default' => 1, 'updated_at' => now()]);
+        });
+
+        return redirect()->back()->with('success', 'Default card design updated.');
     }
 
     public function deleteIdCardTemplate($id)
     {
+        $tpl = DB::table('id_card_templates')->where('id', $id)->first();
+        if (!$tpl) {
+            return redirect()->back()->with('error', 'That card design no longer exists.');
+        }
+
+        // Deleting the last design of a type would leave that tab with nothing to print
+        // with, and the card would fall back to the built-in field list with no colour.
+        $remaining = DB::table('id_card_templates')->where('card_type', $tpl->card_type)->count();
+        if ($remaining <= 1) {
+            return redirect()->back()->with('error', 'This is the only ' . strtolower($tpl->card_type) . ' card design. Create another before deleting it.');
+        }
+
         DB::table('id_card_templates')->where('id', $id)->delete();
-        return redirect()->back()->with('success', 'Card template deleted.');
+
+        // A deleted default leaves the type with none, so the oldest remaining design takes over.
+        if ($tpl->is_default) {
+            $next = DB::table('id_card_templates')->where('card_type', $tpl->card_type)->orderBy('id')->first();
+            if ($next) {
+                DB::table('id_card_templates')->where('id', $next->id)->update(['is_default' => 1]);
+            }
+        }
+
+        return redirect()->back()->with('success', 'Card design deleted.');
     }
 
     // =========================================================================

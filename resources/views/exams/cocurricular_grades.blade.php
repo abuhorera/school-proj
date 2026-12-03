@@ -50,7 +50,7 @@
                 <select name="section_id" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-purple-500 focus:bg-white transition text-xs">
                     <option value="">All Sections</option>
                     @foreach($sections as $sec)
-                    <option value="{{ $sec->id }}" {{ $sectionId == $sec->id ? 'selected' : '' }}>{{ $sec->name }}</option>
+                    <option value="{{ $sec->id }}" {{ $sectionId == $sec->id ? 'selected' : '' }}>{{ $classId ? $sec->name : trim(($sec->schoolClass->name ?? '') . ' - ' . $sec->name, ' -') }}</option>
                     @endforeach
                 </select>
             </div>
@@ -63,6 +63,36 @@
                 </button>
             </div>
         </form>
+    </div>
+
+    <!-- Areas the school grades (cocurricular_areas) -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden mt-5">
+        <div class="p-4 border-b border-slate-100 bg-slate-50/60">
+            <h3 class="font-bold text-slate-800 text-sm">Co-Scholastic Areas</h3>
+            <p class="text-[11px] text-slate-500">The areas graded below. Retiring an area keeps the grades already recorded under it.</p>
+        </div>
+        <div class="p-4 space-y-3">
+            <div class="flex flex-wrap gap-2">
+                @forelse($areaRecords as $area)
+                    <span class="inline-flex items-center gap-2 px-2.5 py-1 bg-purple-50 text-purple-800 border border-purple-100 rounded-lg text-xs font-semibold">
+                        {{ $area->name }}
+                        <form action="{{ route('exams.cocurricular.areas.delete', $area->id) }}" method="POST" onsubmit="return confirm('Stop grading &quot;{{ addslashes($area->name) }}&quot;?');" class="inline">
+                            @csrf
+                            <button type="submit" class="text-purple-400 hover:text-rose-600 transition" title="Stop grading this area">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </form>
+                    </span>
+                @empty
+                    <p class="text-xs text-slate-400">No areas are listed yet, so there is nothing to grade. Add one below.</p>
+                @endforelse
+            </div>
+            <form action="{{ route('exams.cocurricular.areas.store') }}" method="POST" class="flex items-center gap-2">
+                @csrf
+                <input type="text" name="name" required maxlength="191" placeholder="Add an area, e.g. Music & Rhythm" class="flex-1 max-w-md px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-purple-500 focus:bg-white transition">
+                <button type="submit" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-lg transition">Add Area</button>
+            </form>
+        </div>
     </div>
 
     <!-- Student Cocurricular Matrix -->

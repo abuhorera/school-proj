@@ -123,7 +123,7 @@ class PtmController extends Controller
         $schoolId = 1;
         $school = School::find($schoolId) ?? School::first();
         $classes = SchoolClass::where('school_id', $schoolId)->orderBy('name')->get();
-        $sections = Section::where('school_id', $schoolId)->orderBy('name')->get();
+        $sections = Section::forSchool($schoolId)->with('schoolClass')->orderBy('name')->get();
 
         return view('ptm.create', compact('school', 'classes', 'sections'));
     }
@@ -237,7 +237,7 @@ class PtmController extends Controller
         $school = School::find($schoolId) ?? School::first();
         $meeting = PtmMeeting::where('school_id', $schoolId)->findOrFail($id);
         $classes = SchoolClass::where('school_id', $schoolId)->orderBy('name')->get();
-        $sections = Section::where('school_id', $schoolId)->orderBy('name')->get();
+        $sections = Section::forSchool($schoolId)->with('schoolClass')->orderBy('name')->get();
 
         return view('ptm.edit', compact('school', 'meeting', 'classes', 'sections'));
     }

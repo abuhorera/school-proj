@@ -289,21 +289,34 @@ class CommunicateController extends Controller
         $group = $request->recipient_group;
         $recipientCount = 0;
 
+        // Every one of these used to fall back to an invented number when the query came
+        // back empty (120 parents, 35 staff, 25 selected), and two were not queries at all:
+        // "Parents with Due Fees" was a flat 42 under a comment reading "Dynamic
+        // estimation", and "Parents with No Dues" a flat 78. The figure is not cosmetic —
+        // it is multiplied by the per-message rate and checked against the comms wallet, so
+        // the school was quoted a price for messages to recipients that do not exist.
+        $withDues = \App\Models\StudentFeeAllocation::outstanding()
+            ->whereRaw(\App\Models\StudentFeeAllocation::balanceSql() . ' > 0')
+            ->distinct()
+            ->pluck('student_id');
+
         if ($group === 'All Parents') {
-            $recipientCount = Student::count() ?: 120;
+            $recipientCount = Student::where('status', 'active')->count();
         } elseif ($group === 'All Staff') {
-            $recipientCount = Staff::count() ?: 35;
+            $recipientCount = Staff::where('status', 'active')->count();
         } elseif ($group === 'Parents with Due Fees') {
-            $recipientCount = 42; // Dynamic estimation
+            $recipientCount = Student::where('status', 'active')->whereIn('id', $withDues)->count();
         } elseif ($group === 'Parents with No Dues') {
-            $recipientCount = 78;
+            $recipientCount = Student::where('status', 'active')->whereNotIn('id', $withDues)->count();
         } elseif ($group === 'Parents of Specific Class(es)') {
-            $classIds = (array) $request->input('class_ids', []);
-            $recipientCount = Student::whereHas('enrollments', function($q) use ($classIds) {
-                $q->whereIn('class_id', $classIds);
-            })->count() ?: (count($classIds) * 30);
+            $classIds = array_filter((array) $request->input('class_ids', []));
+            $recipientCount = $classIds
+                ? Student::where('status', 'active')->whereHas('enrollments', function ($q) use ($classIds) {
+                    $q->whereIn('class_id', $classIds);
+                })->count()
+                : 0;
         } else {
-            $recipientCount = count((array) $request->input('student_ids', [])) ?: 25;
+            $recipientCount = count(array_filter((array) $request->input('student_ids', [])));
         }
 
         // Calculate costs: SMS: ₹0.25, WhatsApp: ₹0.85, Email: ₹0.05, Push: ₹0.00

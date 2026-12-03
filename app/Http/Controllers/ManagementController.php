@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\CbcCompetency;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Subject;
@@ -124,7 +125,14 @@ class ManagementController extends Controller
     public function hpcCbc()
     {
         $school = School::first();
-        $competencies = DB::table('cbc_competencies')->get();
+
+        // Was DB::table('cbc_competencies')->get(): every school's competencies, and
+        // as raw rows, so `indicators` arrived as the undecoded JSON string the view
+        // then printed into a badge. Through the model it is cast to an array, and
+        // scoped to this school.
+        $competencies = $school
+            ? CbcCompetency::forSchool($school->id)->orderBy('name')->get()
+            : collect();
 
         return view('management.hpc_cbc', compact('school', 'competencies'));
     }

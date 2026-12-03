@@ -53,15 +53,30 @@ use App\Http\Controllers\CourseController;
 // Payment gateway callbacks: no login, no CSRF; the signature is checked in the controller.
 Route::post('/webhooks/razorpay', [GatewayWebhookController::class, 'razorpay'])->middleware('throttle:120,1')->name('webhooks.razorpay');
 
-// Root redirect
-Route::get('/', function () {
-    return redirect()->route('dashboard');
+// Public IDPS Bachhol website (no login). Content: config/idps.php
+// The homepage is the public site; the ERP is reached via /login → /school/dashboard.
+Route::get('/', [\App\Http\Controllers\PublicSiteController::class, 'home'])->name('site.home');
+Route::redirect('/site', '/', 301);
+
+Route::prefix('site')->name('site.')->controller(\App\Http\Controllers\PublicSiteController::class)->group(function () {
+    Route::get('/about-us', 'about')->name('about');
+    Route::get('/academics', 'academics')->name('academics');
+    Route::get('/admissions', 'admissions')->name('admissions');
+    Route::get('/facilities', 'facilities')->name('facilities');
+    Route::get('/student-life', 'studentLife')->name('student-life');
+    Route::get('/gallery', 'gallery')->name('gallery');
+    Route::get('/news-events', 'news')->name('news');
+    Route::get('/mandatory-disclosure', 'disclosure')->name('disclosure');
+    Route::get('/contact-us', 'contact')->name('contact');
+    Route::post('/enquiry', 'enquire')->middleware('throttle:6,1')->name('enquire');
 });
 
 // Authentication & Demo Logins
 Route::get('/login', [AuthController::class, 'showLogin'])->middleware('guest')->name('login');
-Route::post('/login', [AuthController::class, 'login'])->middleware(['guest', 'throttle:100,1']);
-Route::get('/demo-login/{role}', [AuthController::class, 'demoLogin'])->name('demo.login');
+// 10 attempts per minute per IP. The teacher panel on the login page posts to
+// this same route, so it is throttled and validated identically.
+Route::post('/login', [AuthController::class, 'login'])->middleware(['guest', 'throttle:10,1']);
+Route::get('/demo-login/{role}', [AuthController::class, 'demoLogin'])->middleware(['guest', 'throttle:100,1'])->name('demo.login');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Theme Switcher Route
@@ -70,9 +85,36 @@ Route::get('/set-theme/{theme}', function ($theme) {
 })->name('theme.set');
 
 // Protected School ERP Routes
-Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function () {
+Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/audit-log', [\App\Http\Controllers\AuditLogController::class, 'index'])->name('audit.index');
+
+    // =========================================================================
+    // TEACHER ROLE & MODULE ACCESS (admin panel)
+    // Who may open which module. Guarded twice: the 'teachers.permissions'
+    // ability in config/permissions.php and an unrestricted-role check in the
+    // controller's constructor.
+    // =========================================================================
+    Route::prefix('teacher-access')->name('teacher-access.')
+        ->controller(\App\Http\Controllers\TeacherAccessController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/bulk-apply', 'bulkApply')->name('bulk-apply');
+
+            Route::get('/role-template', 'roleDefaults')->name('role-defaults');
+            Route::post('/role-template', 'updateRoleDefaults')->name('role-defaults.update');
+
+            Route::get('/presets', 'presets')->name('presets');
+            Route::post('/presets', 'storePreset')->name('presets.store');
+            Route::put('/presets/{preset}', 'updatePreset')->name('presets.update');
+            Route::delete('/presets/{preset}', 'destroyPreset')->name('presets.destroy');
+
+            Route::get('/{user}', 'edit')->name('edit');
+            Route::put('/{user}', 'update')->name('update');
+            Route::post('/{user}/reset', 'resetToRole')->name('reset');
+            Route::post('/{user}/apply-preset', 'applyPreset')->name('apply-preset');
+            Route::post('/{user}/copy-from', 'copyFrom')->name('copy-from');
+            Route::post('/{user}/toggle-active', 'toggleActive')->name('toggle-active');
+        });
 
     // =========================================================================
     // 🔥 COMPLETE 16 FINANCE & FEES SUB-MODULES (Exact match to demo)
@@ -350,6 +392,10 @@ Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function 
         Route::get('/facilities', [SchoolWebsiteController::class, 'facilities'])->name('facilities');
         Route::get('/testimonials', [SchoolWebsiteController::class, 'testimonials'])->name('testimonials');
         Route::get('/disclosure', [SchoolWebsiteController::class, 'disclosure'])->name('disclosure');
+        // Content editor: every section of every public page (App\Support\SiteSchema)
+        Route::get('/content/{page}', [SchoolWebsiteController::class, 'content'])->name('content');
+        Route::post('/content/{page}/{section}', [SchoolWebsiteController::class, 'save'])->name('content.save');
+        Route::post('/content/{page}/{section}/reset', [SchoolWebsiteController::class, 'reset'])->name('content.reset');
     });
 
     // =========================================================================
@@ -403,6 +449,8 @@ Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function 
     // Cocurricular Grades
     Route::get('/cocurricular-grades', [ExamController::class, 'cocurricularGrades'])->name('exams.cocurricular');
     Route::post('/cocurricular-grades/save', [ExamController::class, 'saveCocurricularGrades'])->name('exams.cocurricular.save');
+    Route::post('/cocurricular-areas', [ExamController::class, 'storeCocurricularArea'])->name('exams.cocurricular.areas.store');
+    Route::post('/cocurricular-areas/{id}/delete', [ExamController::class, 'destroyCocurricularArea'])->name('exams.cocurricular.areas.delete');
 
     // Manage Grades
     Route::get('/grades', [ExamController::class, 'grades'])->name('exams.grades');
@@ -416,6 +464,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function 
     Route::get('/marksheet/upload', [ExamController::class, 'uploadMarksheet'])->name('exams.marksheet.upload');
     Route::post('/marksheet/upload', [ExamController::class, 'storeUploadedMarksheet'])->name('exams.marksheet.upload.store');
     Route::get('/marksheet/upload-list', [ExamController::class, 'uploadList'])->name('exams.marksheet.upload-list');
+    Route::get('/marksheet/upload/{id}/download', [ExamController::class, 'downloadUpload'])->name('exams.marksheet.upload.download');
     Route::post('/marksheet/upload/{id}/toggle-publish', [ExamController::class, 'togglePublishUpload'])->name('exams.marksheet.upload.toggle');
     Route::post('/marksheet/upload/{id}/delete', [ExamController::class, 'destroyUpload'])->name('exams.marksheet.upload.delete');
 
@@ -437,39 +486,48 @@ Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function 
     Route::prefix('cbc')->name('cbc.')->group(function () {
         Route::get('/', [CbcAcademicsController::class, 'dashboard'])->name('index');
         Route::get('/dashboard', [CbcAcademicsController::class, 'dashboard'])->name('dashboard');
-        
+
         // Strands & Learning Outcomes
         Route::get('/strands', [CbcAcademicsController::class, 'strands'])->name('strands');
         Route::post('/strands', [CbcAcademicsController::class, 'storeStrand'])->name('strands.store');
-        Route::match(['post', 'delete'], '/strands/{id}/delete', [CbcAcademicsController::class, 'destroyStrand'])->name('strands.delete');
+        Route::put('/strands/{id}', [CbcAcademicsController::class, 'updateStrand'])->name('strands.update');
         Route::delete('/strands/{id}', [CbcAcademicsController::class, 'destroyStrand'])->name('strands.destroy');
         Route::post('/outcomes', [CbcAcademicsController::class, 'storeOutcome'])->name('outcomes.store');
-        Route::match(['post', 'delete'], '/outcomes/{id}/delete', [CbcAcademicsController::class, 'destroyOutcome'])->name('outcomes.delete');
+        Route::put('/outcomes/{id}', [CbcAcademicsController::class, 'updateOutcome'])->name('outcomes.update');
         Route::delete('/outcomes/{id}', [CbcAcademicsController::class, 'destroyOutcome'])->name('outcomes.destroy');
 
         // CBC Assessments
         Route::get('/assessments', [CbcAcademicsController::class, 'assessments'])->name('assessments');
         Route::post('/assessments', [CbcAcademicsController::class, 'storeAssessment'])->name('assessments.store');
+        Route::put('/assessments/{id}', [CbcAcademicsController::class, 'updateAssessment'])->name('assessments.update');
+        Route::delete('/assessments/{id}', [CbcAcademicsController::class, 'destroyAssessment'])->name('assessments.destroy');
         Route::post('/assessments/evaluate', [CbcAcademicsController::class, 'saveEvaluations'])->name('assessments.evaluate');
 
         // Core Competencies
         Route::get('/competencies', [CbcAcademicsController::class, 'competencies'])->name('competencies');
         Route::post('/competencies', [CbcAcademicsController::class, 'storeCompetency'])->name('competencies.store');
-        Route::post('/competencies/seed-defaults', [CbcAcademicsController::class, 'seedDefaults'])->name('competencies.seed');
-        Route::match(['post', 'delete'], '/competencies/{id}/delete', [CbcAcademicsController::class, 'destroyCompetency'])->name('competencies.delete');
+        Route::put('/competencies/{id}', [CbcAcademicsController::class, 'updateCompetency'])->name('competencies.update');
         Route::delete('/competencies/{id}', [CbcAcademicsController::class, 'destroyCompetency'])->name('competencies.destroy');
 
         // Senior Pathways & Tracks
         Route::get('/pathways', [CbcAcademicsController::class, 'pathways'])->name('pathways');
         Route::post('/pathways', [CbcAcademicsController::class, 'storePathway'])->name('pathways.store');
-        Route::match(['post', 'delete'], '/pathways/{id}/delete', [CbcAcademicsController::class, 'destroyPathway'])->name('pathways.delete');
+        Route::put('/pathways/{id}', [CbcAcademicsController::class, 'updatePathway'])->name('pathways.update');
         Route::delete('/pathways/{id}', [CbcAcademicsController::class, 'destroyPathway'])->name('pathways.destroy');
         Route::post('/tracks', [CbcAcademicsController::class, 'storeTrack'])->name('tracks.store');
+        Route::put('/tracks/{id}', [CbcAcademicsController::class, 'updateTrack'])->name('tracks.update');
+        Route::delete('/tracks/{id}', [CbcAcademicsController::class, 'destroyTrack'])->name('tracks.destroy');
 
         // CBC Reports & Holistic Analytics
         Route::get('/cbcreports', [CbcAcademicsController::class, 'reports'])->name('reports');
         Route::get('/reports', [CbcAcademicsController::class, 'reports']); // alias
         Route::get('/reports/student/{id}', [CbcAcademicsController::class, 'showStudentReport'])->name('reports.student');
+
+        // The teacher's screen behind the card: core competency observations and the
+        // holistic summary that Part II and the summary box print.
+        Route::get('/reports/profile/{id}', [CbcAcademicsController::class, 'studentProfile'])->name('reports.profile');
+        Route::post('/reports/profile/{id}/observations', [CbcAcademicsController::class, 'saveObservations'])->name('reports.observations');
+        Route::post('/reports/profile/{id}/summary', [CbcAcademicsController::class, 'saveSummary'])->name('reports.summary');
     });
     // =========================================================================
     // 🔥 COMPLETE ONLINE EXAMINATIONS SUITE (CBT, Question Bank, Online Exams)
@@ -510,8 +568,15 @@ Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function 
         Route::post('/take/{id}/submit', [OnlineExamController::class, 'submitExam'])->name('submit');
     });
     Route::get('/online-exams', [OnlineExamController::class, 'dashboard']); // alias
-    Route::get('/osm', [ModulesController::class, 'osmConsole'])->name('osm.index');
-    Route::get('/surveys', [ModulesController::class, 'surveys'])->name('surveys.index');
+    // Both of these named ModulesController methods that do not exist. They now reach the
+    // real screens, the same way /hostel below reaches HostelController.
+    //
+    // /surveys genuinely 500'd: the survey module is mounted on the singular /school/survey,
+    // and nothing else claimed this plural URL. /osm did not, because the osm group further
+    // down registered '/' on the same URI and, being later, replaced this route outright —
+    // name included — which is what hid the dead reference. That duplicate is now gone.
+    Route::get('/osm', [OsmController::class, 'dashboard'])->name('osm.index');
+    Route::get('/surveys', [SurveyController::class, 'index'])->name('surveys.index');
     Route::get('/library', [ModulesController::class, 'library'])->name('library.index');
     Route::get('/transport', [ModulesController::class, 'transport'])->name('transport.index');
     Route::get('/hostel', [HostelController::class, 'dashboard'])->name('hostel.index');
@@ -682,7 +747,11 @@ Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function 
     // 🔥 OSM MODULE (ON-SCREEN MARKING & DIGITAL EVALUATION)
     // ==========================================
     Route::prefix('osm')->group(function () {
-        Route::get('/', function () { return redirect()->route('osm.dashboard'); });
+        // A 'GET /' used to sit here redirecting to osm.dashboard. It was the same URI as
+        // the osm.index alias above and, being registered later, replaced it outright —
+        // name and all — which is what kept that alias's reference to a non-existent
+        // controller method from ever surfacing. The alias serves /school/osm now, so
+        // nothing declares this URI twice. Do not re-add it.
         Route::get('/dashboard', [OsmController::class, 'dashboard'])->name('osm.dashboard');
         
         // Sessions
@@ -1073,30 +1142,24 @@ Route::prefix('school')->middleware(['auth', 'action.allowed'])->group(function 
 
     // Direct Live Demo Aliases - ID Cards
     Route::prefix('id-cards')->name('id-cards.')->group(function () {
-        Route::get('/', function(\Illuminate\Http\Request $request) {
-            return app(ModulesController::class)->idCards($request, 'students');
-        })->name('index');
-        Route::get('/students', function(\Illuminate\Http\Request $request) {
-            return app(ModulesController::class)->idCards($request, 'students');
-        })->name('students');
+        // These three were closures calling the controller by hand. EnsureActionAllowed
+        // resolves the ability from the route's "Controller@action", and a closure route
+        // has none, so no permission rule could ever match them: the ID card screens were
+        // open to every signed-in role however config/permissions.php was written.
+        Route::get('/', [ModulesController::class, 'idCardsStudents'])->name('index');
+        Route::get('/students', [ModulesController::class, 'idCardsStudents'])->name('students');
         Route::post('/students/generate', [ModulesController::class, 'generateStudentIdCards'])->name('students.generate');
 
-        Route::get('/staff', function(\Illuminate\Http\Request $request) {
-            return app(ModulesController::class)->idCards($request, 'staff');
-        })->name('staff');
+        Route::get('/staff', [ModulesController::class, 'idCardsStaff'])->name('staff');
         Route::post('/staff/generate', [ModulesController::class, 'generateStaffIdCards'])->name('staff.generate');
 
-        Route::get('/designs', function(\Illuminate\Http\Request $request) {
-            return app(ModulesController::class)->idCards($request, 'designs');
-        })->name('designs');
+        Route::get('/designs', [ModulesController::class, 'idCardsDesigns'])->name('designs');
         Route::post('/templates/store', [ModulesController::class, 'storeIdCardTemplate'])->name('templates.store');
         Route::post('/templates/{id}/default', [ModulesController::class, 'setDefaultTemplate'])->name('templates.default');
         Route::delete('/templates/{id}', [ModulesController::class, 'deleteIdCardTemplate'])->name('templates.delete');
     });
 
-    Route::get('/staff-id-card', function(\Illuminate\Http\Request $request) {
-        return app(ModulesController::class)->idCards($request, 'staff');
-    })->name('staff.id-card');
+    Route::get('/staff-id-card', [ModulesController::class, 'idCardsStaff'])->name('staff.id-card');
 
     // =========================================================================
     // COMMUNICATE MODULE (Multi-School ERP Sub-menus)

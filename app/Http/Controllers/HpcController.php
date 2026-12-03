@@ -11,6 +11,8 @@ use App\Models\HpcCardSetting;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\AcademicSession;
+use App\Models\School;
+use App\Models\SchoolComplianceProfile;
 use Illuminate\Support\Facades\Storage;
 
 class HpcController extends Controller
@@ -254,6 +256,78 @@ class HpcController extends Controller
     }
 
     /**
+     * The Part A1 "general information" a new HPC card starts with, read from the database.
+     *
+     * Every one of these fields used to be a literal in storeCards(), written onto the card
+     * of each real student it generated:
+     *
+     *   school_name   'YUG INTERNATIONAL SCHOOL'      the demo school, whoever owned the
+     *                                                 database
+     *   school_address / village_ward / brc / crc / district / state / pin_code
+     *                                                 a demo address in Raipur
+     *   udise_code    '22100405102'                   a government school code, invented
+     *   teacher_code  'TCH-2024-99'                   invented
+     *   apaar_id      '9845-' . rand() . '-' . rand() a child's government academic
+     *                                                 account number, RANDOMLY GENERATED
+     *                                                 per card
+     *   blood_group   $student->blood_group ?? 'B+'   a medical fact, invented when unknown
+     *   height_cm 115 / weight_kg 20                  invented measurements
+     *
+     * The card is an official NEP-2020 progress document, and the same literals were the
+     * pre-filled values of the Part A1 edit form, so opening a card and pressing Save wrote
+     * the invented UDISE code, blood group and measurements into the database as though the
+     * school had entered them.
+     *
+     * Now: what the database knows is copied in, and what it does not know is left out
+     * entirely so the form renders an empty field for the school to fill. A key is omitted
+     * rather than set to an empty string, so a teacher's own entry is never overwritten by
+     * a blank on the next save.
+     *
+     * @return array<string, mixed>
+     */
+    /**
+     * The school record and its compliance profile, for the card views to fall back on
+     * when a card has no value of its own. Replaces the demo school's name, address and
+     * UDISE code, which the views printed as literals.
+     *
+     * @return array{0: ?School, 1: ?SchoolComplianceProfile}
+     */
+    private function schoolIdentity(): array
+    {
+        $school = School::first();
+        $compliance = $school
+            ? SchoolComplianceProfile::where('school_id', $school->id)->first()
+            : null;
+
+        return [$school, $compliance];
+    }
+
+    private function generalInfoFor(Student $student): array
+    {
+        $school = School::find($student->school_id) ?? School::first();
+        $compliance = $school
+            ? SchoolComplianceProfile::where('school_id', $school->id)->first()
+            : null;
+
+        $info = [
+            'school_name' => $school?->name,
+            'school_address' => $school?->address,
+            'udise_code' => $compliance?->udise_code,
+            'blood_group' => $student->blood_group,
+            'height_cm' => $student->height,
+            'weight_kg' => $student->weight,
+        ];
+
+        // apaar_id is deliberately not prefilled from students.national_id_number: that
+        // column holds a national id, which is a different number, and printing it in the
+        // APAAR field would publish a child's national id under the wrong label.
+        //
+        // village_ward, brc, crc, district, state, pin_code and teacher_code have nowhere
+        // to come from in this schema: they are left for the school to enter.
+        return array_filter($info, fn ($value) => $value !== null && $value !== '');
+    }
+
+    /**
      * Store Bulk Cards for a Class
      */
     public function storeCards(Request $request)
@@ -292,22 +366,7 @@ class HpcController extends Controller
                     'framework_id' => $framework ? $framework->id : null,
                     'stage' => $framework ? $framework->stage : 'Foundational',
                     'status' => 'draft',
-                    'general_info_json' => [
-                        'school_name' => 'YUG INTERNATIONAL SCHOOL',
-                        'school_address' => 'Bhatagaon, Raipur, Chhattisgarh 490021',
-                        'village_ward' => 'Ward 42',
-                        'brc' => 'Raipur Urban BRC',
-                        'crc' => 'Bhatagaon CRC',
-                        'district' => 'Raipur',
-                        'state' => 'Chhattisgarh',
-                        'pin_code' => '490021',
-                        'udise_code' => '22100405102',
-                        'teacher_code' => 'TCH-2024-99',
-                        'apaar_id' => '9845-' . rand(1000, 9999) . '-' . rand(1000, 9999),
-                        'blood_group' => $student->blood_group ?? 'B+',
-                        'height_cm' => 115,
-                        'weight_kg' => 20,
-                    ],
+                    'general_info_json' => $this->generalInfoFor($student),
                     'attendance_json' => [
                         'total_working' => 220,
                         'total_present' => 210,
@@ -332,8 +391,9 @@ class HpcController extends Controller
         $card = HpcCard::with(['student', 'schoolClass', 'framework'])->findOrFail($id);
         $activePart = $request->query('part', 'A1');
         $setting = HpcCardSetting::first() ?? new HpcCardSetting();
+        [$school, $compliance] = $this->schoolIdentity();
 
-        return view('hpc.show_card', compact('card', 'activePart', 'setting'));
+        return view('hpc.show_card', compact('card', 'activePart', 'setting', 'school', 'compliance'));
     }
 
     /**
@@ -415,8 +475,9 @@ class HpcController extends Controller
     {
         $card = HpcCard::with(['student', 'schoolClass', 'framework'])->findOrFail($id);
         $setting = HpcCardSetting::first() ?? new HpcCardSetting();
+        [$school, $compliance] = $this->schoolIdentity();
 
-        return view('hpc.preview_card', compact('card', 'setting'));
+        return view('hpc.preview_card', compact('card', 'setting', 'school', 'compliance'));
     }
 
     /**
@@ -427,8 +488,9 @@ class HpcController extends Controller
         $card = HpcCard::with(['student', 'schoolClass', 'framework'])->findOrFail($id);
         $setting = HpcCardSetting::first() ?? new HpcCardSetting();
         $theme = $request->query('theme', $setting->theme ?? 'playful');
+        [$school, $compliance] = $this->schoolIdentity();
 
-        return view('hpc.colour_card', compact('card', 'setting', 'theme'));
+        return view('hpc.colour_card', compact('card', 'setting', 'theme', 'school', 'compliance'));
     }
 
     /**
@@ -484,13 +546,15 @@ class HpcController extends Controller
      */
     public function cardAppearance()
     {
+        // No principal_name: it is printed as the signatory on every card, so it is the
+        // school's to enter. It used to default to 'Dr. Rajesh Sharma', which meant merely
+        // opening this screen created a settings row naming a person who does not exist.
         $setting = HpcCardSetting::first() ?? HpcCardSetting::create([
             'theme' => 'playful',
             'edition_label' => 'PARAKH NEP-2020 Validated',
             'show_radar_chart' => true,
             'show_monthly_attendance' => true,
             'show_health_metrics' => true,
-            'principal_name' => 'Dr. Rajesh Sharma',
         ]);
 
         return view('hpc.card_appearance', compact('setting'));

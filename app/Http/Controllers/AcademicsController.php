@@ -13,75 +13,67 @@ use App\Models\TimeSlot;
 use App\Models\Timetable;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
+use App\Models\StudentElective;
 use App\Models\Staff;
+use App\Services\AcademicsMetrics;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class AcademicsController extends Controller
 {
     /**
      * 1. Academic Dashboard
      */
-    public function index(Request $request)
+    public function index(Request $request, AcademicsMetrics $metrics)
     {
-        return $this->dashboard($request);
+        return $this->dashboard($request, $metrics);
     }
 
-    public function dashboard(Request $request)
+    /**
+     * Every figure comes from AcademicsMetrics, which scopes enrolment to one session.
+     * The queries that used to live here counted enrolments across all five sessions in
+     * this database, so each class showed its all-time intake as this year's roster.
+     *
+     * A ?session_id in the query string views an earlier year; without one the current
+     * session is used.
+     */
+    public function dashboard(Request $request, AcademicsMetrics $metrics)
     {
-        $school = School::first() ?? new School(['name' => 'YUG INTERNATIONAL SCHOOL']);
-        $currentSession = AcademicSession::where('is_current', 1)->first() ?? AcademicSession::first();
-        $sessions = AcademicSession::all();
+        $school = School::first();
+        $sessions = AcademicSession::orderByDesc('is_current')->orderByDesc('start_date')->get();
 
-        $totalClasses = SchoolClass::count();
-        $totalSections = Section::count();
-        $totalSubjects = Subject::count();
-        $totalStudents = Student::count();
-        $totalTimeSlots = TimeSlot::count();
-        $totalTimetableEntries = Timetable::count();
-        $totalStaff = DB::table('staff')->count();
-
-        // Classes with sections, coordinators, subjects count and enrolled students
-        $classes = SchoolClass::with(['sections.inChargeTeacher', 'coordinator'])
-            ->withCount(['sections', 'students'])
-            ->orderBy('numeric_level')
-            ->get();
-
-        // Top teachers by assigned subjects count
-        $teacherWorkload = DB::table('staff')
-            ->leftJoin('class_subjects', 'staff.id', '=', 'class_subjects.teacher_id')
-            ->select('staff.id', 'staff.first_name', 'staff.last_name', 'staff.designation', DB::raw('count(class_subjects.id) as subjects_count'))
-            ->groupBy('staff.id', 'staff.first_name', 'staff.last_name', 'staff.designation')
-            ->orderByDesc('subjects_count')
-            ->limit(6)
-            ->get();
-
-        // Sample upcoming timetable slots today
-        $today = date('l'); // e.g. "Monday"
-        $todayTimetable = Timetable::with(['schoolClass', 'section', 'subject', 'teacher', 'timeSlot'])
-            ->where('day_of_week', $today)
-            ->limit(8)
-            ->get();
-        if ($todayTimetable->isEmpty()) {
-            $todayTimetable = Timetable::with(['schoolClass', 'section', 'subject', 'teacher', 'timeSlot'])
-                ->limit(8)
-                ->get();
+        $requestedSession = $request->query('session_id');
+        if ($requestedSession !== null && $sessions->contains('id', (int) $requestedSession)) {
+            $metrics->forSession((int) $requestedSession);
         }
 
-        return view('academics.dashboard', compact(
-            'school',
-            'currentSession',
-            'sessions',
-            'totalClasses',
-            'totalSections',
-            'totalSubjects',
-            'totalStudents',
-            'totalTimeSlots',
-            'totalTimetableEntries',
-            'totalStaff',
-            'classes',
-            'teacherWorkload',
-            'todayTimetable'
-        ));
+        $viewedSession = $metrics->session();
+        $currentSession = $sessions->firstWhere('is_current', true) ?? $viewedSession;
+
+        return view('academics.dashboard', [
+            'school' => $school,
+            'sessions' => $sessions,
+            'currentSession' => $currentSession,
+            'viewedSession' => $viewedSession,
+            'isCurrentSessionView' => $viewedSession && $currentSession
+                && $viewedSession->id === $currentSession->id,
+
+            'totalClasses' => $metrics->totalClasses(),
+            'totalSections' => $metrics->totalSections(),
+            'totalSubjects' => $metrics->totalSubjects(),
+            'totalStudents' => $metrics->totalStudents(),
+            'totalPeriods' => $metrics->totalPeriods(),
+            'totalBreaks' => $metrics->totalBreaks(),
+            'totalTimetableEntries' => $metrics->totalTimetableEntries(),
+            'totalStaff' => $metrics->totalStaff(),
+            'teachingStaffCount' => $metrics->teachingStaffCount(),
+
+            'classes' => $metrics->classBreakdown(),
+            'teacherWorkload' => $metrics->teacherWorkload(),
+            'todayName' => $metrics->todayName(),
+            'todayTimetable' => $metrics->todaySchedule(),
+            'setupGaps' => $metrics->setupGaps(),
+        ]);
     }
 
     /**
@@ -313,33 +305,39 @@ class AcademicsController extends Controller
 
         $sections = Section::where('class_id', $classId)->get();
 
-        // Wipe existing assignments for this class
-        ClassSubject::where('class_id', $classId)->delete();
+        // Rows that survive keep their teacher.
+        //
+        // This used to delete every class_subjects row for the class and insert fresh ones
+        // with no teacher_id, so re-saving a class's subject list silently discarded every
+        // subject-teacher mapping it had — work done on Assign Subject Teacher, and the
+        // figures the Academics dashboard reads from it. Only subjects actually removed
+        // are deleted now, and the rest are left untouched.
+        $subjectIds = array_values(array_unique(array_map('intval', $subjectIds)));
 
-        // Insert new assignments for each section or class
-        foreach ($subjectIds as $subjectId) {
-            $subj = Subject::find($subjectId);
-            $isElective = $subj ? $subj->is_elective : 0;
+        DB::transaction(function () use ($classId, $schoolId, $subjectIds, $sections) {
+            ClassSubject::where('class_id', $classId)
+                ->whereNotIn('subject_id', $subjectIds ?: [0])
+                ->delete();
 
-            if ($sections->isNotEmpty()) {
-                foreach ($sections as $sec) {
-                    ClassSubject::create([
-                        'school_id' => $schoolId,
-                        'class_id' => $classId,
-                        'section_id' => $sec->id,
-                        'subject_id' => $subjectId,
-                        'is_elective' => $isElective,
-                    ]);
+            $isElective = Subject::whereIn('id', $subjectIds)->pluck('is_elective', 'id');
+            $targetSectionIds = $sections->isNotEmpty() ? $sections->pluck('id')->all() : [null];
+
+            foreach ($subjectIds as $subjectId) {
+                foreach ($targetSectionIds as $sectionId) {
+                    ClassSubject::updateOrCreate(
+                        [
+                            'class_id' => $classId,
+                            'section_id' => $sectionId,
+                            'subject_id' => $subjectId,
+                        ],
+                        [
+                            'school_id' => $schoolId,
+                            'is_elective' => (int) ($isElective[$subjectId] ?? 0),
+                        ]
+                    );
                 }
-            } else {
-                ClassSubject::create([
-                    'school_id' => $schoolId,
-                    'class_id' => $classId,
-                    'subject_id' => $subjectId,
-                    'is_elective' => $isElective,
-                ]);
             }
-        }
+        });
 
         $cls = SchoolClass::find($classId);
         return redirect()->route('academics.assign-subjects')->with('success', "Subjects assigned successfully to '{$cls->name}'.");
@@ -366,13 +364,31 @@ class AcademicsController extends Controller
             $selectedSectionId = $sections->first()->id;
         }
 
-        // Students in this section
+        $sessionId = AcademicSession::currentId();
+
+        // Students enrolled in this section for the current session.
         $students = collect();
-        if ($selectedSectionId) {
-            $students = Student::whereHas('enrollments', function($q) use ($selectedClassId, $selectedSectionId) {
-                $q->where('class_id', $selectedClassId)->where('section_id', $selectedSectionId);
-            })->get();
+        if ($selectedSectionId && $sessionId) {
+            $students = Student::where('status', 'active')
+                ->whereHas('enrollments', function ($q) use ($selectedClassId, $selectedSectionId, $sessionId) {
+                    $q->where('session_id', $sessionId)
+                        ->where('class_id', $selectedClassId)
+                        ->where('section_id', $selectedSectionId);
+                })
+                ->orderBy('first_name')
+                ->get();
         }
+
+        // Who already takes the selected elective, so the boxes come back ticked. Without
+        // this the page always rendered clear and looked as though nothing had been saved.
+        $assignedStudentIds = ($sessionId && $selectedSubjectId)
+            ? StudentElective::where('session_id', $sessionId)
+                ->where('subject_id', $selectedSubjectId)
+                ->where('class_id', $selectedClassId)
+                ->when($selectedSectionId, fn ($q) => $q->where('section_id', $selectedSectionId))
+                ->pluck('student_id')
+                ->all()
+            : [];
 
         return view('academics.assign_electives', compact(
             'school',
@@ -382,21 +398,90 @@ class AcademicsController extends Controller
             'selectedClassId',
             'selectedSectionId',
             'selectedSubjectId',
-            'students'
+            'students',
+            'assignedStudentIds'
         ));
     }
 
+    /**
+     * Sets which students in a section take one elective subject.
+     *
+     * This used to report "Assigned 'French' to 12 students successfully" and return
+     * without writing anything at all — the ticked students were read, the subject was
+     * loaded only to name it in the message, and the choice was discarded. Nothing in the
+     * database recorded who took which elective.
+     *
+     * The ticked boxes are the whole roster for this (session, class, section, subject),
+     * so a student who has been unticked has their choice removed. Both halves run in one
+     * transaction: a half-applied roster would leave students in two electives at once.
+     */
     public function storeAssignElectives(Request $request)
     {
-        $studentIds = $request->student_ids ?? [];
-        $subjectId = $request->subject_id;
-        $classId = $request->class_id;
-        $sectionId = $request->section_id;
+        $validated = $request->validate([
+            'class_id' => 'required|exists:classes,id',
+            'section_id' => 'nullable|exists:sections,id',
+            'subject_id' => 'required|exists:subjects,id',
+            'student_ids' => 'nullable|array',
+            'student_ids.*' => 'integer|exists:students,id',
+        ]);
 
-        $subject = Subject::find($subjectId);
-        $subjectName = $subject ? $subject->name : 'Elective';
+        $sessionId = AcademicSession::currentId();
+        if (!$sessionId) {
+            return redirect()->back()->with('error', 'No academic session exists yet, so elective choices cannot be recorded.');
+        }
 
-        return redirect()->back()->with('success', "Assigned '{$subjectName}' to " . count($studentIds) . " students successfully.");
+        $classId = (int) $validated['class_id'];
+        $sectionId = $validated['section_id'] ?? null;
+        $subjectId = (int) $validated['subject_id'];
+        $studentIds = array_map('intval', $validated['student_ids'] ?? []);
+
+        // Only students actually enrolled in that class and section this session may be
+        // given its elective; anything else in the request is dropped rather than stored.
+        $eligible = StudentEnrollment::where('session_id', $sessionId)
+            ->where('class_id', $classId)
+            ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
+            ->whereIn('student_id', $studentIds ?: [0])
+            ->pluck('student_id')
+            ->all();
+
+        $roster = array_values(array_unique($eligible));
+
+        DB::transaction(function () use ($roster, $sessionId, $classId, $sectionId, $subjectId) {
+            StudentElective::where('session_id', $sessionId)
+                ->where('class_id', $classId)
+                ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
+                ->where('subject_id', $subjectId)
+                ->whereNotIn('student_id', $roster ?: [0])
+                ->delete();
+
+            foreach ($roster as $studentId) {
+                StudentElective::updateOrCreate(
+                    [
+                        'student_id' => $studentId,
+                        'session_id' => $sessionId,
+                        'subject_id' => $subjectId,
+                    ],
+                    [
+                        'class_id' => $classId,
+                        'section_id' => $sectionId,
+                    ]
+                );
+            }
+        });
+
+        $subjectName = Subject::whereKey($subjectId)->value('name') ?? 'Elective';
+        $skipped = count(array_unique($studentIds)) - count($roster);
+
+        $message = count($roster)
+            ? "'{$subjectName}' recorded for " . count($roster) . ' ' . Str::plural('student', count($roster)) . '.'
+            : "No students are now taking '{$subjectName}' in this section.";
+
+        if ($skipped > 0) {
+            $message .= " {$skipped} " . Str::plural('student', $skipped)
+                . ' skipped: not enrolled in this class and section for the current session.';
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
     /**
@@ -563,7 +648,9 @@ class AcademicsController extends Controller
                 'school_id' => $school ? $school->id : 1,
                 'subject_id' => $request->subject_id,
                 'teacher_id' => $request->teacher_id,
-                'room_number' => $request->room_number ?? '101',
+                // Left null when unspecified. It used to default to '101', giving every
+                // unroomed lesson a room number the school never assigned.
+                'room_number' => $request->room_number ?: null,
             ]
         );
 

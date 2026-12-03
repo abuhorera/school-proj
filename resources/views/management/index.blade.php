@@ -72,6 +72,29 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 
+            @can('teachers.permissions')
+            <!-- 0. Teacher Role & Module Access -->
+            <div class="bg-white p-5 rounded-2xl border border-amber-300 shadow-sm hover:border-amber-500 transition flex flex-col justify-between space-y-4">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg font-bold">
+                            <i class="fa-solid fa-user-shield"></i>
+                        </div>
+                        <span class="bg-amber-50 text-amber-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Governance</span>
+                    </div>
+                    <h3 class="font-bold text-sm text-slate-900">Teacher Role &amp; Module Access</h3>
+                    <p class="text-xs text-slate-500 mt-1">Choose module by module what each teacher can open, with view / create / edit / delete per module, reusable presets and a role template.</p>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span class="text-[11px] font-semibold text-slate-400">{{ count(\App\Support\Modules::keys()) }} modules grantable</span>
+                    <a href="{{ route('teacher-access.index') }}" class="text-xs font-bold text-amber-600 hover:text-amber-800 flex items-center space-x-1">
+                        <span>Manage Access</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                    </a>
+                </div>
+            </div>
+            @endcan
+
             <!-- 1. Front Office & Gate Terminal -->
             <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:border-cyan-400 transition flex flex-col justify-between space-y-4">
                 <div>

@@ -10,6 +10,23 @@ class Section extends Model
     use HasFactory;
     protected $guarded = [];
 
+    /**
+     * Sections belonging to a school, reached through their class.
+     *
+     * `sections` has no school_id column — it never has, in the migration or in any
+     * database built from it — but eleven controllers filtered it with
+     * `Section::where('school_id', $id)`. That does not fail on SQLite: Laravel quotes
+     * identifiers, and SQLite treats a double-quoted name that matches no column as a
+     * string literal, so the comparison became 'school_id' = 1 and every one of those
+     * queries returned zero rows. The section dropdowns on those pages were therefore
+     * always empty, with nothing in the logs to say why. On MySQL, where the same
+     * expression is an unknown-column error, each of those pages would be a 500 instead.
+     */
+    public function scopeForSchool($query, $schoolId)
+    {
+        return $query->whereIn('class_id', SchoolClass::where('school_id', $schoolId)->select('id'));
+    }
+
     public function schoolClass()
     {
         return $this->belongsTo(SchoolClass::class, 'class_id');

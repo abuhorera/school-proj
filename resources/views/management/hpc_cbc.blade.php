@@ -67,11 +67,15 @@
             <table class="w-full text-left text-xs border-collapse">
                 <thead>
                     <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px]">
-                        <th class="py-2.5 px-3">Strand Code</th>
-                        <th class="py-2.5 px-3">Competency Area</th>
-                        <th class="py-2.5 px-3">Mapped Domain</th>
-                        <th class="py-2.5 px-3">Assessment Rubric</th>
-                        <th class="py-2.5 px-3">Target Grades</th>
+                        {{-- The last three headings named columns this table does not
+                             have: `category` was labelled "Mapped Domain",
+                             `description` "Assessment Rubric", and `indicators` — a
+                             JSON list of observable behaviours — "Target Grades". --}}
+                        <th class="py-2.5 px-3">Ref</th>
+                        <th class="py-2.5 px-3">Competency</th>
+                        <th class="py-2.5 px-3">Category</th>
+                        <th class="py-2.5 px-3">Definition</th>
+                        <th class="py-2.5 px-3">Observable Indicators</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -79,16 +83,28 @@
                         <tr class="hover:bg-slate-50/80">
                             <td class="py-2.5 px-3 font-mono font-bold text-violet-700">CBC-{{ str_pad($comp->id, 2, '0', STR_PAD_LEFT) }}</td>
                             <td class="py-2.5 px-3 font-bold text-slate-900">{{ $comp->name }}</td>
-                            <td class="py-2.5 px-3 text-slate-600">{{ $comp->category ?? 'General' }}</td>
-                            <td class="py-2.5 px-3 text-slate-500">{{ $comp->description ?? 'Core learning competency' }}</td>
-                            <td class="py-2.5 px-3"><span class="bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded text-[10px]">{{ $comp->indicators ?? 'All Grades' }}</span></td>
+                            {{-- These three invented a category ("General"), a definition
+                                 ("Core learning competency") and a grade range ("All
+                                 Grades") for anything the school had left blank, and the
+                                 last one printed `indicators` — a list — into a badge. --}}
+                            <td class="py-2.5 px-3 text-slate-600">{{ $comp->category ?: '—' }}</td>
+                            <td class="py-2.5 px-3 text-slate-500">{{ $comp->description ?: '—' }}</td>
+                            <td class="py-2.5 px-3">
+                                @if(is_array($comp->indicators) && count($comp->indicators) > 0)
+                                <span class="bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded text-[10px]" title="{{ implode(' • ', $comp->indicators) }}">
+                                    {{ count($comp->indicators) }} indicator(s)
+                                </span>
+                                @else
+                                <span class="text-slate-400">—</span>
+                                @endif
+                            </td>
                         </tr>
                     @empty
                         <tr>
                             <td colspan="5" class="py-8 text-center text-slate-400">
                                 <i class="fa-solid fa-cube fa-2x mb-2 text-slate-300 block"></i>
                                 No competency strands defined yet. 
-                                <a href="{{ route('cbc.competencies.create') }}" class="text-violet-600 font-bold hover:underline ml-1">Define First Competency</a>
+                                <a href="{{ route('cbc.competencies') }}" class="text-violet-600 font-bold hover:underline ml-1">Define First Competency</a>
                             </td>
                         </tr>
                     @endforelse

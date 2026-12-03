@@ -25,6 +25,8 @@ class User extends Authenticatable
         'role',
         'school_id',
         'must_change_password',
+        'module_access_mode',
+        'is_active',
     ];
 
     /**
@@ -44,6 +46,8 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'module_access_updated_at' => 'datetime',
+        'is_active' => 'boolean',
     ];
 
     /**
@@ -63,5 +67,43 @@ class User extends Authenticatable
     public function getRoleLabelAttribute(): string
     {
         return config('permissions.labels.' . $this->role_key, $this->role_key);
+    }
+
+    // ───────────────────────────── module access ─────────────────────────────
+
+    /** This user's own module grants (empty while they inherit the role). */
+    public function modulePermissions()
+    {
+        return $this->hasMany(UserModulePermission::class);
+    }
+
+    /** True when an admin manages this account's modules one by one. */
+    public function hasCustomModuleAccess(): bool
+    {
+        return $this->module_access_mode === 'custom';
+    }
+
+    /** True when module grants decide what this account can open. */
+    public function isModuleManaged(): bool
+    {
+        return \App\Support\ModuleAccess::isManaged($this);
+    }
+
+    /** May this user do $action in $module? */
+    public function allowsModule(string $module, string $action = 'view'): bool
+    {
+        return \App\Support\ModuleAccess::allows($this, $module, $action);
+    }
+
+    /** module key → ['view' => bool, 'create' => bool, …] for every module. */
+    public function moduleMatrix(): array
+    {
+        return \App\Support\ModuleAccess::matrixFor($this);
+    }
+
+    /** Module keys this user can open, in registry order. */
+    public function visibleModules(): array
+    {
+        return \App\Support\ModuleAccess::visibleModules($this);
     }
 }

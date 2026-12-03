@@ -48,13 +48,18 @@ return [
     | One-Click Demo Logins
     |--------------------------------------------------------------------------
     |
-    | Enables the passwordless /demo-login/{role} route and its buttons.
-    | Defaults to on only in the "local" environment; never enable it in
-    | production.
+    | Enables the passwordless /demo-login/{role} route.
+    |
+    | It signs a user in with no password at all, so it is OFF unless
+    | DEMO_LOGIN=true is set explicitly. It used to default to on for every
+    | "local" environment, which made one-click sign-in reachable by anyone
+    | who could open /login on a dev or staging host. The login page no
+    | longer renders buttons for it either; see resources/views/auth/login.blade.php.
+    | Never enable it in production.
     |
     */
 
-    'demo_login' => (bool) env('DEMO_LOGIN', env('APP_ENV', 'production') === 'local'),
+    'demo_login' => (bool) env('DEMO_LOGIN', false),
 
     /*
     |--------------------------------------------------------------------------

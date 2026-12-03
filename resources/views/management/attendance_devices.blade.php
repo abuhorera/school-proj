@@ -46,7 +46,7 @@
                 </div>
                 <div class="text-xs font-bold text-slate-800">No Biometric Hardware Devices Configured</div>
                 <p class="text-[11px] text-slate-500 mt-0.5">Register biometric gate attendance terminals to synchronize live punch logs.</p>
-                <a href="{{ route('biometric.create') }}" class="mt-3 inline-block px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold">
+                <a href="{{ route('biometric.devices.create') }}" class="mt-3 inline-block px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold">
                     <i class="fa-solid fa-plus mr-1"></i> Add Hardware Device
                 </a>
             </div>

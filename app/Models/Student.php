@@ -54,6 +54,12 @@ class Student extends Model
         return $this->hasMany(StudentEnrollment::class);
     }
 
+    /** The elective subjects this student takes, one row per subject per session. */
+    public function electives()
+    {
+        return $this->hasMany(StudentElective::class);
+    }
+
     public function latestEnrollment()
     {
         return $this->hasOne(StudentEnrollment::class)->latestOfMany();
@@ -165,6 +171,34 @@ class Student extends Model
     public function getFullNameAttribute()
     {
         return trim("{$this->first_name} {$this->middle_name} {$this->last_name}");
+    }
+
+    /**
+     * The columns are `admission_no`, `roll_no` and `dob`, but views across the Exams,
+     * Assessments, CBC, Alumni and Compliance modules read `admission_number`,
+     * `roll_number` and `date_of_birth`. Eloquent returns null for an attribute that is
+     * neither a column nor an accessor, and it does so silently, so every one of those
+     * reads resolved to null and the views printed their fallback instead of the record:
+     * a blank admission number on a report card, the row position as a roll number in the
+     * marks sheet, and a hardcoded date of birth on the printed card.
+     *
+     * These aliases make the recorded value the one that is read. They are read-only on
+     * purpose: writes must go to the real column, so that `$student->update([...])` cannot
+     * silently set an attribute that is never persisted.
+     */
+    public function getAdmissionNumberAttribute(): ?string
+    {
+        return $this->admission_no;
+    }
+
+    public function getRollNumberAttribute(): ?string
+    {
+        return $this->roll_no === null || $this->roll_no === '' ? null : (string) $this->roll_no;
+    }
+
+    public function getDateOfBirthAttribute()
+    {
+        return $this->dob;
     }
 
     /**

@@ -73,8 +73,8 @@
                 <span>NEP 2020 &middot; 360&deg; Holistic Keepsake Card</span>
                 <i class="fa-solid fa-star text-amber-500"></i>
             </div>
-            <h1 class="text-2xl font-black text-slate-900 tracking-tight">{{ $gen['school_name'] ?? 'YUG INTERNATIONAL SCHOOL' }}</h1>
-            <p class="text-xs text-slate-500 mt-0.5">{{ $gen['school_address'] ?? 'Bhatagaon, Raipur, Chhattisgarh 490021' }}</p>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">{{ $gen['school_name'] ?? $school?->name ?? '—' }}</h1>
+            <p class="text-xs text-slate-500 mt-0.5">{{ $gen['school_address'] ?? $school?->address ?? '—' }}</p>
             <div class="mt-2 text-xs font-semibold text-violet-600 uppercase tracking-widest">
                 Academic Session {{ date('Y') }}-{{ date('Y')+1 }} &middot; {{ $card->stage }} Stage
             </div>
@@ -231,8 +231,9 @@
         <!-- Sign-off & Stamp -->
         <div class="pt-6 border-t-2 border-dashed border-violet-200 flex flex-col sm:flex-row items-center justify-between text-center sm:text-left gap-4 text-xs text-slate-500">
             <div>
-                <strong class="text-slate-800 block text-sm">{{ $setting->principal_name ?? 'Dr. Rajesh Sharma' }}</strong>
-                <span>Head of School &middot; YUG INTERNATIONAL SCHOOL</span>
+                {{-- The signatory and the school are whatever this school recorded; they used to be printed as the demo school's principal and name. --}}
+                <strong class="text-slate-800 block text-sm">{{ $setting->principal_name ?: '—' }}</strong>
+                <span>Head of School &middot; {{ $gen['school_name'] ?? $school?->name ?? '—' }}</span>
             </div>
             <div class="px-4 py-2 rounded-xl bg-violet-50 text-violet-700 font-bold border border-violet-200 uppercase text-[11px] tracking-wider">
                 NEP 2020 Holistic Progress Certified

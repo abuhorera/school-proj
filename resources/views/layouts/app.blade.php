@@ -126,26 +126,38 @@
                         <span class="hidden md:inline">Quick Action</span>
                     </button>
                     <div class="absolute right-0 mt-1 w-48 bg-slate-900 border border-slate-700 rounded-lg shadow-xl py-1 hidden group-hover:block z-50">
+                        @moduleAction('students', 'create')
                         <a href="{{ route('students.create') }}" class="flex items-center space-x-2 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 hover:text-white">
                             <i class="fa-solid fa-user-plus text-blue-400 w-4"></i>
                             <span>Add Student</span>
                         </a>
+                        @endmoduleAction
+                        @can('fees.collect')
+                        @module('fees')
                         <a href="{{ route('fees.collect') }}" class="flex items-center space-x-2 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 hover:text-white">
                             <i class="fa-solid fa-receipt text-emerald-400 w-4"></i>
                             <span>Collect Fees (POS)</span>
                         </a>
+                        @endmodule
+                        @endcan
+                        @moduleAction('academics', 'edit')
                         <a href="{{ route('attendance.index') }}" class="flex items-center space-x-2 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 hover:text-white">
                             <i class="fa-solid fa-clipboard-user text-amber-400 w-4"></i>
                             <span>Mark Attendance</span>
                         </a>
+                        @endmoduleAction
+                        @moduleAction('hr', 'create')
                         <a href="{{ route('staff.create') }}" class="flex items-center space-x-2 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 hover:text-white">
                             <i class="fa-solid fa-id-badge text-purple-400 w-4"></i>
                             <span>Add Staff</span>
                         </a>
+                        @endmoduleAction
+                        @moduleAction('front_office', 'view')
                         <a href="{{ route('management.front-office') }}" class="flex items-center space-x-2 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 hover:text-white">
                             <i class="fa-solid fa-door-open text-cyan-400 w-4"></i>
                             <span>Gate Pass Issue</span>
                         </a>
+                        @endmoduleAction
                     </div>
                 </div>
 
@@ -169,6 +181,9 @@
                         </div>
                         <a href="{{ route('dashboard') }}" class="block px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800">Dashboard</a>
                         <a href="{{ route('management.index') }}" class="block px-3 py-1.5 text-xs text-indigo-300 hover:bg-slate-800">Management Suite</a>
+                        @can('teachers.permissions')
+                        <a href="{{ route('teacher-access.index') }}" class="block px-3 py-1.5 text-xs text-amber-300 hover:bg-slate-800">Teacher Role &amp; Access</a>
+                        @endcan
                         @can('audit.view')
                         <a href="{{ route('audit.index') }}" class="block px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800">Audit Log</a>
                         @endcan
@@ -210,13 +225,23 @@
                 <!-- ======================================================== -->
                 <!-- 🔥 COMPLETE MANAGEMENT ACCORDION (21 MODULES EXACT MATCH)-->
                 <!-- ======================================================== -->
+                @can('teachers.permissions')
+                <!-- Teacher role & module access (admins only) -->
+                @php $isAccessActive = request()->routeIs('teacher-access.*'); @endphp
+                <a href="{{ route('teacher-access.index') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ $isAccessActive ? 'bg-amber-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                    <i class="fa-solid fa-user-shield w-4 text-center {{ $isAccessActive ? '' : 'text-amber-400' }}"></i>
+                    <span>Teacher Role &amp; Access</span>
+                </a>
+                @endcan
+
                 <div class="pt-3 pb-1.5 px-3 flex items-center justify-between border-t border-slate-800/80 mt-2">
-                    <span class="text-[10px] font-black uppercase tracking-widest text-indigo-400">MANAGEMENT (21)</span>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-indigo-400">MANAGEMENT ({{ $grantedModuleCounts['management'] ?? 0 }})</span>
                     <a href="{{ route('management.index') }}" class="text-[10px] font-bold text-slate-400 hover:text-indigo-400 uppercase">Hub</a>
                 </div>
 
                 @can('fees.view')
                 <!-- 1. Finance & Fees Treeview (16 Sub-items) -->
+                @module('fees')
                 @php $isFeesActive = request()->routeIs('fees.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-fees')" id="menu-fees-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isFeesActive ? 'bg-slate-800 text-emerald-400' : 'text-slate-300' }}">
@@ -245,11 +270,13 @@
                         <li><a href="{{ route('fees.fine-rules') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-amber-400 hover:text-amber-300 hover:bg-slate-800 {{ request()->routeIs('fees.fine-rules') ? 'active-sublink' : '' }}">Late Fine Rules <span class="bg-amber-900 text-amber-200 text-[9px] px-1 rounded font-bold">NEW</span></a></li>
                     </ul>
                 </div>
-
-                @can('accounts.view')
+                @endmodule
 
                 @endcan
+
+                @can('accounts.view')
                 <!-- 2. Accounts Treeview (Exact match to demo) -->
+                @module('accounts')
                 @php $isAccountsActive = request()->routeIs('accounts.*') || request()->routeIs('management.accounts'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-accounts')" id="menu-accounts-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isAccountsActive ? 'bg-slate-800 text-emerald-400' : 'text-slate-300' }}">
@@ -270,10 +297,11 @@
                         <li><a href="{{ route('accounts.chart-of-accounts') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-blue-400 hover:text-blue-300 hover:bg-slate-800 {{ request()->routeIs('accounts.chart-of-accounts') ? 'active-sublink' : '' }}">Chart of Accounts</a></li>
                     </ul>
                 </div>
-
-
+                @endmodule
                 @endcan
+
                 <!-- 3. Student Information Treeview (12 Sub-items) -->
+                @module('students')
                 @php $isStudentActive = request()->routeIs('students.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-students')" id="menu-students-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isStudentActive ? 'bg-slate-800 text-blue-400' : 'text-slate-300' }}">
@@ -298,8 +326,10 @@
                         <li><a href="{{ route('students.recycle-bin') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-red-400 hover:text-red-300 hover:bg-slate-800 {{ request()->routeIs('students.recycle-bin') ? 'active-sublink' : '' }}">Deleted Students <span class="bg-red-900/60 text-red-300 text-[9px] px-1 rounded font-bold">NEW</span></a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 4. Academics Treeview (11 Sub-items) -->
+                @module('academics')
                 @php $isAcademicsActive = request()->routeIs('academics.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-academics')" id="menu-academics-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isAcademicsActive ? 'bg-slate-800 text-indigo-400' : 'text-slate-300' }}">
@@ -323,8 +353,10 @@
                         <li><a href="{{ route('academics.promote-students') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-emerald-400 font-semibold hover:text-emerald-300 hover:bg-slate-800 {{ request()->routeIs('academics.promote*') ? 'active-sublink' : '' }}">Promote Students</a></li>
                     </ul>
                 </div>
+                @endmodule
 
-                <!-- 5. School Website Treeview (10 Sub-items) -->
+                <!-- 5. School Website Treeview -->
+                @module('website')
                 @php $isWebsiteActive = request()->routeIs('website.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-website')" id="menu-website-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isWebsiteActive ? 'bg-slate-800 text-sky-400' : 'text-slate-300' }}">
@@ -336,19 +368,25 @@
                     </a>
                     <ul id="menu-website" class="mt-1 space-y-0.5 pl-6 border-l border-slate-800 ml-5 {{ $isWebsiteActive ? '' : 'hidden' }}">
                         <li><a href="{{ route('website.index') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.index') ? 'active-sublink' : '' }}">Website Overview</a></li>
-                        <li><a href="{{ route('website.pages') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.pages') ? 'active-sublink' : '' }}">Pages</a></li>
-                        <li><a href="{{ route('website.slides') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.slides') ? 'active-sublink' : '' }}">Hero Slides</a></li>
-                        <li><a href="{{ route('website.facilities') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.facilities') ? 'active-sublink' : '' }}">Facilities</a></li>
-                        <li><a href="{{ route('website.testimonials') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.testimonials') ? 'active-sublink' : '' }}">Testimonials</a></li>
-                        <li><a href="{{ route('website.pages') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800">Navigation Menu</a></li>
-                        <li><a href="{{ route('website.disclosure') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-rose-400 font-bold hover:text-rose-300 hover:bg-slate-800 {{ request()->routeIs('website.disclosure') ? 'active-sublink' : '' }}">CBSE Disclosure</a></li>
-                        <li><a href="{{ route('website.index') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800">Website Templates</a></li>
-                        <li><a href="{{ route('website.index') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800">Design & Settings</a></li>
-                        <li><a href="{{ route('website.index') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800">Website (Full HTML)</a></li>
+                        <li><a href="{{ route('website.pages') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.pages') ? 'active-sublink' : '' }}">All Pages &amp; Sections</a></li>
+                        <li><a href="{{ route('website.content', 'global') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.content') && request()->route('page') === 'global' ? 'active-sublink' : '' }}">Global Settings &amp; Menu</a></li>
+                        <li><a href="{{ route('website.content', 'home') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.content') && request()->route('page') === 'home' ? 'active-sublink' : '' }}">Home Page</a></li>
+                        <li><a href="{{ route('website.content', 'about') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.content') && request()->route('page') === 'about' ? 'active-sublink' : '' }}">About Us</a></li>
+                        <li><a href="{{ route('website.content', 'academics') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.content') && request()->route('page') === 'academics' ? 'active-sublink' : '' }}">Academics</a></li>
+                        <li><a href="{{ route('website.content', 'admissions') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.content') && request()->route('page') === 'admissions' ? 'active-sublink' : '' }}">Admissions</a></li>
+                        <li><a href="{{ route('website.content', 'facilities') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.content') && request()->route('page') === 'facilities' ? 'active-sublink' : '' }}">Facilities</a></li>
+                        <li><a href="{{ route('website.content', 'student_life') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.content') && request()->route('page') === 'student_life' ? 'active-sublink' : '' }}">Student Life</a></li>
+                        <li><a href="{{ route('website.content', 'gallery') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.content') && request()->route('page') === 'gallery' ? 'active-sublink' : '' }}">Gallery</a></li>
+                        <li><a href="{{ route('website.content', 'news') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.content') && request()->route('page') === 'news' ? 'active-sublink' : '' }}">News &amp; Events</a></li>
+                        <li><a href="{{ route('website.content', 'contact') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('website.content') && request()->route('page') === 'contact' ? 'active-sublink' : '' }}">Contact Us</a></li>
+                        <li><a href="{{ route('website.content', 'disclosure') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 text-rose-400 font-bold {{ request()->routeIs('website.content') && request()->route('page') === 'disclosure' ? 'active-sublink' : '' }}">Mandatory Disclosure</a></li>
+                        <li><a href="{{ route('site.home') }}" target="_blank" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800">View Website <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i></a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 6. Front Office Treeview (8 Sub-items) -->
+                @module('front_office')
                 @php $isFrontOfficeActive = request()->routeIs('front-office.*') || request()->routeIs('management.front-office'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-frontoffice')" id="menu-frontoffice-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isFrontOfficeActive ? 'bg-slate-800 text-cyan-400' : 'text-slate-300' }}">
@@ -369,8 +407,10 @@
                         <li><a href="{{ route('front-office.campus-workers') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-indigo-300 hover:text-white hover:bg-slate-800 {{ request()->routeIs('front-office.campus-workers*') ? 'active-sublink' : '' }}">Campus Workers</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 7. Lead Management Treeview (5 Sub-items) -->
+                @module('leads')
                 @php $isLeadsActive = request()->routeIs('leads.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-leads')" id="menu-leads-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isLeadsActive ? 'bg-slate-800 text-cyan-400' : 'text-slate-300' }}">
@@ -388,8 +428,10 @@
                         <li><a href="{{ route('leads.settings') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('leads.settings') ? 'active-sublink' : '' }}">Sources & Stages</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 8. Offline Examinations Treeview (12 Sub-items Exact Match) -->
+                @module('exams')
                 @php $isExamsActive = request()->routeIs('exams.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-exams')" id="menu-exams-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isExamsActive ? 'bg-slate-800 text-purple-400' : 'text-slate-300' }}">
@@ -414,8 +456,10 @@
                         <li><a href="{{ route('exams.admit-cards') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-amber-400 font-bold hover:text-amber-300 hover:bg-slate-800 {{ request()->routeIs('exams.admit-cards') ? 'active-sublink' : '' }}">Admit Cards (Hall Tickets)</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 9. CBC Academics Treeview (6 Sub-items Exact Match) -->
+                @module('cbc')
                 @php $isCBCActive = request()->routeIs('cbc.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-cbc')" id="menu-cbc-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isCBCActive ? 'bg-slate-800 text-violet-400' : 'text-slate-300' }}">
@@ -434,8 +478,10 @@
                         <li><a href="{{ route('cbc.reports') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-indigo-400 font-semibold hover:text-indigo-300 hover:bg-slate-800 {{ request()->routeIs('cbc.reports*') ? 'active-sublink' : '' }}">CBC Reports</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 10. Online Examinations Treeview (4 Sub-items) -->
+                @module('online_exams')
                 @php $isOnlineExamsActive = request()->routeIs('online-exams.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-online-exams')" id="menu-online-exams-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isOnlineExamsActive ? 'bg-slate-800 text-blue-400' : 'text-slate-300' }}">
@@ -452,8 +498,10 @@
                         <li><a href="{{ route('online-exams.question-topics') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('online-exams.question-topics*') ? 'active-sublink' : '' }}">Chapters & Topics</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 11. Human Resource Treeview (16 Sub-items) -->
+                @module('hr')
                 @php $isHRActive = request()->routeIs('staff.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-hr')" id="menu-hr-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isHRActive ? 'bg-slate-800 text-pink-400' : 'text-slate-300' }}">
@@ -486,8 +534,10 @@
                         <li><a href="{{ route('staff.id-card') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('staff.id-card*') ? 'active-sublink' : '' }}">Staff ID Card</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 12. PTM Meetings Treeview (6 Sub-items Matching Live Demo) -->
+                @module('ptm')
                 @php $isPTMActive = request()->routeIs('ptm.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-ptm')" id="menu-ptm-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isPTMActive ? 'bg-slate-800 text-amber-400' : 'text-slate-300' }}">
@@ -506,8 +556,10 @@
                         <li><a href="{{ route('ptm.reports') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('ptm.reports') ? 'active-sublink' : '' }}">PTM Reports</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 13. Lesson Planner Treeview (8 Sub-items Matching Live Demo) -->
+                @module('lesson_planner')
                 @php $isLessonActive = request()->routeIs('lesson-plans.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-lessons')" id="menu-lessons-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isLessonActive ? 'bg-slate-800 text-emerald-400' : 'text-slate-300' }}">
@@ -528,8 +580,10 @@
                         <li><a href="{{ route('lesson-plans.settings') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('lesson-plans.settings*') ? 'active-sublink' : '' }}">Lesson Planner Settings</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 14. OSM Module (6 Sub-items) -->
+                @module('osm')
                 @php $isOSMActive = request()->routeIs('osm.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-osm')" id="menu-osm-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isOSMActive ? 'bg-slate-800 text-rose-400' : 'text-slate-300' }}">
@@ -548,8 +602,10 @@
                         <li><a href="{{ route('osm.guide') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('osm.guide*') ? 'active-sublink' : '' }}">OSM Guide</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 15. QR Code Attendance (4 Sub-items) -->
+                @module('qr_attendance')
                 @php $isQrActive = request()->routeIs('qr-attendance.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-qr')" id="menu-qr-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isQrActive ? 'bg-slate-800 text-cyan-400' : 'text-slate-300' }}">
@@ -566,8 +622,10 @@
                         <li><a href="{{ route('qr-attendance.audit') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('qr-attendance.audit*') ? 'active-sublink' : '' }}">QR Scan Audit</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 16. Biometric Devices (4 Sub-items) -->
+                @module('biometric')
                 @php $isDevicesActive = request()->routeIs('biometric.*') || request()->routeIs('management.devices'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-devices')" id="menu-devices-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isDevicesActive ? 'bg-slate-800 text-teal-400' : 'text-slate-300' }}">
@@ -584,8 +642,10 @@
                         <li><a href="{{ route('biometric.system-logs') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('biometric.system-logs*') ? 'active-sublink' : '' }}">Agent Logs</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 17. Assessment (4 Sub-items) -->
+                @module('assessment')
                 @php $isAssessmentActive = request()->routeIs('assessment.*') || request()->routeIs('assessments.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-assessment')" id="menu-assessment-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isAssessmentActive ? 'bg-slate-800 text-emerald-400' : 'text-slate-300' }}">
@@ -602,8 +662,10 @@
                         <li><a href="{{ route('assessment.reports') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('assessment.reports*') ? 'active-sublink' : '' }}">Assessment Reports</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 18. Surveys & Feedback (5 Sub-items) -->
+                @module('surveys')
                 @php $isSurveysActive = request()->routeIs('survey.*') || request()->routeIs('feedback.*') || request()->routeIs('surveys.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-surveys')" id="menu-surveys-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isSurveysActive ? 'bg-slate-800 text-amber-400' : 'text-slate-300' }}">
@@ -621,8 +683,10 @@
                         <li><a href="{{ route('survey.guide') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('survey.guide') ? 'active-sublink text-amber-400 font-bold' : '' }}">Survey Guide</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 19. Compliance & Governance (11 Sub-items) -->
+                @module('compliance')
                 @php $isComplianceActive = request()->routeIs('compliance.*') || request()->routeIs('management.compliance'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-compliance')" id="menu-compliance-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isComplianceActive ? 'bg-slate-800 text-rose-400' : 'text-slate-300' }}">
@@ -646,8 +710,10 @@
                         <li><a href="{{ route('compliance.calendar') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('compliance.calendar*') ? 'active-sublink text-rose-400 font-bold' : '' }}">Compliance Calendar</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 20. Holistic Progress Card (5 Sub-items) -->
+                @module('hpc')
                 @php $isHPCActive = request()->routeIs('hpc.*') || request()->routeIs('management.hpc-cbc'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-hpc')" id="menu-hpc-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isHPCActive ? 'bg-slate-800 text-violet-400' : 'text-slate-300' }}">
@@ -665,8 +731,10 @@
                         <li><a href="{{ route('hpc.card-appearance') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded {{ request()->routeIs('hpc.card-appearance') ? 'bg-violet-900/60 text-violet-300 font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800' }}">Card Appearance</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 21. Classrooms (12 Sub-items) -->
+                @module('classrooms')
                 @php $isRoomsActive = request()->routeIs('classrooms.*') || request()->routeIs('management.classrooms'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-rooms')" id="menu-rooms-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isRoomsActive ? 'bg-slate-800 text-orange-400' : 'text-slate-300' }}">
@@ -691,15 +759,19 @@
                         <li><a href="{{ route('classrooms.guide') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded {{ request()->routeIs('classrooms.guide') ? 'bg-orange-900/60 text-orange-300 font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800' }}">Classroom Guide</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- ============================================== -->
                 <!-- 🔥 MODULES & FACILITIES SECTION (19 MODULES EXACT LIVE DEMO) -->
                 <!-- ============================================== -->
+                @if (($grantedModuleCounts['modules'] ?? 0) > 0)
                 <div class="pt-4 pb-1.5 px-3 text-[10px] font-black uppercase tracking-widest text-emerald-400 border-t border-slate-800/80 mt-2">
-                    MODULES (19)
+                    MODULES ({{ $grantedModuleCounts['modules'] }})
                 </div>
+                @endif
                 
                 <!-- 1. Live Classes -->
+                @module('live_classes')
                 @php $isLiveClassActive = request()->routeIs('modules.live-classes*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-live-classes')" id="menu-live-classes-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isLiveClassActive ? 'bg-slate-800 text-blue-400' : 'text-slate-400' }}">
@@ -714,15 +786,19 @@
                         <li><a href="{{ route('modules.live-classes', ['tab' => 'settings']) }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ $isLiveClassActive && request('tab') == 'settings' ? 'active-sublink' : '' }}">Live Class Settings</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 2. Apps Center -->
+                @module('apps_center')
                 @php $isAppsActive = request()->routeIs('modules.apps*'); @endphp
                 <a href="{{ route('modules.apps') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ $isAppsActive ? 'bg-blue-600 text-white' : 'hover:bg-slate-800 hover:text-white text-slate-400' }}">
                     <i class="fa-solid fa-th w-4 text-center"></i>
                     <span>Apps Center</span>
                 </a>
+                @endmodule
 
                 <!-- 3. Study Center -->
+                @module('study_center')
                 @php $isStudyActive = request()->routeIs('modules.study-center*') || request()->routeIs('study-center*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-study-center')" id="menu-study-center-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isStudyActive ? 'bg-slate-800 text-indigo-400' : 'text-slate-400' }}">
@@ -740,8 +816,10 @@
                         <li><a href="{{ route('study-center.homework') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ (request()->routeIs('study-center.homework*') || request('tab') == 'homework') ? 'active-sublink' : '' }}">Homework &amp; Assignments</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 4. Certificates -->
+                @module('certificates')
                 @php $isCertActive = request()->routeIs('modules.certificates*') || request()->routeIs('certificates.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-certificates')" id="menu-certificates-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isCertActive ? 'bg-slate-800 text-amber-400' : 'text-slate-400' }}">
@@ -756,8 +834,10 @@
                         <li><a href="{{ route('modules.certificates', ['tab' => 'generate']) }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ $isCertActive && request('tab') == 'generate' ? 'active-sublink' : '' }}">Certificates &amp; Documents</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 5. ID Cards -->
+                @module('id_cards')
                 @php $isIDActive = request()->routeIs('modules.id-cards*') || request()->routeIs('id-cards.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-id-cards')" id="menu-id-cards-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isIDActive ? 'bg-slate-800 text-teal-400' : 'text-slate-400' }}">
@@ -773,11 +853,13 @@
                         <li><a href="{{ route('id-cards.designs') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ (request()->routeIs('id-cards.designs') || request('tab') == 'designs') ? 'active-sublink' : '' }}">Card Designs</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 6. Communicate -->
                 @php 
                     $isCommActive = request()->routeIs('school.notices*') || request()->routeIs('school.events*') || request()->routeIs('school.communicate*') || request()->routeIs('school.gallery*') || request()->routeIs('school.comms*') || request()->routeIs('modules.communicate*'); 
                 @endphp
+                @module('communicate')
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-communicate')" id="menu-communicate-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isCommActive ? 'bg-slate-800 text-sky-400' : 'text-slate-400' }}">
                         <div class="flex items-center space-x-2.5">
@@ -795,8 +877,10 @@
                         <li><a href="{{ route('school.comms') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('school.comms*') ? 'active-sublink' : '' }}">Comms Wallet</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 7. Library -->
+                @module('library')
                 @php $isLibraryActive = request()->routeIs('modules.library*') || request()->routeIs('library.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-library')" id="menu-library-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isLibraryActive ? 'bg-slate-800 text-indigo-400' : 'text-slate-400' }}">
@@ -813,8 +897,10 @@
                         <li><a href="{{ route('modules.library', ['tab' => 'categories']) }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ $isLibraryActive && request('tab') == 'categories' ? 'active-sublink' : '' }}">Book Categories</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 8. Inventory -->
+                @module('inventory')
                 @php $isInventoryActive = request()->routeIs('school.inventory*') || request()->routeIs('modules.inventory*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-inventory')" id="menu-inventory-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isInventoryActive ? 'bg-slate-800 text-emerald-400' : 'text-slate-400' }}">
@@ -844,8 +930,10 @@
                         <li><a href="{{ route('school.inventory.supplier-payments') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('school.inventory.supplier-payments') ? 'active-sublink' : '' }}">Supplier Payments</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 9. Transport -->
+                @module('transport')
                 @php $isTransportActive = request()->routeIs('school.transport*') || request()->routeIs('modules.transport*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-transport')" id="menu-transport-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isTransportActive ? 'bg-slate-800 text-amber-400' : 'text-slate-400' }}">
@@ -864,8 +952,10 @@
                         <li><a href="{{ route('school.transport.drivers') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('school.transport.drivers*') ? 'active-sublink' : '' }}">Drivers</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 10. Hostel -->
+                @module('hostel')
                 @php $isHostelActive = request()->routeIs('school.hostel*') || request()->routeIs('modules.hostel*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-hostel')" id="menu-hostel-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isHostelActive ? 'bg-slate-800 text-orange-400' : 'text-slate-400' }}">
@@ -883,8 +973,10 @@
                         <li><a href="{{ route('school.hostel.hostels') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('school.hostel.hostels*') ? 'active-sublink' : '' }}">Manage Hostels</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 11. Help Center -->
+                @module('help_center')
                 @php $isHelpActive = request()->routeIs('school.help-center*') || request()->routeIs('modules.help-center*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-help-center')" id="menu-help-center-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isHelpActive ? 'bg-slate-800 text-cyan-400' : 'text-slate-400' }}">
@@ -900,8 +992,10 @@
                         <li><a href="{{ route('school.help-center.chatbot') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-purple-400 font-bold hover:text-purple-300 hover:bg-slate-800 {{ request()->routeIs('school.help-center.chatbot*') ? 'active-sublink' : '' }}">AI Chatbot</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 12. Asset Management -->
+                @module('assets')
                 @php $isAssetActive = request()->routeIs('school.assets.*') || request()->routeIs('modules.assets*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-assets')" id="menu-assets-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isAssetActive ? 'bg-slate-800 text-sky-400' : 'text-slate-400' }}">
@@ -923,8 +1017,10 @@
                         <li><a href="{{ route('school.assets.reports') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('school.assets.reports*') ? 'active-sublink text-sky-400 font-semibold' : '' }}">Asset Reports</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 13. Engagement -->
+                @module('engagement')
                 @php $isEngageActive = request()->routeIs('school.engagement.*') || request()->routeIs('modules.engagement*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-engagement')" id="menu-engagement-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isEngageActive ? 'bg-slate-800 text-pink-400' : 'text-slate-400' }}">
@@ -941,8 +1037,10 @@
                         <li><a href="{{ route('school.engagement.settings') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('school.engagement.settings*') ? 'active-sublink text-pink-400 font-semibold' : '' }}">Auto-send Settings</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 14. CCTV -->
+                @module('cctv')
                 @php $isCCTVActive = request()->routeIs('modules.cctv*') || request()->routeIs('cctv.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-cctv')" id="menu-cctv-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isCCTVActive ? 'bg-slate-800 text-red-400' : 'text-slate-400' }}">
@@ -959,8 +1057,10 @@
                         <li><a href="{{ route('modules.cctv', ['tab' => 'logs']) }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ $isCCTVActive && request('tab') == 'logs' ? 'active-sublink' : '' }}">CCTV Access Log</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 15. Alumni [NEW] -->
+                @module('alumni')
                 @php $isAlumniActive = request()->routeIs('alumni*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-alumni')" id="menu-alumni-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isAlumniActive ? 'bg-slate-800 text-blue-400' : 'text-slate-400' }}">
@@ -979,8 +1079,10 @@
                         <li><a href="{{ route('alumni.guide') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('alumni.guide') ? 'active-sublink' : '' }}">Alumni Guide</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 16. Labs [NEW] -->
+                @module('labs')
                 @php $isLabsActive = request()->routeIs('labs.*') || request()->routeIs('modules.labs*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-labs')" id="menu-labs-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isLabsActive ? 'bg-slate-800 text-teal-400' : 'text-slate-400' }}">
@@ -1001,9 +1103,11 @@
                         <li><a href="{{ route('labs.guide') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('labs.guide*') ? 'active-sublink' : '' }}">Lab Guide</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 @can('canteen.view')
                 <!-- 17. Canteen [NEW] -->
+                @module('canteen')
                 @php $isCanteenActive = request()->routeIs('modules.canteen*') || request()->routeIs('canteen.*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-canteen')" id="menu-canteen-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isCanteenActive ? 'bg-slate-800 text-orange-400' : 'text-slate-400' }}">
@@ -1034,10 +1138,12 @@
                         <li><a href="{{ route('canteen.myWallet') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('canteen.myWallet') ? 'active-sublink' : '' }}">My Campus Wallet</a></li>
                     </ul>
                 </div>
+                @endmodule
 
 
                 @endcan
                 <!-- 18. Online Courses [NEW] -->
+                @module('courses')
                 @php $isCoursesActive = request()->routeIs('courses.*') || request()->routeIs('modules.courses*'); @endphp
                 <div class="treeview-parent-item">
                     <a href="javascript:void(0)" onclick="toggleMenu(event, 'menu-courses')" id="menu-courses-parent" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-left transition hover:bg-slate-800 hover:text-white {{ $isCoursesActive ? 'bg-slate-800 text-indigo-400' : 'text-slate-400' }}">
@@ -1064,14 +1170,25 @@
                         <li><a href="{{ route('courses.guide') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('courses.guide*') ? 'active-sublink font-bold text-white' : '' }}">Courses Guide</a></li>
                     </ul>
                 </div>
+                @endmodule
 
                 <!-- 19. Reports & Analytics [NEW] -->
+                @module('reports')
                 @php $isReportsActive = request()->routeIs('modules.reports*'); @endphp
                 <a href="{{ route('modules.reports') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ $isReportsActive ? 'bg-blue-600 text-white' : 'hover:bg-slate-800 hover:text-white text-slate-400' }}">
                     <i class="fa-solid fa-chart-pie w-4 text-center"></i>
                     <span>Reports &amp; Analytics</span>
                     <span class="text-[9px] bg-emerald-500/20 text-emerald-400 font-bold px-1.5 py-0.5 rounded ml-auto">NEW</span>
                 </a>
+                @endmodule
+
+                {{-- Nothing granted: say so instead of leaving an empty rail. --}}
+                @if ($grantedModuleCount === 0)
+                    <div class="mt-4 mx-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 leading-relaxed">
+                        <i class="fa-solid fa-lock mr-1"></i>
+                        No modules have been opened for your account yet. Ask a school admin to grant you access.
+                    </div>
+                @endif
             </nav>
 
             <!-- Bottom System Status -->

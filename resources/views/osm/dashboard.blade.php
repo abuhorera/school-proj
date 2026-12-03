@@ -84,8 +84,23 @@
                         </div>
                         <div>
                             <div class="osm-stat-label text-muted small">Avg Evaluation Time</div>
-                            <div class="osm-stat-value font-weight-bold h4 mb-0">5.8<span style="font-size:0.85rem;font-weight:600;"> min</span></div>
-                            <div class="osm-stat-sub text-muted small">per paper &middot; avg score <strong>68%</strong></div>
+                            <div class="osm-stat-value font-weight-bold h4 mb-0">
+                                @if($stats['avg_minutes'] !== null)
+                                    {{ $stats['avg_minutes'] }}<span style="font-size:0.85rem;font-weight:600;"> min</span>
+                                @else
+                                    <span style="font-size:0.95rem;font-weight:600;">No papers evaluated</span>
+                                @endif
+                            </div>
+                            <div class="osm-stat-sub text-muted small">
+                                @if($stats['avg_minutes'] !== null)
+                                    per paper
+                                    @if($stats['avg_score'] !== null)
+                                        &middot; avg score <strong>{{ $stats['avg_score'] }}</strong>
+                                    @endif
+                                @else
+                                    Timings appear once evaluation starts
+                                @endif
+                            </div>
                         </div>
                     </div>
                 </div>

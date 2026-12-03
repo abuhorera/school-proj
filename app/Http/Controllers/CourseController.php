@@ -38,20 +38,28 @@ class CourseController extends Controller
         $courses = Course::with(['category', 'leadInstructor', 'enrolments'])->get();
         $totalEnrolments = CourseEnrolment::count();
         $completedEnrolments = CourseEnrolment::where('status', 'completed')->count();
-        $activeLearnersWeek = CourseEnrolment::where('last_active_at', '>=', now()->subDays(7))->count() ?: 1;
-        $enrolledMonth = CourseEnrolment::where('created_at', '>=', now()->startOfMonth())->count() ?: 40;
+        // These used to fall back to invented figures when the query returned nothing
+        // (forty enrolments, twenty-six certificates, six hours of learning), so a school
+        // with no course activity was shown a busy month. Zero is the honest answer.
+        $activeLearnersWeek = CourseEnrolment::where('last_active_at', '>=', now()->subDays(7))->count();
+        $enrolledMonth = CourseEnrolment::where('created_at', '>=', now()->startOfMonth())->count();
         $completedMonth = CourseEnrolment::where('completed_at', '>=', now()->startOfMonth())->count();
-        $certificatesIssued = CourseCertificate::where('status', 'issued')->count() ?: 26;
-        $totalHoursLearned = round((CourseEnrolment::sum('time_spent_seconds') ?: 23040) / 3600, 1);
-        $revenueMonth = CourseOrder::where('status', 'paid')->where('paid_on', '>=', now()->startOfMonth())->sum('amount') ?: 0;
+        $certificatesIssued = CourseCertificate::where('status', 'issued')->count();
+        $totalHoursLearned = round(CourseEnrolment::sum('time_spent_seconds') / 3600, 1);
+        // Share of all enrolments that have been completed; null while there are none.
+        $completionRate = $totalEnrolments > 0 ? round(($completedEnrolments / $totalEnrolments) * 100) : null;
+        $revenueMonth = (float) CourseOrder::where('status', 'paid')->whereDate('paid_on', '>=', now()->startOfMonth())->sum('amount');
+        // The "n paid, x refunded" line under it used to be the fixed text "0 paid - 0 refunded".
+        $paidOrdersMonth = CourseOrder::where('status', 'paid')->whereDate('paid_on', '>=', now()->startOfMonth())->count();
+        $refundedMonth = (float) CourseOrder::where('status', 'refunded')->whereDate('refunded_on', '>=', now()->startOfMonth())->sum('refund_amount');
         $coursesLive = Course::where('status', 'published')->count();
         $coursesDraft = Course::where('status', 'draft')->count();
 
         // Needs Attention
-        $overdueCount = CourseEnrolment::where('status', 'overdue')->count() ?: 14;
-        $atRiskCount = CourseEnrolment::where('status', 'at_risk')->count() ?: 20;
+        $overdueCount = CourseEnrolment::where('status', 'overdue')->count();
+        $atRiskCount = CourseEnrolment::where('status', 'at_risk')->count();
         $inactiveCount = CourseEnrolment::where('status', 'inactive')->count();
-        $pendingMarkingCount = CourseLessonProgress::where('is_completed', 0)->whereNotNull('submitted_at')->count() ?: 5;
+        $pendingMarkingCount = CourseLessonProgress::where('is_completed', 0)->whereNotNull('submitted_at')->count();
         $pendingCertificatesCount = CourseCertificate::where('status', 'pending')->count();
 
         // Where learners stop (Drop-off analysis)
@@ -71,8 +79,8 @@ class CourseController extends Controller
 
         return view('courses.dashboard', compact(
             'courses', 'totalEnrolments', 'completedEnrolments', 'activeLearnersWeek',
-            'enrolledMonth', 'completedMonth', 'certificatesIssued', 'totalHoursLearned',
-            'revenueMonth', 'coursesLive', 'coursesDraft', 'overdueCount', 'atRiskCount',
+            'enrolledMonth', 'completedMonth', 'certificatesIssued', 'totalHoursLearned', 'completionRate',
+            'revenueMonth', 'paidOrdersMonth', 'refundedMonth', 'coursesLive', 'coursesDraft', 'overdueCount', 'atRiskCount',
             'inactiveCount', 'pendingMarkingCount', 'pendingCertificatesCount',
             'dropOffLessons', 'recentEnrolments'
         ));
@@ -116,7 +124,7 @@ class CourseController extends Controller
         $draftCount = Course::where('status', 'draft')->count();
         $totalLearners = CourseEnrolment::count();
         $activeWeek = CourseEnrolment::where('last_active_at', '>=', now()->subDays(7))->count() ?: 1;
-        $overdueCount = CourseEnrolment::where('status', 'overdue')->count() ?: 14;
+        $overdueCount = CourseEnrolment::where('status', 'overdue')->count();
 
         return view('courses.index', compact(
             'courses', 'categories', 'status', 'categoryId', 'search',
@@ -629,8 +637,8 @@ class CourseController extends Controller
         // KPI aggregates
         $totalEnrolments = CourseEnrolment::count();
         $completedCount = CourseEnrolment::where('status', 'completed')->count();
-        $avgProgress = round(CourseEnrolment::avg('progress_pct') ?: 38.2, 1);
-        $totalHours = round((CourseEnrolment::sum('time_spent_seconds') ?: 23040) / 3600, 1);
+        $avgProgress = round((float) CourseEnrolment::avg('progress_pct'), 1);
+        $totalHours = round(CourseEnrolment::sum('time_spent_seconds') / 3600, 1);
         $overdueCount = CourseEnrolment::where('status', 'overdue')->count();
         $atRiskCount = CourseEnrolment::where('status', 'at_risk')->count();
         $needAttention = $overdueCount + $atRiskCount;

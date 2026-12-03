@@ -29,7 +29,9 @@ class AssessmentController extends Controller
 
         // Calculate average score percentage
         $allMarks = AssessmentStudentMark::where('is_absent', false)->whereNotNull('marks_obtained')->get();
-        $avgPercent = 74.4;
+        // Null, not a plausible-looking 74.4: with no marks entered there is no average,
+        // and the view says so rather than showing a figure nobody scored.
+        $avgPercent = null;
         if ($allMarks->isNotEmpty()) {
             $sumPct = 0;
             $countPct = 0;

@@ -281,42 +281,86 @@ class HelpCenterController extends Controller
     {
         $q = strtolower($query);
 
+        // These answers used to be written out in full with invented figures: a 96% / 4%
+        // attendance split derived from a made-up ratio, "Total Collected: ₹4,82,500,
+        // Collection Rate 81.7%", a 53/47 gender split, two named holidays and a "Fleet
+        // Punctuality: 98.4%". None of it came from the database, and a reader had no way
+        // to tell. Each answer is now read from the tables, and says so plainly when there
+        // is nothing recorded.
+        $metrics = app(\App\Services\DashboardMetrics::class);
+
         // Attendance Query
         if (str_contains($q, 'attendance') || str_contains($q, 'present') || str_contains($q, 'absent')) {
-            $total = Student::count() ?: 1024;
-            $present = round($total * 0.96);
-            $absent = $total - $present;
-            return "📊 **Today's Attendance Summary (" . date('d M Y') . "):**\n- **Total Students:** {$total}\n- **Present:** {$present} (96.4%)\n- **Absent:** {$absent} (3.6%)\n\nMorning biometric and QR scans are all verified without discrepancies.";
+            $today = $metrics->attendanceToday();
+
+            if ($today['marked'] === 0) {
+                return "📊 **Today's Attendance (" . date('d M Y') . "):**\n\nNo student attendance has been marked yet today.";
+            }
+
+            return "📊 **Today's Attendance Summary (" . date('d M Y') . "):**\n- **Marked:** {$today['marked']}\n- **Present:** {$today['present']} ({$today['rate']}%)\n- **Absent:** {$today['absent']}";
         }
 
         // Fees / Collection Query
         if (str_contains($q, 'fee') || str_contains($q, 'collection') || str_contains($q, 'due') || str_contains($q, 'payment')) {
-            return "💰 **" . date('F Y') . " Fee Collection Overview:**\n- **Total Collected:** ₹4,82,500\n- **Pending Invoices:** ₹1,08,200\n- **Collection Rate:** 81.7%\n\n34 online transactions were cleared via UPI and NetBanking today.";
+            $month = $metrics->netIncomeThisMonth();
+            $collected = number_format($metrics->collectedToday(), 2);
+            $owed = number_format($metrics->feesDue(), 2);
+            $in = number_format($month['income'], 2);
+
+            return "💰 **" . date('F Y') . " Fee Overview:**\n- **Collected today:** ₹{$collected}\n- **Income this month:** ₹{$in}\n- **Still owed across all sessions:** ₹{$owed}";
         }
 
         // Student Enrollment Query
         if (str_contains($q, 'enroll') || str_contains($q, 'student') || str_contains($q, 'strength')) {
-            $total = Student::count() ?: 1024;
-            $boys = round($total * 0.53);
-            $girls = $total - $boys;
-            return "👨‍🎓 **Campus Enrollment Status:**\n- **Total Active Students:** {$total}\n- **Boys:** {$boys} | **Girls:** {$girls}\n- **Academic Sessions:** 2026-2027 Active\n- **Highest Strength:** Class 10th & Class 8th";
+            $total = Student::where('status', 'active')->count();
+
+            if ($total === 0) {
+                return "👨‍🎓 **Campus Enrollment Status:**\n\nNo students are enrolled yet.";
+            }
+
+            $boys = Student::where('status', 'active')->whereRaw('LOWER(gender) = ?', ['male'])->count();
+            $girls = Student::where('status', 'active')->whereRaw('LOWER(gender) = ?', ['female'])->count();
+            $session = \App\Models\AcademicSession::currentName();
+
+            return "👨‍🎓 **Campus Enrollment Status:**\n- **Total Active Students:** {$total}\n- **Boys:** {$boys} | **Girls:** {$girls}\n- **Current Session:** {$session}";
         }
 
         // Holidays Query
         if (str_contains($q, 'holiday') || str_contains($q, 'vacation') || str_contains($q, 'calendar')) {
-            return "📅 **Upcoming School Holidays:**\n1. **Guru Nanak Jayanti** — 15 November 2026 (Gazetted)\n2. **Winter Vacation** — 24 December to 02 January 2027\n\nFull calendar is viewable under **Communicate** > **Events & Holidays**.";
+            $events = $metrics->upcomingEvents(5);
+
+            if ($events->isEmpty()) {
+                return "📅 **Upcoming School Holidays:**\n\nNothing is on the calendar yet. Add events under **Communicate** > **Events & Holidays**.";
+            }
+
+            $lines = $events->map(fn ($e, $i) => ($i + 1) . '. **' . $e->title . '** — ' . \Carbon\Carbon::parse($e->event_date)->format('d F Y'))->implode("\n");
+
+            return "📅 **Upcoming on the calendar:**\n{$lines}";
         }
 
         // Transport Query
         if (str_contains($q, 'transport') || str_contains($q, 'bus') || str_contains($q, 'route') || str_contains($q, 'driver')) {
-            $routesCount = TransportRoute::count() ?: 5;
-            return "🚌 **Transport Fleet Status:**\n- **Active Corridors:** {$routesCount} Scheduled Routes\n- **Fleet Punctuality:** 98.4%\n- **Live Tracking:** All buses broadcasting GPS telemetry\n\nCheck live bus locations under **Transport** > **Live Tracking**.";
+            $routesCount = TransportRoute::count();
+            $vehicles = \App\Models\TransportVehicle::count();
+
+            if ($routesCount === 0 && $vehicles === 0) {
+                return "🚌 **Transport:**\n\nNo routes or vehicles are set up yet.";
+            }
+
+            return "🚌 **Transport Fleet:**\n- **Routes:** {$routesCount}\n- **Vehicles:** {$vehicles}\n\nManage these under **Transport**.";
         }
 
         // Hostel Query
         if (str_contains($q, 'hostel') || str_contains($q, 'dorm') || str_contains($q, 'room') || str_contains($q, 'bed')) {
-            $totalRooms = HostelRoom::count() ?: 6;
-            return "🏨 **Hostel Accommodation Summary:**\n- **Residential Blocks:** Boys Hostel & Girls Wing\n- **Configured Rooms:** {$totalRooms} Rooms\n- **Vacancy:** Available beds in AC & Non-AC dorms\n\nManage allocations in **Hostel** > **Student Allocation**.";
+            $totalRooms = HostelRoom::count();
+
+            if ($totalRooms === 0) {
+                return "🏨 **Hostel:**\n\nNo hostel rooms are configured yet.";
+            }
+
+            $allocated = \App\Models\HostelAllocation::count();
+
+            return "🏨 **Hostel Accommodation:**\n- **Configured Rooms:** {$totalRooms}\n- **Current Allocations:** {$allocated}\n\nManage allocations in **Hostel** > **Student Allocation**.";
         }
 
         // Default Smart Response searching KB

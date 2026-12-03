@@ -92,7 +92,8 @@
                         @forelse($students as $st)
                             <tr class="hover:bg-slate-50/80 transition">
                                 <td class="p-3.5 text-center">
-                                    <input type="checkbox" name="student_ids[]" value="{{ $st->id }}" class="student-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    {{-- Ticked for students already recorded as taking this elective. --}}
+                                    <input type="checkbox" name="student_ids[]" value="{{ $st->id }}" class="student-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" @checked(in_array($st->id, $assignedStudentIds ?? []))>
                                 </td>
                                 <td class="p-3.5 font-mono font-medium text-slate-700">
                                     {{ $st->admission_no ?? 'ADM-' . $st->id }}

@@ -84,7 +84,7 @@
             </div>
             <div class="mt-3 flex items-center justify-between text-xs">
                 <span class="text-slate-500">Formative & Summative</span>
-                <span class="text-purple-700 font-bold bg-purple-50 px-2 py-0.5 rounded-full text-[10px]">EVALUATED</span>
+                <span class="text-purple-700 font-bold bg-purple-50 px-2 py-0.5 rounded-full text-[10px]">RUBRIC</span>
             </div>
         </div>
     </div>
@@ -96,65 +96,80 @@
                 <h3 class="font-bold text-slate-800 text-sm">Setup Workflow • Follow These Steps</h3>
                 <p class="text-[11px] text-slate-400">Implement competency-based curriculum in a logical, guided sequence</p>
             </div>
-            <form action="{{ route('cbc.competencies.seed') }}" method="POST" class="inline">
-                @csrf
-                <button type="submit" class="px-3 py-1.5 bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 rounded-lg text-xs font-bold transition flex items-center space-x-1.5">
-                    <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
-                    <span>Seed Default Frameworks</span>
-                </button>
-            </form>
+            {{--
+              A "Seed Default Frameworks" button stood here. It posted to
+              cbc.competencies.seed, which ran CbcAcademicsSeeder: seven competencies
+              with invented definitions, three strands, five outcomes, two dated
+              assessments, three pathways with four tracks — and a rubric level picked
+              at random, with one fixed sentence of teacher feedback, for the first ten
+              real students in the school against every outcome in the database.
+
+              The seeder, the route and this button are gone. A school defines its own
+              framework through the five steps below. Do not re-add it.
+            --}}
         </div>
 
+        @php
+            // Whether each step has actually been completed, from the counts the
+            // controller measured. The five cards used to look identical whatever the
+            // school had set up, so nothing on this screen said where to start.
+            $steps = [
+                [
+                    'route' => route('cbc.strands'),
+                    'title' => 'Strands & Outcomes',
+                    'blurb' => 'Organize subject curricula into thematic strands and demonstrable learning outcomes.',
+                    'done' => $totalStrands > 0 && $totalOutcomes > 0,
+                    'count' => $totalStrands . ' strand(s), ' . $totalOutcomes . ' outcome(s)',
+                ],
+                [
+                    'route' => route('cbc.competencies'),
+                    'title' => 'Core Competencies',
+                    'blurb' => 'Define the 21st-century foundational, ethical and digital competencies you will observe.',
+                    'done' => $totalCompetencies > 0,
+                    'count' => $totalCompetencies . ' defined',
+                ],
+                [
+                    'route' => route('cbc.assessments'),
+                    'title' => 'CBC Assessments',
+                    'blurb' => 'Create formative tasks and score learners on the four-level rubric (EE, ME, AE, BE).',
+                    'done' => $totalAssessments > 0,
+                    'count' => $totalAssessments . ' created',
+                ],
+                [
+                    'route' => route('cbc.reports'),
+                    'title' => 'CBC Reports',
+                    'blurb' => 'Print competency profiles once rubric evaluations have been recorded.',
+                    'done' => $evaluationCount > 0,
+                    'count' => $evaluationCount . ' evaluation(s) recorded',
+                ],
+                [
+                    'route' => route('cbc.pathways'),
+                    'title' => 'Pathways & Tracks',
+                    'blurb' => 'Configure senior secondary pathways and their specialized subject tracks.',
+                    'done' => $totalPathways > 0,
+                    'count' => $totalPathways . ' pathway(s), ' . $totalTracks . ' track(s)',
+                ],
+            ];
+        @endphp
+
         <div class="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs">
-            <!-- Step 1 -->
-            <a href="{{ route('cbc.strands') }}" class="p-4 bg-slate-50 hover:bg-violet-50/50 rounded-xl border border-slate-200/80 transition group block">
+            @foreach($steps as $i => $step)
+            <a href="{{ $step['route'] }}" class="p-4 {{ $step['done'] ? 'bg-emerald-50/50 border-emerald-200/80' : 'bg-slate-50 border-slate-200/80' }} hover:bg-violet-50/50 rounded-xl border transition group block">
                 <div class="flex items-center justify-between mb-2">
-                    <span class="w-6 h-6 rounded-full bg-violet-600 text-white font-bold flex items-center justify-center text-[11px]">1</span>
+                    @if($step['done'])
+                    <span class="w-6 h-6 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-[11px]" title="Step complete">
+                        <i class="fa-solid fa-check text-[10px]"></i>
+                    </span>
+                    @else
+                    <span class="w-6 h-6 rounded-full bg-violet-600 text-white font-bold flex items-center justify-center text-[11px]">{{ $i + 1 }}</span>
+                    @endif
                     <i class="fa-solid fa-arrow-right text-slate-300 group-hover:text-violet-600 transition"></i>
                 </div>
-                <h4 class="font-bold text-slate-800 group-hover:text-violet-700 transition">Strands & Outcomes</h4>
-                <p class="text-[11px] text-slate-500 mt-1">Organize subject curricula into thematic strands and demonstrable learning outcomes.</p>
+                <h4 class="font-bold text-slate-800 group-hover:text-violet-700 transition">{{ $step['title'] }}</h4>
+                <p class="text-[11px] text-slate-500 mt-1">{{ $step['blurb'] }}</p>
+                <p class="text-[10px] font-semibold {{ $step['done'] ? 'text-emerald-700' : 'text-slate-400' }} mt-2">{{ $step['count'] }}</p>
             </a>
-
-            <!-- Step 2 -->
-            <a href="{{ route('cbc.competencies') }}" class="p-4 bg-slate-50 hover:bg-violet-50/50 rounded-xl border border-slate-200/80 transition group block">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="w-6 h-6 rounded-full bg-violet-600 text-white font-bold flex items-center justify-center text-[11px]">2</span>
-                    <i class="fa-solid fa-arrow-right text-slate-300 group-hover:text-violet-600 transition"></i>
-                </div>
-                <h4 class="font-bold text-slate-800 group-hover:text-violet-700 transition">Core Competencies</h4>
-                <p class="text-[11px] text-slate-500 mt-1">Define NEP 2020 21st-century foundational skills, ethics, and digital competencies.</p>
-            </a>
-
-            <!-- Step 3 -->
-            <a href="{{ route('cbc.assessments') }}" class="p-4 bg-slate-50 hover:bg-violet-50/50 rounded-xl border border-slate-200/80 transition group block">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="w-6 h-6 rounded-full bg-violet-600 text-white font-bold flex items-center justify-center text-[11px]">3</span>
-                    <i class="fa-solid fa-arrow-right text-slate-300 group-hover:text-violet-600 transition"></i>
-                </div>
-                <h4 class="font-bold text-slate-800 group-hover:text-violet-700 transition">CBC Assessments</h4>
-                <p class="text-[11px] text-slate-500 mt-1">Conduct formative tasks and score learners on a 4-tier rubric (EE, ME, AE, BE).</p>
-            </a>
-
-            <!-- Step 4 -->
-            <a href="{{ route('cbc.reports') }}" class="p-4 bg-slate-50 hover:bg-violet-50/50 rounded-xl border border-slate-200/80 transition group block">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="w-6 h-6 rounded-full bg-violet-600 text-white font-bold flex items-center justify-center text-[11px]">4</span>
-                    <i class="fa-solid fa-arrow-right text-slate-300 group-hover:text-violet-600 transition"></i>
-                </div>
-                <h4 class="font-bold text-slate-800 group-hover:text-violet-700 transition">CBC Reports</h4>
-                <p class="text-[11px] text-slate-500 mt-1">Generate multi-dimensional competency profiles and holistic growth transcripts.</p>
-            </a>
-
-            <!-- Step 5 -->
-            <a href="{{ route('cbc.pathways') }}" class="p-4 bg-slate-50 hover:bg-violet-50/50 rounded-xl border border-slate-200/80 transition group block">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="w-6 h-6 rounded-full bg-violet-600 text-white font-bold flex items-center justify-center text-[11px]">5</span>
-                    <i class="fa-solid fa-arrow-right text-slate-300 group-hover:text-violet-600 transition"></i>
-                </div>
-                <h4 class="font-bold text-slate-800 group-hover:text-violet-700 transition">Pathways & Tracks</h4>
-                <p class="text-[11px] text-slate-500 mt-1">Configure Senior Secondary career pathways (STEM, Humanities, Arts & Sports).</p>
-            </a>
+            @endforeach
         </div>
     </div>
 

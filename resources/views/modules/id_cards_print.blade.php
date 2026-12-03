@@ -1,10 +1,24 @@
 @extends('layouts.app')
 
-@section('title', 'Generated Documents Preview')
+@section('title', 'ID Cards — Print Sheet')
+
+@php
+    /**
+     * Typography scales with the card, not with CR80.
+     *
+     * Every size in this stylesheet used to be a fixed pt value tuned for a 54 mm card,
+     * so choosing the A6 badge (105 × 148 mm) printed 5 pt rows on a card nearly three
+     * times the area — a third of it empty. One factor, derived from the card's short
+     * edge, drives all of them.
+     */
+    $cardShortEdge = min($cardWidthMm, $cardHeightMm);
+    $scale = max(0.9, min(2.4, $cardShortEdge / 54));
+    $isLandscape = $cardWidthMm > $cardHeightMm;
+@endphp
 
 @push('styles')
 <style>
-    /* Desk Viewport (matches live demo https://demo.multischoolerp.com) */
+    /* ── Screen: a desk with paper sheets on it ─────────────────────────── */
     .imp-viewport {
         background-color: #e9ecef;
         padding: 24px 16px;
@@ -14,7 +28,7 @@
         align-items: center;
         min-height: calc(100vh - 220px);
     }
-    
+
     .imp-sheet-info {
         text-align: center;
         color: #64748b;
@@ -24,247 +38,285 @@
         margin-bottom: 16px;
     }
 
-    /* Physical Paper Sheet Canvas */
     .imp-page {
         position: relative;
         background: #ffffff;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15), 0 1px 4px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
         margin: 0 auto 28px auto;
         overflow: hidden;
-        page-break-after: always;
-        break-after: page;
         box-sizing: border-box;
     }
 
-    .imp-page:last-child {
-        margin-bottom: 0;
-        page-break-after: auto;
-        break-after: auto;
-    }
-
-    /* Imposition Cells & Crop Marks */
     .imp-cell {
         position: absolute;
-        overflow: hidden;
         box-sizing: border-box;
     }
 
-    .imp-card {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        box-sizing: border-box;
-    }
-
+    /* Crop marks are hairline black, not the light grey the sheet used to draw: a
+       #94a3b8 line at 0.25 mm is below the threshold most laser drivers will put
+       any toner on, so the marks were frequently absent from the printed sheet. */
     .imp-mark {
         position: absolute;
-        background: #94a3b8;
+        background: #000000;
         pointer-events: none;
     }
 
-    /* Physical Card Styling */
-    .erp-card-container,
-    .cr80-card {
+    /* ── The card ───────────────────────────────────────────────────────── */
+    .erp-card {
         width: 100%;
         height: 100%;
         background: #ffffff;
-        border: 1px solid #cbd5e1;
-        border-radius: 3.2mm;
         box-sizing: border-box;
         position: relative;
         overflow: hidden;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+        /* A guillotine cuts a straight line. The rounded corner is a screen
+           affordance only; in print the card is squared off (see @media print)
+           so the printed edge and the cut edge are the same edge. */
+        border-radius: 3mm;
+        border: 0.2mm solid #94a3b8;
+        font-family: "Helvetica Neue", Arial, sans-serif;
+        color: #0f172a;
     }
 
-    /* Header Band */
-    .card-head-band,
-    .card-header-band {
+    .card-band {
         color: #ffffff;
-        padding: 2mm 2.2mm;
+        padding: calc(1.6mm * var(--s)) calc(2mm * var(--s));
         text-align: center;
         flex-shrink: 0;
     }
 
-    .card-school-title {
-        font-size: 7.5pt;
-        font-weight: 900;
+    .card-school {
+        font-size: calc(7.4pt * var(--s));
+        font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: 0.4px;
-        line-height: 1.1;
-    }
-
-    .card-badge-title {
-        font-size: 5pt;
-        font-weight: 700;
-        opacity: 0.9;
-        margin-top: 0.6mm;
         letter-spacing: 0.3px;
+        line-height: 1.12;
+    }
+
+    .card-kind {
+        font-size: calc(4.8pt * var(--s));
+        font-weight: 700;
+        opacity: 0.92;
+        margin-top: calc(0.5mm * var(--s));
+        letter-spacing: 0.4px;
         text-transform: uppercase;
     }
 
-    /* Body Details */
-    .card-main-content {
-        padding: 1.8mm 2.5mm;
-        flex: 1;
+    .card-body {
+        padding: calc(1.6mm * var(--s)) calc(2.2mm * var(--s));
+        flex: 1 1 auto;
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: space-between;
         text-align: center;
+        gap: calc(0.9mm * var(--s));
+        min-height: 0;
     }
 
-    .card-avatar-wrap {
-        width: 16mm;
-        height: 16mm;
-        border-radius: 50%;
-        border: 1.5pt solid #ffffff;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    .card-photo {
+        /* The photo is the point of an ID card, so it takes the space the detail rows
+           leave rather than sitting small above a void: the rows are anchored to the
+           bottom of the body (margin-top: auto) and their number varies by design. */
+        width: calc(19mm * var(--s));
+        height: calc(23mm * var(--s));
+        border: 0.2mm solid #cbd5e1;
         background: #f1f5f9;
         overflow: hidden;
         display: flex;
         align-items: center;
         justify-content: center;
         font-weight: 800;
-        color: #475569;
-        font-size: 9pt;
-        margin-top: 0.5mm;
+        color: #64748b;
+        font-size: calc(11pt * var(--s));
         flex-shrink: 0;
     }
 
-    .card-avatar-img {
+    .card-photo img {
         width: 100%;
         height: 100%;
         object-fit: cover;
     }
 
-    .card-holder-name {
-        font-size: 8.2pt;
+    /* No photo on file is a fact about the record, so the card says so rather than
+       presenting the initial as though it were the holder's likeness. */
+    .card-photo-missing {
+        flex-direction: column;
+        gap: calc(0.4mm * var(--s));
+    }
+
+    .card-photo-missing small {
+        font-size: calc(3.4pt * var(--s));
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.2px;
+        color: #94a3b8;
+    }
+
+    .card-name {
+        font-size: calc(8pt * var(--s));
         font-weight: 800;
-        color: #0f172a;
         line-height: 1.15;
-        margin-top: 1mm;
         text-transform: uppercase;
     }
 
-    .card-holder-sub {
-        font-size: 6pt;
+    .card-sub {
+        font-size: calc(5.8pt * var(--s));
         font-weight: 700;
-        color: #2563eb;
-        margin-top: 0.4mm;
+        margin-top: calc(0.3mm * var(--s));
     }
 
-    /* Info Table */
-    .card-table {
+    .card-rows {
         width: 100%;
-        border-top: 0.5pt solid #e2e8f0;
-        padding-top: 1mm;
-        margin-top: 1mm;
-        font-size: 5.8pt;
-        line-height: 1.35;
+        border-top: 0.2mm solid #e2e8f0;
+        padding-top: calc(0.9mm * var(--s));
+        margin-top: auto;
+        font-size: calc(5.6pt * var(--s));
+        line-height: 1.3;
         text-align: left;
         color: #334155;
     }
 
-    .card-table-row {
+    .card-row {
         display: flex;
         justify-content: space-between;
-        margin-bottom: 0.35mm;
+        gap: calc(1.2mm * var(--s));
+        margin-bottom: calc(0.3mm * var(--s));
     }
 
-    .card-table-label {
+    .card-row-label {
         color: #64748b;
         font-weight: 600;
+        white-space: nowrap;
     }
 
-    .card-table-value {
+    .card-row-value {
         font-weight: 700;
         color: #0f172a;
+        text-align: right;
+        overflow-wrap: anywhere;
     }
 
-    /* Footer Band */
-    .card-bottom-band {
-        padding: 1.2mm 2.2mm;
+    .card-row-value.is-mono { font-family: "Courier New", monospace; }
+    .card-row-value.is-accent { color: #be123c; }
+
+    .card-foot {
+        padding: calc(1mm * var(--s)) calc(2mm * var(--s));
         background: #f8fafc;
-        border-top: 0.5pt solid #e2e8f0;
+        border-top: 0.2mm solid #e2e8f0;
         display: flex;
         justify-content: space-between;
-        align-items: center;
-        font-size: 5pt;
-        color: #64748b;
+        align-items: flex-end;
+        gap: calc(1.5mm * var(--s));
         flex-shrink: 0;
     }
 
-    .card-scan-code {
-        font-family: monospace;
-        display: flex;
-        align-items: center;
-        gap: 1mm;
-        font-weight: 700;
-        color: #1e293b;
+    /* A real Code 39 symbol: narrow and wide bars at a 1:3 ratio, drawn as flex
+       children so the whole symbol scales with the card and still prints as solid
+       black rectangles. The old card drew a Font Awesome barcode glyph next to the
+       admission number — a picture of a barcode, which no scanner can read. */
+    .card-barcode {
+        flex: 1 1 auto;
+        min-width: 0;
     }
 
-    .card-signatory {
+    .card-barcode-bars {
+        display: flex;
+        align-items: stretch;
+        height: calc(5mm * var(--s));
+        width: 100%;
+        background: #ffffff;
+    }
+
+    .card-barcode-bars span { display: block; height: 100%; }
+    .card-barcode-bars span.dark { background: #000000; }
+
+    .card-barcode-text {
+        font-family: "Courier New", monospace;
+        font-size: calc(4.6pt * var(--s));
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        color: #1e293b;
+        margin-top: calc(0.3mm * var(--s));
+        text-align: center;
+    }
+
+    .card-sign {
+        flex: 0 0 auto;
+        text-align: center;
+        font-size: calc(4.4pt * var(--s));
+        color: #475569;
+        border-top: 0.2mm solid #94a3b8;
+        padding-top: calc(0.4mm * var(--s));
+        min-width: calc(14mm * var(--s));
         font-family: Georgia, serif;
         font-style: italic;
-        font-size: 5pt;
-        border-top: 0.5pt solid #94a3b8;
-        padding-top: 0.3mm;
-        color: #334155;
     }
 
-    /* Landscape Layout Alternative */
-    .erp-card-container.is-landscape {
-        flex-direction: row;
+    /* ── Landscape card ─────────────────────────────────────────────────────
+       The old rule turned the whole card into a flex row, which made the footer
+       band a third column: the barcode and signature were squeezed into a sliver
+       beside the details instead of sitting along the bottom. A grid keeps the
+       band down the left, the details on the right and the footer full width. */
+    .erp-card.is-landscape {
+        display: grid;
+        grid-template-columns: 34% 1fr;
+        grid-template-rows: 1fr auto;
+        grid-template-areas:
+            "band body"
+            "foot foot";
     }
-    .erp-card-container.is-landscape .card-head-band {
-        width: 32%;
+
+    .erp-card.is-landscape .card-band {
+        grid-area: band;
         display: flex;
         flex-direction: column;
-        justify-content: center;
         align-items: center;
-        padding: 2mm 1.5mm;
-    }
-    .erp-card-container.is-landscape .card-main-content {
-        width: 68%;
-        padding: 2mm 2.5mm;
         justify-content: center;
-        text-align: left;
-        align-items: flex-start;
+        gap: calc(1mm * var(--s));
     }
 
-    /* ============================================================ */
-    /* Exact Print Rules (Hides chrome, renders pristine sheets)    */
-    /* ============================================================ */
+    .erp-card.is-landscape .card-band .card-photo {
+        /* The landscape band is only about a third of an 85.6 mm card. */
+        width: calc(16mm * var(--s));
+        height: calc(19mm * var(--s));
+        border-color: rgba(255, 255, 255, 0.65);
+    }
+
+    .erp-card.is-landscape .card-body {
+        grid-area: body;
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .erp-card.is-landscape .card-rows { text-align: left; }
+    .erp-card.is-landscape .card-foot { grid-area: foot; }
+
+    /* ── Print ──────────────────────────────────────────────────────────── */
     @page {
-        size: {{ $paper }} {{ $paperOrientation }};
+        size: {{ $cssPageSize }};
         margin: 0;
     }
 
     @media print {
-        header,
-        #main-sidebar,
-        .print-controls,
-        .imp-sheet-info,
-        .content-header,
-        footer,
-        nav,
-        aside,
-        .no-print {
+        header, #main-sidebar, nav, aside, footer,
+        .print-controls, .imp-sheet-info, .content-header, .no-print {
             display: none !important;
         }
 
-        body,
-        html,
-        main,
-        .min-h-screen,
-        .content-wrapper,
-        .card,
-        .card-body {
+        /* Browsers drop background colours and images by default, which took the
+           card's whole coloured header band with them: the printed card came out
+           white with white text in the band, i.e. blank. These rules ask for exact
+           colour; the toolbar also tells the user to leave "Background graphics"
+           ticked, because a browser may still honour that checkbox over this. */
+        html, body, .imp-page, .imp-cell, .erp-card, .card-band, .card-foot,
+        .card-barcode-bars, .card-barcode-bars span, .imp-mark {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        html, body, main, .min-h-screen, .content-wrapper, .card, .card-body-wrap {
             padding: 0 !important;
             margin: 0 !important;
             border: none !important;
@@ -277,23 +329,33 @@
             background-color: #ffffff !important;
             padding: 0 !important;
             margin: 0 !important;
-            overflow: visible !important;
             display: block !important;
             min-height: auto !important;
+            overflow: visible !important;
         }
 
         .imp-page {
             margin: 0 !important;
             box-shadow: none !important;
-            page-break-after: always !important;
-            break-after: page !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
         }
 
-        .imp-page:last-child {
-            page-break-after: auto !important;
-            break-after: auto !important;
+        /* A page break BETWEEN sheets, rather than AFTER each one. `break-after:
+           always` on every sheet emits a break after the last sheet too, and with
+           `@page { margin: 0 }` and a page box exactly as tall as the sheet, that
+           break reliably produced a trailing blank page on every print. */
+        .imp-page + .imp-page {
+            break-before: page !important;
+            page-break-before: always !important;
+        }
+
+        .erp-card {
+            /* Squared for the guillotine, and a hairline so the cut line is visible
+               without the printed border overlapping it. */
+            border-radius: 0 !important;
+            border: 0.2mm solid #64748b !important;
+            box-shadow: none !important;
         }
     }
 </style>
@@ -301,68 +363,79 @@
 
 @section('content')
 <div class="space-y-4">
-    <!-- Breadcrumb & Top Bar -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 no-print">
         <div>
-            <h1 class="text-xl font-bold text-slate-900 tracking-tight">Generated Documents Preview</h1>
+            <h1 class="text-xl font-bold text-slate-900 tracking-tight">ID Card Print Sheet</h1>
             <div class="flex items-center space-x-2 text-xs text-slate-500 mt-0.5">
                 <a href="{{ route('dashboard') }}" class="hover:text-blue-600 transition">Dashboard</a>
                 <span>/</span>
                 <a href="{{ $type === 'staff' ? route('id-cards.staff') : route('id-cards.students') }}" class="hover:text-blue-600 transition">ID Cards</a>
                 <span>/</span>
-                <span class="text-slate-800 font-semibold">Generated Documents Preview</span>
+                <span class="text-slate-800 font-semibold">Print Sheet</span>
             </div>
         </div>
     </div>
 
-    <!-- Main Card with Print Controls Toolbar & Desk Viewport -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <!-- Print Controls Header Toolbar -->
         <div class="p-4 bg-slate-50/80 border-b border-slate-200 print-controls">
-            <p class="text-xs text-slate-600 mb-3 flex items-center space-x-1.5">
-                <i class="fa-solid fa-circle-info text-blue-500"></i>
-                <span>This page is optimized for printing. Use the button below or your browser's print function (Ctrl+P or Cmd+P).</span>
-            </p>
+            <div class="text-xs text-slate-600 mb-3 space-y-1.5">
+                <p class="flex items-start space-x-1.5">
+                    <i class="fa-solid fa-circle-info text-blue-500 mt-0.5"></i>
+                    <span>
+                        In the print dialog, set <strong>Margins</strong> to <strong>None</strong> and leave
+                        <strong>Background graphics</strong> ticked &mdash; without it the browser drops the
+                        card's coloured header band, and with any page margin the printer rescales the sheet
+                        and the cards no longer measure {{ $cardWidthMm }} &times; {{ $cardHeightMm }} mm.
+                    </span>
+                </p>
+                @if($sheetSpecs['oversized'])
+                    <p class="flex items-start space-x-1.5 text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2">
+                        <i class="fa-solid fa-triangle-exclamation mt-0.5"></i>
+                        <span>
+                            A {{ $cardWidthMm }} &times; {{ $cardHeightMm }} mm card does not fit
+                            {{ strtoupper($paper) }} {{ $paperOrientation }} with a margin, so the margin was
+                            dropped to zero and the card now runs to the paper edge. Most printers cannot print
+                            there and will clip it &mdash; choose a larger paper or a smaller card.
+                        </span>
+                    </p>
+                @elseif($sheetSpecs['tightMargin'])
+                    <p class="flex items-start space-x-1.5 text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                        <i class="fa-solid fa-triangle-exclamation mt-0.5"></i>
+                        <span>
+                            The sheet margin is {{ $sheetSpecs['marginMm'] }} mm. Most printers cannot print
+                            within about {{ \App\Support\IdCardSheet::SAFE_MARGIN_MM }} mm of the paper edge,
+                            so the outermost cards may be clipped.
+                        </span>
+                    </p>
+                @endif
+            </div>
+
             <div class="flex flex-wrap items-center gap-2.5">
-                <!-- 1. Print Documents -->
-                <button type="button" onclick="window.print();" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm shadow-blue-500/20 transition cursor-pointer">
+                <button type="button" onclick="window.print();" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer">
                     <i class="fa-solid fa-print"></i>
-                    <span>Print Documents</span>
+                    <span>Print / Save as PDF ({{ strtoupper($paper) }} {{ ucfirst($paperOrientation) }})</span>
                 </button>
 
-                <!-- 2. Download PDF -->
-                <button type="button" onclick="window.print();" class="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm shadow-emerald-600/20 transition cursor-pointer" title="Direct high-resolution vector PDF print">
-                    <i class="fa-solid fa-file-pdf"></i>
-                    <span>Download PDF ({{ strtoupper($paper) }} {{ ucfirst($paperOrientation) }})</span>
-                </button>
-
-                <!-- 3. Download as Images (ZIP) -->
                 <form action="{{ $type === 'staff' ? route('id-cards.staff.generate') : route('id-cards.students.generate') }}" method="POST" class="inline-block m-0">
                     @csrf
-                    <input type="hidden" name="template_id" value="{{ $template->id ?? 1 }}">
-                    @if($type === 'staff')
-                        @foreach($records as $rec)
-                            <input type="hidden" name="staff_ids[]" value="{{ $rec->id }}">
-                        @endforeach
-                    @else
-                        @foreach($records as $rec)
-                            <input type="hidden" name="student_ids[]" value="{{ $rec->id }}">
-                        @endforeach
-                    @endif
+                    <input type="hidden" name="template_id" value="{{ $template->id ?? '' }}">
+                    @foreach($cards as $card)
+                        <input type="hidden" name="{{ $type === 'staff' ? 'staff_ids[]' : 'student_ids[]' }}" value="{{ $card['id'] }}">
+                    @endforeach
                     <input type="hidden" name="card_size" value="{{ $cardSize }}">
+                    <input type="hidden" name="custom_card_width_mm" value="{{ $cardWidthMm }}">
+                    <input type="hidden" name="custom_card_height_mm" value="{{ $cardHeightMm }}">
                     <input type="hidden" name="paper" value="{{ $paper }}">
                     <input type="hidden" name="paper_orientation" value="{{ $paperOrientation }}">
                     <input type="hidden" name="margin_mm" value="{{ $marginMm }}">
                     <input type="hidden" name="gap_mm" value="{{ $gapMm }}">
                     <input type="hidden" name="output_type" value="images">
-                    <input type="hidden" name="auto_images" value="1">
-                    <button type="submit" class="inline-flex items-center space-x-1.5 bg-cyan-600 hover:bg-cyan-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm shadow-cyan-600/20 transition cursor-pointer" title="For PVC/plastic card printers (Evolis, Zebra, Fargo). Each card is saved as a separate high-resolution PNG inside a ZIP.">
+                    <button type="submit" class="inline-flex items-center space-x-1.5 bg-cyan-600 hover:bg-cyan-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer" title="One 300 dpi PNG per card, for a PVC card printer (Evolis, Zebra, Fargo).">
                         <i class="fa-solid fa-images"></i>
                         <span>Download as Images (ZIP)</span>
                     </button>
                 </form>
 
-                <!-- 4. Back to ID Cards -->
                 <a href="{{ $type === 'staff' ? route('id-cards.staff') : route('id-cards.students') }}" class="inline-flex items-center space-x-1.5 bg-slate-600 hover:bg-slate-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition">
                     <i class="fa-solid fa-arrow-left"></i>
                     <span>Back to ID Cards</span>
@@ -370,146 +443,123 @@
             </div>
         </div>
 
-        <!-- Desk Viewport with Imposed Sheets -->
         <div class="imp-viewport">
             <div class="imp-sheet-info">
                 {{ strtoupper($paper) }} {{ ucfirst($paperOrientation) }}
+                &middot; {{ $template->title ?? 'Standard design' }}
                 &middot; Card {{ $cardWidthMm }} &times; {{ $cardHeightMm }} mm
-                &middot; {{ $sheetSpecs['cols'] }} &times; {{ $sheetSpecs['rows'] }} = {{ $sheetSpecs['perSheet'] }} cards/sheet
-                &middot; {{ $pages->count() }} sheet{{ $pages->count() > 1 ? 's' : '' }}
+                &middot; {{ $sheetSpecs['cols'] }} &times; {{ $sheetSpecs['rows'] }} = {{ $sheetSpecs['perSheet'] }} per sheet
+                &middot; {{ $cards->count() }} card{{ $cards->count() === 1 ? '' : 's' }} on {{ $pages->count() }} sheet{{ $pages->count() === 1 ? '' : 's' }}
             </div>
 
-            @foreach($pages as $pageIndex => $pageItems)
-                <div class="imp-page" style="width: {{ $sheetSpecs['sheetW'] }}mm; min-height: {{ $sheetSpecs['sheetH'] }}mm; height: {{ $sheetSpecs['sheetH'] }}mm;">
-                    
-                    {{-- Cutting Guide Marks --}}
-                    @if($cutMarks)
-                        {{-- Vertical Crop Marks (Top & Bottom) --}}
-                        @foreach($sheetSpecs['colCuts'] as $cut)
-                            <div class="imp-mark" style="left: {{ $cut['left'] }}mm; top: 0; width: 0.25mm; height: 5mm;"></div>
-                            <div class="imp-mark" style="left: {{ $cut['left'] }}mm; bottom: 0; width: 0.25mm; height: 5mm;"></div>
-                            <div class="imp-mark" style="left: {{ $cut['right'] }}mm; top: 0; width: 0.25mm; height: 5mm;"></div>
-                            <div class="imp-mark" style="left: {{ $cut['right'] }}mm; bottom: 0; width: 0.25mm; height: 5mm;"></div>
-                        @endforeach
+            @foreach($pages as $pageItems)
+                <div class="imp-page" style="width: {{ $sheetSpecs['sheetW'] }}mm; height: {{ $sheetSpecs['sheetH'] }}mm;">
 
-                        {{-- Horizontal Crop Marks (Left & Right) --}}
-                        @foreach($sheetSpecs['rowCuts'] as $cut)
-                            <div class="imp-mark" style="top: {{ $cut['top'] }}mm; left: 0; height: 0.25mm; width: 5mm;"></div>
-                            <div class="imp-mark" style="top: {{ $cut['top'] }}mm; right: 0; height: 0.25mm; width: 5mm;"></div>
-                            <div class="imp-mark" style="top: {{ $cut['bottom'] }}mm; left: 0; height: 0.25mm; width: 5mm;"></div>
-                            <div class="imp-mark" style="top: {{ $cut['bottom'] }}mm; right: 0; height: 0.25mm; width: 5mm;"></div>
-                        @endforeach
+                    @if($cutMarks)
+                        {{-- Edge marks, drawn only where the grid leaves room for them: a mark
+                             inside a card is worse than no mark, and with align-center on a
+                             full grid the cards can reach the paper edge. --}}
+                        @if($sheetSpecs['startY'] >= 4)
+                            @foreach($sheetSpecs['colCuts'] as $cut)
+                                <div class="imp-mark" style="left: {{ $cut['left'] }}mm; top: 0; width: 0.2mm; height: 3.5mm;"></div>
+                                <div class="imp-mark" style="left: {{ $cut['right'] }}mm; top: 0; width: 0.2mm; height: 3.5mm;"></div>
+                                <div class="imp-mark" style="left: {{ $cut['left'] }}mm; bottom: 0; width: 0.2mm; height: 3.5mm;"></div>
+                                <div class="imp-mark" style="left: {{ $cut['right'] }}mm; bottom: 0; width: 0.2mm; height: 3.5mm;"></div>
+                            @endforeach
+                        @endif
+
+                        @if($sheetSpecs['startX'] >= 4)
+                            @foreach($sheetSpecs['rowCuts'] as $cut)
+                                <div class="imp-mark" style="top: {{ $cut['top'] }}mm; left: 0; height: 0.2mm; width: 3.5mm;"></div>
+                                <div class="imp-mark" style="top: {{ $cut['bottom'] }}mm; left: 0; height: 0.2mm; width: 3.5mm;"></div>
+                                <div class="imp-mark" style="top: {{ $cut['top'] }}mm; right: 0; height: 0.2mm; width: 3.5mm;"></div>
+                                <div class="imp-mark" style="top: {{ $cut['bottom'] }}mm; right: 0; height: 0.2mm; width: 3.5mm;"></div>
+                            @endforeach
+                        @endif
+
+                        {{-- Gutter ticks. The sheet only ever had marks at the paper edges, which
+                             is no help cutting the interior of a 3 × 5 grid: you have to line the
+                             blade up by eye across 200 mm of paper. --}}
+                        @if($gapMm >= 2)
+                            @foreach($sheetSpecs['rowCuts'] as $rIndex => $row)
+                                @foreach($sheetSpecs['colCuts'] as $cIndex => $col)
+                                    @if($cIndex > 0)
+                                        <div class="imp-mark" style="left: {{ $col['left'] - $gapMm / 2 }}mm; top: {{ $row['top'] }}mm; width: 0.2mm; height: {{ min(3, $gapMm) }}mm;"></div>
+                                    @endif
+                                    @if($rIndex > 0)
+                                        <div class="imp-mark" style="top: {{ $row['top'] - $gapMm / 2 }}mm; left: {{ $col['left'] }}mm; height: 0.2mm; width: {{ min(3, $gapMm) }}mm;"></div>
+                                    @endif
+                                @endforeach
+                            @endforeach
+                        @endif
                     @endif
 
-                    {{-- Cards Imposed in Current Page Grid --}}
-                    @foreach($pageItems->values() as $i => $item)
+                    @foreach($pageItems->values() as $i => $card)
                         @php
                             $colIndex = $i % $sheetSpecs['cols'];
-                            $rowIndex = (int) floor($i / $sheetSpecs['cols']);
+                            $rowIndex = intdiv($i, $sheetSpecs['cols']);
                             $cellLeft = $sheetSpecs['startX'] + $colIndex * ($cardWidthMm + $gapMm);
                             $cellTop = $sheetSpecs['startY'] + $rowIndex * ($cardHeightMm + $gapMm);
-                            $isStaff = ($type === 'staff');
-                            $headerBg = $template->bg_color ?? ($isStaff ? '#1e3a8a' : '#1e40af');
-                            $fullName = ($item->first_name ?? '') . ' ' . ($item->last_name ?? '');
-                            $initial = strtoupper(substr(trim($fullName ?: 'A'), 0, 1));
-                            $isLandscape = ($cardWidthMm > $cardHeightMm);
+                            $bandColour = $template->bg_color ?? '#1e40af';
                         @endphp
 
-                        <div class="imp-cell" style="left: {{ round($cellLeft, 1) }}mm; top: {{ round($cellTop, 1) }}mm; width: {{ $cardWidthMm }}mm; height: {{ $cardHeightMm }}mm;">
-                            <div class="imp-card">
-                                <div class="erp-card-container cr80-card {{ $isLandscape ? 'is-landscape' : '' }}">
-                                    <!-- Header Band -->
-                                    <div class="card-head-band card-header-band" style="background-color: {{ $headerBg }};">
-                                        <div class="card-school-title">{{ $school->name ?? 'YUG INTERNATIONAL SCHOOL' }}</div>
-                                        <div class="card-badge-title">{{ $isStaff ? 'FACULTY & STAFF IDENTITY CARD' : 'STUDENT IDENTITY CARD' }}</div>
-                                    </div>
+                        <div class="imp-cell" style="left: {{ round($cellLeft, 2) }}mm; top: {{ round($cellTop, 2) }}mm; width: {{ $cardWidthMm }}mm; height: {{ $cardHeightMm }}mm;">
+                            <div class="erp-card {{ $isLandscape ? 'is-landscape' : '' }}" style="--s: {{ round($scale, 3) }};">
 
-                                    <!-- Main Body -->
-                                    <div class="card-main-content">
-                                        <!-- Photo / Avatar Circle -->
-                                        <div class="card-avatar-wrap">
-                                            @if(!empty($item->photo) && file_exists(public_path('uploads/' . $item->photo)))
-                                                <img src="{{ asset('uploads/' . $item->photo) }}" alt="{{ $fullName }}" class="card-avatar-img">
-                                            @else
-                                                <span>{{ $initial }}</span>
-                                            @endif
-                                        </div>
+                                <div class="card-band" style="background-color: {{ $bandColour }};">
+                                    @if($school?->name)
+                                        <div class="card-school">{{ $school->name }}</div>
+                                    @endif
+                                    <div class="card-kind">{{ $type === 'staff' ? 'Staff Identity Card' : 'Student Identity Card' }}</div>
 
-                                        <!-- Name & Role / Class -->
-                                        <div>
-                                            <div class="card-holder-name">{{ $fullName ?: ($isStaff ? 'Staff Member' : 'Student Name') }}</div>
-                                            <div class="card-holder-sub">
-                                                @if($isStaff)
-                                                    {{ $item->designation ?? 'Faculty' }} &bull; {{ $item->department ?? 'General' }}
-                                                @else
-                                                    {{ $item->class_name ?? 'Class' }} &bull; {{ $item->section_name ? 'Section ' . $item->section_name : 'Section A' }}
-                                                @endif
-                                            </div>
-                                        </div>
-
-                                        <!-- Detail Table -->
-                                        <div class="card-table">
-                                            @if($isStaff)
-                                                <div class="card-table-row">
-                                                    <span class="card-table-label">Employee ID:</span>
-                                                    <span class="card-table-value">{{ $item->employee_id ?? ('STF-' . str_pad($item->id, 3, '0', STR_PAD_LEFT)) }}</span>
-                                                </div>
-                                                <div class="card-table-row">
-                                                    <span class="card-table-label">Department:</span>
-                                                    <span class="card-table-value">{{ $item->department ?? 'Academics' }}</span>
-                                                </div>
-                                                <div class="card-table-row">
-                                                    <span class="card-table-label">Joining Date:</span>
-                                                    <span class="card-table-value">{{ $item->joining_date ? date('d M, Y', strtotime($item->joining_date)) : '15 Jun, 2020' }}</span>
-                                                </div>
-                                                <div class="card-table-row">
-                                                    <span class="card-table-label">Blood Group:</span>
-                                                    <span class="card-table-value" style="color: #e11d48;">{{ $item->blood_group ?? 'B+' }}</span>
-                                                </div>
-                                                <div class="card-table-row">
-                                                    <span class="card-table-label">Phone:</span>
-                                                    <span class="card-table-value" style="font-family: monospace;">{{ $item->phone ?? '9876543210' }}</span>
-                                                </div>
-                                            @else
-                                                <div class="card-table-row">
-                                                    <span class="card-table-label">Admission No:</span>
-                                                    <span class="card-table-value">{{ $item->admission_no ?? ('YISADM-' . str_pad($item->id, 3, '0', STR_PAD_LEFT)) }}</span>
-                                                </div>
-                                                <div class="card-table-row">
-                                                    <span class="card-table-label">Roll No:</span>
-                                                    <span class="card-table-value">{{ $item->roll_no ?? str_pad($item->id, 2, '0', STR_PAD_LEFT) }}</span>
-                                                </div>
-                                                <div class="card-table-row">
-                                                    <span class="card-table-label">Father's Name:</span>
-                                                    <span class="card-table-value">{{ $item->father_name ?? 'Parent / Guardian' }}</span>
-                                                </div>
-                                                <div class="card-table-row">
-                                                    <span class="card-table-label">D.O.B:</span>
-                                                    <span class="card-table-value">{{ $item->dob ? date('d M, Y', strtotime($item->dob)) : '01 Jan, 2015' }}</span>
-                                                </div>
-                                                <div class="card-table-row">
-                                                    <span class="card-table-label">Blood Group:</span>
-                                                    <span class="card-table-value" style="color: #e11d48;">{{ $item->blood_group ?? 'O+' }}</span>
-                                                </div>
-                                                <div class="card-table-row">
-                                                    <span class="card-table-label">Emergency:</span>
-                                                    <span class="card-table-value" style="font-family: monospace;">{{ $item->phone ?? '9876543210' }}</span>
-                                                </div>
-                                            @endif
-                                        </div>
-                                    </div>
-
-                                    <!-- Bottom Band (Barcode & Signature) -->
-                                    <div class="card-bottom-band">
-                                        <div class="card-scan-code">
-                                            <i class="fa-solid fa-barcode" style="font-size: 11pt; color: #1e293b;"></i>
-                                            <span>{{ $isStaff ? ($item->employee_id ?? ('STF-' . $item->id)) : ($item->admission_no ?? ('YISADM-' . $item->id)) }}</span>
-                                        </div>
-                                        <div class="card-signatory">
-                                            {{ $isStaff ? 'Director' : 'Principal' }}
-                                        </div>
-                                    </div>
+                                    @if($isLandscape && $card['wantsPhoto'])
+                                        @include('modules.partials.id_card_photo', ['card' => $card])
+                                    @endif
                                 </div>
+
+                                <div class="card-body">
+                                    @if(!$isLandscape && $card['wantsPhoto'])
+                                        @include('modules.partials.id_card_photo', ['card' => $card])
+                                    @endif
+
+                                    @if($card['name'])
+                                        <div>
+                                            <div class="card-name">{{ $card['name'] }}</div>
+                                            @if($card['subtitle'])
+                                                <div class="card-sub" style="color: {{ $bandColour }};">{{ $card['subtitle'] }}</div>
+                                            @endif
+                                        </div>
+                                    @endif
+
+                                    @if(count($card['rows']))
+                                        <div class="card-rows">
+                                            @foreach($card['rows'] as $row)
+                                                <div class="card-row">
+                                                    <span class="card-row-label">{{ $row['label'] }}</span>
+                                                    <span class="card-row-value {{ $row['mono'] ? 'is-mono' : '' }} {{ $row['accent'] ? 'is-accent' : '' }}">{{ $row['value'] }}</span>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                </div>
+
+                                @if($card['barcode'] || $card['showSignature'])
+                                    <div class="card-foot">
+                                        @if($card['barcode'])
+                                            <div class="card-barcode">
+                                                <div class="card-barcode-bars">
+                                                    @foreach($card['barcode']['bars'] as $bar)
+                                                        <span class="{{ $bar['dark'] ? 'dark' : '' }}" style="width: {{ round($bar['units'] / $card['barcode']['units'] * 100, 4) }}%;"></span>
+                                                    @endforeach
+                                                </div>
+                                                <div class="card-barcode-text">{{ $card['barcode']['text'] }}</div>
+                                            </div>
+                                        @endif
+                                        @if($card['showSignature'])
+                                            <div class="card-sign">Authorized Signatory</div>
+                                        @endif
+                                    </div>
+                                @endif
                             </div>
                         </div>
                     @endforeach
