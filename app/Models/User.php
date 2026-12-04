@@ -69,6 +69,116 @@ class User extends Authenticatable
         return config('permissions.labels.' . $this->role_key, $this->role_key);
     }
 
+    /** True when this account is a teacher (managed academic role). */
+    public function isTeacher(): bool
+    {
+        return $this->role_key === 'TEACHER';
+    }
+
+    public function isStudent(): bool
+    {
+        return $this->role_key === 'STUDENT';
+    }
+
+    public function isParent(): bool
+    {
+        return $this->role_key === 'PARENT';
+    }
+
+    public function isPortalUser(): bool
+    {
+        return $this->isStudent() || $this->isParent();
+    }
+
+    /** Linked Student profile (via students.user_id or email fallback in same school). */
+    public function studentProfile(): ?Student
+    {
+        $byUser = Student::where('user_id', $this->id)->first();
+        if ($byUser) {
+            return $byUser;
+        }
+
+        if (!$this->email) {
+            return null;
+        }
+
+        return Student::where('school_id', $this->school_id ?? 1)
+            ->where(function ($q) {
+                $email = strtolower(trim($this->email));
+                $q->whereRaw('LOWER(student_email) = ?', [$email]);
+            })
+            ->first();
+    }
+
+    /**
+     * Students accessible to this Student or Parent account.
+     *
+     * @return \Illuminate\Support\Collection<int, Student>
+     */
+    public function linkedStudents()
+    {
+        if ($this->isStudent()) {
+            $st = $this->studentProfile();
+
+            return $st ? collect([$st->loadMissing(['latestEnrollment.schoolClass', 'latestEnrollment.section', 'guardian', 'house'])]) : collect();
+        }
+
+        if ($this->isParent()) {
+            $email = $this->email ? strtolower(trim($this->email)) : null;
+
+            return Student::where('school_id', $this->school_id ?? 1)
+                ->whereHas('guardian', function ($q) use ($email) {
+                    $q->where('parent_account_id', $this->id);
+                    if ($email) {
+                        $q->orWhereRaw('LOWER(parent_email) = ?', [$email]);
+                    }
+                })
+                ->with(['latestEnrollment.schoolClass', 'latestEnrollment.section', 'guardian', 'house'])
+                ->orderBy('first_name')
+                ->get();
+        }
+
+        return collect();
+    }
+
+    /** Linked HR Staff record (if set via staff.user_id). */
+    public function staff()
+    {
+        return $this->hasOne(Staff::class, 'user_id');
+    }
+
+    /**
+     * Resolves this user's Staff faculty profile: prefers staff.user_id, and falls back
+     * to a case-insensitive email match in the same school when user_id wasn't linked yet.
+     */
+    public function staffProfile(): ?Staff
+    {
+        if ($this->relationLoaded('staff') && $this->staff) {
+            return $this->staff;
+        }
+
+        $byUserId = Staff::where('user_id', $this->id)->first();
+        if ($byUserId) {
+            $this->setRelation('staff', $byUserId);
+
+            return $byUserId;
+        }
+
+        if (!$this->email) {
+            return null;
+        }
+
+        $byEmail = Staff::where('school_id', $this->school_id ?? 1)
+            ->whereRaw('LOWER(email) = ?', [strtolower(trim($this->email))])
+            ->first();
+
+        if ($byEmail) {
+            $this->setRelation('staff', $byEmail);
+        }
+
+        return $byEmail;
+    }
+
     // ───────────────────────────── module access ─────────────────────────────
 
     /** This user's own module grants (empty while they inherit the role). */

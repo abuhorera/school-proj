@@ -140,6 +140,9 @@
                         <td class="py-3 px-4 text-[11px] text-slate-500">
                             <div>{{ $s->phone ?? 'N/A' }}</div>
                             <div class="text-[10px] text-slate-400">{{ $s->email }}</div>
+                            @if($s->user_id)
+                                <span class="inline-block mt-0.5 px-1.5 py-0.2 bg-indigo-50 text-indigo-700 rounded text-[9px] font-bold">Portal Linked</span>
+                            @endif
                         </td>
                         <td class="py-3 px-4 font-bold text-slate-800">
                             ₹{{ number_format($s->basic_salary, 2) }}
@@ -151,6 +154,9 @@
                         </td>
                         <td class="py-3 px-4 text-right">
                             <div class="flex items-center justify-end space-x-1.5">
+                                <a href="{{ route('staff.edit', $s->id) }}" class="p-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition" title="Edit Staff & Portal Login">
+                                    <i class="fa-solid fa-pen-to-square text-xs"></i>
+                                </a>
                                 <a href="{{ route('staff.salary') }}" class="p-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg transition" title="Salary Config">
                                     <i class="fa-solid fa-wallet text-xs"></i>
                                 </a>

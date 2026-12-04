@@ -29,9 +29,19 @@ class Exam extends Model
         'Remedial' => 'Remedial Assessment',
     ];
 
+    /**
+     * Optional academic term tag so a Term 1 (Half Yearly) exam and a Term 2 (Annual)
+     * exam in the same session can be paired on the combined CBSE Progress Report.
+     */
+    public const TERMS = [
+        'Term 1' => 'Term 1 (Half Yearly)',
+        'Term 2' => 'Term 2 (Annual)',
+    ];
+
     protected $casts = [
         'class_ids' => 'array',
         'is_published' => 'boolean',
+        'is_locked' => 'boolean',
     ];
 
     public function academicSession()

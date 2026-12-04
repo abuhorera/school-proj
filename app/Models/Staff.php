@@ -50,6 +50,11 @@ class Staff extends Model
         return $this->hasMany(Lead::class, 'assigned_to');
     }
 
+    public function dailyReports()
+    {
+        return $this->hasMany(TeacherDailyReport::class, 'staff_id');
+    }
+
     public function getNameAttribute()
     {
         return trim("{$this->first_name} {$this->last_name}");

@@ -82,7 +82,7 @@
                     </div>
                     <div class="card-body p-4">
                         <p class="small text-muted mb-4">
-                            Dispatch instant commands via the local agent or ADMS command tunnel. Commands execute on the physical machine immediately upon next poll.
+                            Queue commands for the local agent or ADMS command tunnel to collect. No agent is connected yet, so a command is recorded as pending and does not reach the device until one is.
                         </p>
 
                         <div class="row" style="gap: 0px;">

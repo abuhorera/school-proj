@@ -24,6 +24,11 @@ class Student extends Model
         return $this->belongsTo(School::class);
     }
 
+    public function portalUser()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
     public function guardian()
     {
         return $this->hasOne(Guardian::class);
@@ -170,7 +175,10 @@ class Student extends Model
 
     public function getFullNameAttribute()
     {
-        return trim("{$this->first_name} {$this->middle_name} {$this->last_name}");
+        return collect([$this->first_name, $this->middle_name, $this->last_name])
+            ->map(fn ($v) => trim((string) $v))
+            ->filter(fn ($v) => $v !== '')
+            ->implode(' ');
     }
 
     /**

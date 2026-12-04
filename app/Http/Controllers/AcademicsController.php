@@ -213,6 +213,25 @@ class AcademicsController extends Controller
         return redirect()->route('academics.sections')->with('success', "Section '{$section->name}' added successfully.");
     }
 
+    public function updateSection(Request $request, $id)
+    {
+        $section = Section::findOrFail($id);
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:50',
+            'capacity' => 'nullable|integer|min:1',
+            'in_charge_teacher_id' => 'nullable|integer|exists:staff,id',
+        ]);
+
+        $section->update([
+            'name' => strtoupper(trim($validated['name'])),
+            'capacity' => $validated['capacity'] ?? ($section->capacity ?? 40),
+            'in_charge_teacher_id' => $validated['in_charge_teacher_id'] ?? null,
+        ]);
+
+        return redirect()->route('academics.sections')->with('success', "Section '{$section->name}' updated successfully.");
+    }
+
     public function deleteSection($id)
     {
         $sec = Section::findOrFail($id);
@@ -517,6 +536,11 @@ class AcademicsController extends Controller
                             'teacher_id' => $teacherId,
                         ]
                     );
+                } else {
+                    ClassSubject::where('class_id', $classId)
+                        ->where('section_id', $sectionId)
+                        ->where('subject_id', $subjectId)
+                        ->update(['teacher_id' => null]);
                 }
             }
         }

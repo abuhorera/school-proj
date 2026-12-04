@@ -18,6 +18,16 @@
     </div>
     @endif
 
+    @if(!empty($isScopedTeacher) && $classes->isEmpty())
+    <div class="p-4 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs flex items-start space-x-2.5">
+        <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5"></i>
+        <div>
+            <div class="font-bold">Class Teacher Assignment Required</div>
+            <p class="mt-0.5 text-amber-800">Report card remarks, attendance, and promotion status are entered by the Section In-Charge (Class Teacher). Ask your School Admin to assign you as Section In-Charge under <strong>Academics → Sections</strong>.</p>
+        </div>
+    </div>
+    @endif
+
     <!-- Criteria Selection Card -->
     <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs">
         <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-3">Select Class & Examination for Observations</h3>
@@ -87,15 +97,25 @@
             @csrf
             <input type="hidden" name="exam_id" value="{{ $examId }}">
 
+            <div class="px-4 py-3 bg-slate-50/70 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div class="flex items-center space-x-2">
+                    <label class="font-semibold text-slate-700">Report Card Issue Date:</label>
+                    <input type="date" name="result_date" value="{{ optional($existingRemarks->first()?->result_date)->format('Y-m-d') ?? '' }}" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs">
+                </div>
+                <span class="text-[11px] text-slate-500">Enter Attendance as Present / Total Days (e.g. 245 / 252), optional Rank override, and Promotion Remark (e.g. Promoted).</span>
+            </div>
+
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs">
                     <thead class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-100">
                         <tr>
-                            <th class="p-3.5 w-1/4">Candidate / Student</th>
-                            <th class="p-3.5 w-24">Attendance %</th>
-                            <th class="p-3.5 w-36">Conduct Rating</th>
-                            <th class="p-3.5">Report Card Teacher Remarks <span class="text-rose-500">*</span></th>
-                            <th class="p-3.5 w-1/5">Principal's Remark</th>
+                            <th class="p-3">Candidate / Student</th>
+                            <th class="p-3 w-40">Attendance (Days / Total)</th>
+                            <th class="p-3 w-20">Rank</th>
+                            <th class="p-3 w-36">Promotion / Status</th>
+                            <th class="p-3 w-32">Conduct</th>
+                            <th class="p-3">Teacher Remarks</th>
+                            <th class="p-3 w-44">Principal's Remark</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -108,16 +128,31 @@
                             $note = $rem ? $rem->class_teacher_remarks : '';
                             $cond = $rem ? $rem->conduct : '';
                             $att = $rem ? $rem->attendance_percentage : null;
+                            $daysPresent = $rem ? $rem->days_present : null;
+                            $totalDays = $rem ? $rem->total_working_days : null;
+                            $rankVal = $rem ? $rem->rank : null;
+                            $resStatus = $rem ? $rem->result_status : '';
                         @endphp
                         <tr class="hover:bg-slate-50 transition">
-                            <td class="p-3.5">
+                            <td class="p-3">
                                 <div class="font-bold text-slate-800 text-sm">{{ $st->full_name }}</div>
                                 <div class="text-[10px] text-slate-400">Roll No: {{ $st->roll_number ?? '—' }} • Adm: {{ $st->admission_number }}</div>
                             </td>
-                            <td class="p-3.5">
-                                <input type="number" step="0.5" min="0" max="100" name="attendance[{{ $st->id }}]" value="{{ $att }}" placeholder="Not recorded" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-emerald-700">
+                            <td class="p-3">
+                                <div class="flex items-center space-x-1">
+                                    <input type="number" min="0" name="days_present[{{ $st->id }}]" value="{{ $daysPresent }}" placeholder="Present" class="w-16 px-2 py-1 bg-slate-50 border border-slate-200 rounded text-xs font-bold text-emerald-700">
+                                    <span class="text-slate-400">/</span>
+                                    <input type="number" min="1" name="total_working_days[{{ $st->id }}]" value="{{ $totalDays }}" placeholder="Total" class="w-16 px-2 py-1 bg-slate-50 border border-slate-200 rounded text-xs font-bold text-slate-700">
+                                </div>
+                                <input type="number" step="0.5" min="0" max="100" name="attendance[{{ $st->id }}]" value="{{ $att }}" placeholder="or % (auto)" class="mt-1 w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] text-slate-600">
                             </td>
-                            <td class="p-3.5">
+                            <td class="p-3">
+                                <input type="number" min="1" name="rank[{{ $st->id }}]" value="{{ $rankVal }}" placeholder="Auto" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-700">
+                            </td>
+                            <td class="p-3">
+                                <input type="text" name="result_status[{{ $st->id }}]" value="{{ $resStatus }}" placeholder="e.g. Promoted" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-emerald-700">
+                            </td>
+                            <td class="p-3">
                                 <select name="conduct[{{ $st->id }}]" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-purple-700">
                                     <option value="" {{ $cond ? '' : 'selected' }}>Not recorded</option>
                                     <option value="Exemplary" {{ $cond == 'Exemplary' ? 'selected' : '' }}>Exemplary</option>
@@ -127,20 +162,20 @@
                                     <option value="Needs Focus" {{ $cond == 'Needs Focus' ? 'selected' : '' }}>Needs Focus</option>
                                 </select>
                             </td>
-                            <td class="p-3.5">
-                                <input type="text" id="rem_input_{{ $st->id }}" name="remarks[{{ $st->id }}]" value="{{ $note }}" placeholder="Enter holistic observation note..." class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-purple-500 focus:bg-white transition">
+                            <td class="p-3">
+                                <input type="text" id="rem_input_{{ $st->id }}" name="remarks[{{ $st->id }}]" value="{{ $note }}" placeholder="Enter observation / Promoted..." class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-purple-500 focus:bg-white transition">
                                 <div class="mt-1 flex flex-wrap gap-1">
+                                    <button type="button" onclick="setRemark({{ $st->id }}, 'Promoted')" class="px-1.5 py-0.2 bg-emerald-50 hover:bg-emerald-100 text-[9px] text-emerald-700 font-semibold rounded">Promoted</button>
                                     <button type="button" onclick="setRemark({{ $st->id }}, 'Hardworking, inquisitive and highly disciplined.')" class="px-1.5 py-0.2 bg-slate-100 hover:bg-purple-100 text-[9px] text-slate-600 rounded">Hardworking</button>
                                     <button type="button" onclick="setRemark({{ $st->id }}, 'Shows strong analytical aptitude in science & mathematics.')" class="px-1.5 py-0.2 bg-slate-100 hover:bg-purple-100 text-[9px] text-slate-600 rounded">Analytical</button>
                                     <button type="button" onclick="setRemark({{ $st->id }}, 'Needs more consistent practice in written languages.')" class="px-1.5 py-0.2 bg-slate-100 hover:bg-purple-100 text-[9px] text-slate-600 rounded">Needs Practice</button>
-                                    <button type="button" onclick="setRemark({{ $st->id }}, 'Creative thinker with natural leadership qualities.')" class="px-1.5 py-0.2 bg-slate-100 hover:bg-purple-100 text-[9px] text-slate-600 rounded">Leader</button>
                                 </div>
                             </td>
-                            <td class="p-3.5">
+                            <td class="p-3">
                                 {{-- student_exam_remarks.principal_remarks existed and was printed by
                                      nothing and written by nothing; the report card now shows it when
                                      it is filled in here. --}}
-                                <input type="text" name="principal_remarks[{{ $st->id }}]" value="{{ $rem ? $rem->principal_remarks : '' }}" placeholder="Optional" class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-purple-500 focus:bg-white transition">
+                                <input type="text" name="principal_remarks[{{ $st->id }}]" value="{{ $rem ? $rem->principal_remarks : '' }}" placeholder="Optional" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-purple-500 focus:bg-white transition">
                             </td>
                         </tr>
                         @endforeach

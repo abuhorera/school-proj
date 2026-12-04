@@ -15,8 +15,10 @@ use App\Models\Payroll;
 use App\Models\StaffPayslip;
 use App\Models\StaffAttendance;
 use App\Models\StaffLoan;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class StaffController extends Controller
 {
@@ -48,7 +50,7 @@ class StaffController extends Controller
             $query->where('status', $request->status);
         }
 
-        $staff = $query->with('salary')->orderBy('employee_id')->paginate(15);
+        $staff = $query->with(['salary', 'user'])->orderBy('employee_id')->paginate(15);
         $departments = Department::where('school_id', $schoolId)->orderBy('name')->get();
         $designations = Designation::where('school_id', $schoolId)->orderBy('name')->get();
 
@@ -89,12 +91,36 @@ class StaffController extends Controller
             'email' => 'required|email|max:191',
             'phone' => 'nullable|string|max:30',
             'basic_salary' => 'nullable|numeric',
+            'create_login' => 'nullable|boolean',
+            'portal_password' => 'nullable|string|min:6',
         ]);
 
         $schoolId = 1;
+        $userId = null;
+
+        if ($request->boolean('create_login')) {
+            $emailLower = strtolower(trim($request->email));
+            $existingUser = User::whereRaw('LOWER(email) = ?', [$emailLower])->first();
+
+            if (!$existingUser) {
+                $newUser = User::create([
+                    'name' => trim($request->first_name . ' ' . $request->last_name),
+                    'email' => $emailLower,
+                    'password' => Hash::make($request->input('portal_password') ?: 'password'),
+                    'role' => 'TEACHER',
+                    'school_id' => $schoolId,
+                    'must_change_password' => true,
+                    'is_active' => true,
+                ]);
+                $userId = $newUser->id;
+            } elseif ($existingUser->isTeacher() && !Staff::where('user_id', $existingUser->id)->exists()) {
+                $userId = $existingUser->id;
+            }
+        }
 
         $staff = Staff::create([
             'school_id' => $schoolId,
+            'user_id' => $userId,
             'employee_id' => $request->employee_id,
             'first_name' => $request->first_name,
             'last_name' => $request->last_name,
@@ -102,33 +128,121 @@ class StaffController extends Controller
             'phone' => $request->phone,
             'designation' => $request->designation,
             'department' => $request->department,
-            'qualification' => $request->qualification ?? 'B.Ed / Masters Degree',
+            // None of these may be guessed. The form used to fill in a qualification
+            // of "B.Ed / Masters Degree" and a basic salary of ₹30,000 for anyone who
+            // left them blank, which then drove payroll.
+            'qualification' => $request->qualification ?: null,
             'joining_date' => $request->joining_date ?? Carbon::now()->toDateString(),
-            'basic_salary' => $request->basic_salary ?? 30000.00,
+            'basic_salary' => $request->filled('basic_salary') ? (float) $request->basic_salary : 0,
             'status' => 'active',
         ]);
 
-        // Create default salary record
-        $basic = $request->basic_salary ?? 30000.00;
-        $allw = $basic * 0.35;
-        $ded = $basic * 0.08;
-        $net = $basic + $allw - $ded;
+        // A compensation record is created only when a salary was actually entered.
+        // It used to be created for every new member with ₹30,000 basic, allowances at
+        // a flat 35% and deductions at 8% — none of them the school's figures — plus a
+        // bank name of "State Bank of India" and an account number from
+        // rand(100000000, 999999999). Fabricated bank details on a payroll record are
+        // the kind of thing that gets paid out. Allowances and deductions start at zero
+        // and are set on the Staff Salary screen, which already handles staff who have
+        // no record yet.
+        if ($request->filled('basic_salary')) {
+            $basic = (float) $request->basic_salary;
 
-        StaffSalary::create([
-            'school_id' => $schoolId,
-            'staff_id' => $staff->id,
-            'salary_template_id' => $request->salary_template_id ?? null,
-            'basic_salary' => $basic,
-            'total_allowances' => $allw,
-            'total_deductions' => $ded,
-            'net_salary' => $net,
-            'payment_method' => 'Bank Transfer',
-            'bank_name' => 'State Bank of India',
-            'bank_account_no' => 'SBI-' . rand(100000000, 999999999),
-        ]);
+            StaffSalary::create([
+                'school_id' => $schoolId,
+                'staff_id' => $staff->id,
+                'salary_template_id' => $request->salary_template_id ?? null,
+                'basic_salary' => $basic,
+                'total_allowances' => 0,
+                'total_deductions' => 0,
+                'net_salary' => $basic,
+                // Not a fact about the person but the school's disbursement method,
+                // and the column is NOT NULL with this as its default.
+                'payment_method' => $request->payment_method ?: 'Bank Transfer',
+                'bank_name' => $request->bank_name ?: null,
+                'bank_account_no' => $request->bank_account_no ?: null,
+            ]);
+        }
 
         return redirect()->route('staff.index')
             ->with('success', "Staff member '{$staff->first_name} {$staff->last_name}' (ID: {$staff->employee_id}) onboarded successfully!");
+    }
+
+    /**
+     * Edit Existing Staff & Link / Create Portal Login
+     */
+    public function edit($id)
+    {
+        $schoolId = 1;
+        $school = School::find($schoolId) ?? School::first();
+        $member = Staff::with('user')->findOrFail($id);
+        $departments = Department::where('school_id', $schoolId)->orderBy('name')->get();
+        $designations = Designation::where('school_id', $schoolId)->orderBy('name')->get();
+
+        return view('staff.edit', compact('school', 'member', 'departments', 'designations'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $member = Staff::findOrFail($id);
+
+        $validated = $request->validate([
+            'employee_id' => 'required|unique:staff,employee_id,' . $member->id,
+            'first_name' => 'required|string|max:100',
+            'last_name' => 'nullable|string|max:100',
+            'email' => 'required|email|max:191',
+            'phone' => 'nullable|string|max:30',
+            'designation' => 'required|string',
+            'department' => 'required|string',
+            'qualification' => 'nullable|string|max:191',
+            'status' => 'required|in:active,inactive',
+            'create_login' => 'nullable|boolean',
+            'portal_password' => 'nullable|string|min:6',
+        ]);
+
+        $userId = $member->user_id;
+        $emailLower = strtolower(trim($validated['email']));
+
+        if ($request->boolean('create_login') && !$userId) {
+            $existingUser = User::whereRaw('LOWER(email) = ?', [$emailLower])->first();
+            if (!$existingUser) {
+                $newUser = User::create([
+                    'name' => trim($validated['first_name'] . ' ' . ($validated['last_name'] ?? '')),
+                    'email' => $emailLower,
+                    'password' => Hash::make($request->input('portal_password') ?: 'password'),
+                    'role' => 'TEACHER',
+                    'school_id' => $member->school_id ?? 1,
+                    'must_change_password' => true,
+                    'is_active' => true,
+                ]);
+                $userId = $newUser->id;
+            } elseif ($existingUser->isTeacher() && !Staff::where('user_id', $existingUser->id)->where('id', '!=', $member->id)->exists()) {
+                $userId = $existingUser->id;
+            }
+        } elseif ($userId && $request->filled('portal_password')) {
+            $linkedUser = User::find($userId);
+            if ($linkedUser && $linkedUser->isTeacher()) {
+                $linkedUser->update([
+                    'password' => Hash::make($request->input('portal_password')),
+                    'name' => trim($validated['first_name'] . ' ' . ($validated['last_name'] ?? '')),
+                ]);
+            }
+        }
+
+        $member->update([
+            'user_id' => $userId,
+            'employee_id' => $validated['employee_id'],
+            'first_name' => $validated['first_name'],
+            'last_name' => $validated['last_name'] ?? null,
+            'email' => $emailLower,
+            'phone' => $validated['phone'] ?? null,
+            'designation' => $validated['designation'],
+            'department' => $validated['department'],
+            'qualification' => ($validated['qualification'] ?? null) ?: null,
+            'status' => $validated['status'],
+        ]);
+
+        return redirect()->route('staff.index')->with('success', "Staff member '{$member->full_name}' updated successfully.");
     }
 
     /**
@@ -353,7 +467,9 @@ class StaffController extends Controller
                 'net_salary' => $net,
                 'payment_method' => $validated['payment_method'] ?? 'Bank Transfer',
                 'bank_account_no' => $validated['bank_account_no'] ?? null,
-                'bank_name' => $validated['bank_name'] ?? 'State Bank of India',
+                // Was 'State Bank of India' when left blank: an invented bank for a
+                // real payroll record.
+                'bank_name' => $validated['bank_name'] ?? null,
             ]
         );
 

@@ -328,33 +328,20 @@ class CommunicateController extends Controller
 
         $totalEstimatedCost = round($recipientCount * $costPerRecipient, 2);
 
-        // Wallet Balance Check
+        // Wallet balance check. Nothing is debited here: no SMS, WhatsApp or email
+        // gateway is wired up, so the broadcast is only queued. The check stays as a
+        // warning that the wallet could not cover it once sending does exist.
         if ($totalEstimatedCost > 0 && $wallet->balance < $totalEstimatedCost) {
             return redirect()->back()->withInput()->with('error', "Insufficient wallet balance (₹{$wallet->balance}) for this broadcast (Requires ₹{$totalEstimatedCost}). Please top-up in Comms Wallet.");
         }
 
-        // Deduct from Wallet if cost > 0
-        if ($totalEstimatedCost > 0) {
-            $wallet->balance -= $totalEstimatedCost;
-            $wallet->save();
-
-            CommsTransaction::create([
-                'wallet_id' => $wallet->id,
-                'school_id' => $school->id ?? 1,
-                'transaction_title' => "Broadcast: {$request->subject} (" . strtoupper(implode('/', $channels)) . " to {$recipientCount} recipients)",
-                'transaction_type' => in_array('whatsapp', $channels) ? 'Broadcast WhatsApp' : 'Broadcast SMS',
-                'amount' => -$totalEstimatedCost,
-                'balance_after' => $wallet->balance,
-                'reference_id' => 'BCAST_' . time(),
-            ]);
-        }
-
-        // Record Broadcast in History
-        $sent = $recipientCount;
-        $delivered = max(0, $sent - rand(0, 3));
-        $opened = round($delivered * 0.88);
-        $failed = $sent - $delivered;
-
+        // The wallet used to be debited here and the delivery figures invented
+        // ($delivered = $sent - rand(0, 3), $opened = 88% of that, status
+        // 'Completed'), so the school was charged for messages that were never sent
+        // and then shown a delivery report for them. Until a gateway exists the row
+        // records the intent only: who it is for, what it would cost, and that it has
+        // not gone out. The counters stay at zero because nothing has been sent, and
+        // the history screen prints "—" rather than zero for a queued broadcast.
         BroadcastMessage::create([
             'school_id' => $school->id ?? 1,
             'subject' => $request->subject,
@@ -364,15 +351,15 @@ class CommunicateController extends Controller
             'class_ids' => $request->input('class_ids'),
             'student_ids' => $request->input('student_ids'),
             'recipients_count' => $recipientCount,
-            'sent_count' => $sent,
-            'delivered_count' => $delivered,
-            'opened_count' => $opened,
-            'failed_count' => $failed,
+            'sent_count' => 0,
+            'delivered_count' => 0,
+            'opened_count' => 0,
+            'failed_count' => 0,
             'estimated_cost' => $totalEstimatedCost,
-            'status' => 'Completed',
+            'status' => 'Queued',
         ]);
 
-        return redirect()->route('school.communicate.broadcast')->with('success', "Broadcast successfully dispatched to {$recipientCount} recipients across " . implode(', ', array_map('strtoupper', $channels)) . "!");
+        return redirect()->route('school.communicate.broadcast')->with('success', "Broadcast queued for {$recipientCount} recipients across " . implode(', ', array_map('strtoupper', $channels)) . ". No messages have been sent and nothing was charged: no messaging gateway is connected yet.");
     }
 
     // =========================================================================
@@ -415,27 +402,20 @@ class CommunicateController extends Controller
             return redirect()->back()->with('error', "Insufficient wallet balance (₹{$wallet->balance}) to resend this broadcast.");
         }
 
-        if ($original->estimated_cost > 0) {
-            $wallet->balance -= $original->estimated_cost;
-            $wallet->save();
-
-            CommsTransaction::create([
-                'wallet_id' => $wallet->id,
-                'school_id' => $original->school_id,
-                'transaction_title' => "Resend Broadcast: {$original->subject}",
-                'transaction_type' => 'Broadcast SMS',
-                'amount' => -$original->estimated_cost,
-                'balance_after' => $wallet->balance,
-                'reference_id' => 'RESEND_' . time(),
-            ]);
-        }
-
+        // As in broadcastSend: no debit, because nothing is sent. The clone used to
+        // carry the original's invented delivery figures over as if the resend had
+        // succeeded too, so the counters are reset with it.
         $clone = $original->replicate();
+        $clone->sent_count = 0;
+        $clone->delivered_count = 0;
+        $clone->opened_count = 0;
+        $clone->failed_count = 0;
+        $clone->status = 'Queued';
         $clone->created_at = now();
         $clone->updated_at = now();
         $clone->save();
 
-        return redirect()->route('school.communicate.broadcast')->with('success', "Broadcast '{$original->subject}' re-sent successfully!");
+        return redirect()->route('school.communicate.broadcast')->with('success', "Broadcast '{$original->subject}' queued again for {$original->recipients_count} recipients. No messages have been sent and nothing was charged.");
     }
 
     // =========================================================================
@@ -702,7 +682,6 @@ class CommunicateController extends Controller
         ]);
 
         $amount = (float) $request->amount;
-        $gateway = $request->input('gateway', 'Razorpay');
 
         $school = $this->getSchool();
         $wallet = $this->getWallet();
@@ -710,18 +689,23 @@ class CommunicateController extends Controller
         $wallet->balance += $amount;
         $wallet->save();
 
+        // This used to record the credit as a gateway payment — "Order #<rand(100,999)>
+        // · via Razorpay", with payment_gateway set — although no payment was taken and
+        // no gateway is integrated. It is a manual credit an admin enters, so it is
+        // recorded as one; a real gateway should write its own transaction with the
+        // provider's reference.
         CommsTransaction::create([
             'wallet_id' => $wallet->id,
             'school_id' => $school->id ?? 1,
-            'transaction_title' => "Wallet top-up (Order #" . rand(100, 999) . " · via {$gateway})",
+            'transaction_title' => 'Wallet top-up (recorded manually by ' . (auth()->user()->name ?? 'an admin') . ')',
             'transaction_type' => 'Top-up',
             'amount' => $amount,
             'balance_after' => $wallet->balance,
-            'payment_gateway' => $gateway,
-            'reference_id' => 'TOPUP_' . time(),
+            'payment_gateway' => null,
+            'reference_id' => 'MANUAL_' . now()->format('YmdHis'),
         ]);
 
-        return redirect()->route('school.comms')->with('success', "Wallet successfully recharged with ₹" . number_format($amount, 2) . " via {$gateway}!");
+        return redirect()->route('school.comms')->with('success', 'Wallet credited with ₹' . number_format($amount, 2) . ' as a manual entry. No payment was taken — record the actual transfer against it in your books.');
     }
 
     public function commsChannelSource(Request $request)

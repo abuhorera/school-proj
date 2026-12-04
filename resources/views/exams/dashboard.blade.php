@@ -33,7 +33,9 @@
             </div>
             <div class="mt-3 flex items-center justify-between text-xs">
                 <span class="text-slate-500">{{ $activeExams }} active term exams</span>
-                <span class="text-purple-700 font-bold bg-purple-50 px-2 py-0.5 rounded-full text-[10px]">SESSION 26-27</span>
+                <span class="text-purple-700 font-bold bg-purple-50 px-2 py-0.5 rounded-full text-[10px]">
+                    {{ $currentSession ? 'SESSION ' . $currentSession->name : 'ACTIVE' }}
+                </span>
             </div>
         </div>
 
@@ -101,6 +103,7 @@
                 <p class="text-slate-300 text-xs mt-0.5">Follow the 4-step assessment lifecycle: Configure Exam &rarr; Setup Timetable &rarr; Enter Marks &rarr; Generate Marksheets.</p>
             </div>
             <div class="flex items-center space-x-2">
+                @if(empty($isScopedTeacher))
                 <a href="{{ route('exams.create') }}" class="px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold text-xs shadow-xs transition flex items-center space-x-1.5">
                     <i class="fa-solid fa-plus text-[10px]"></i>
                     <span>Create Exam</span>
@@ -109,6 +112,7 @@
                     <i class="fa-solid fa-calendar-days text-[10px]"></i>
                     <span>Setup Timetable</span>
                 </a>
+                @endif
                 <a href="{{ route('exams.marks.entry') }}" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs shadow-xs transition flex items-center space-x-1.5">
                     <i class="fa-solid fa-pen-to-square text-[10px]"></i>
                     <span>Enter Marks</span>
@@ -199,6 +203,57 @@
                     <span>{{ $totalSchedules - $scoredSchedules }} Pending Evaluation</span>
                 </div>
             </div>
+
+            <!-- Teacher Marks Submission Tracker -->
+            @if(empty($isScopedTeacher) && isset($trackedExam) && $trackedExam)
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+                <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                    <div>
+                        <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider">Teacher Marks Submission Tracker</h4>
+                        <p class="text-[11px] text-slate-400">Exam: {{ $trackedExam->name }}</p>
+                    </div>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">{{ $submissionTracker->count() }} Assigned Slots</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-100">
+                            <tr>
+                                <th class="p-3">Class &amp; Section</th>
+                                <th class="p-3">Subject</th>
+                                <th class="p-3">Subject Teacher</th>
+                                <th class="p-3 text-center">Progress</th>
+                                <th class="p-3 text-right">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @forelse($submissionTracker as $row)
+                            <tr class="hover:bg-slate-50">
+                                <td class="p-3 font-bold text-slate-800">{{ $row['class'] }} ({{ $row['section'] }})</td>
+                                <td class="p-3 font-semibold text-purple-700">{{ $row['subject'] }}</td>
+                                <td class="p-3 text-slate-700">{{ $row['teacher'] }}</td>
+                                <td class="p-3 text-center font-mono">{{ $row['entered'] }} / {{ $row['total'] }}</td>
+                                <td class="p-3 text-right">
+                                    @if(!$row['scheduled'])
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">NOT SCHEDULED</span>
+                                    @elseif($row['total'] > 0 && $row['entered'] >= $row['total'])
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">COMPLETED</span>
+                                    @elseif($row['entered'] > 0)
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">IN PROGRESS</span>
+                                    @else
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">PENDING</span>
+                                    @endif
+                                </td>
+                            </tr>
+                            @empty
+                            <tr>
+                                <td colspan="5" class="p-6 text-center text-slate-400">No subject teachers mapped yet in Academics → Assign Subject Teacher.</td>
+                            </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            @endif
         </div>
 
         <!-- Right 1 Col: Exam Types & Grading Scale Overview -->

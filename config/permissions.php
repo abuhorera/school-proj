@@ -48,6 +48,10 @@ return [
             'cbc.view', 'cbc.manage',
             'idcards.view', 'idcards.manage',
         ],
+
+        // Students and parents access only their own portal views (no admin/finance/staff routes).
+        'STUDENT' => ['portal.student'],
+        'PARENT' => ['portal.parent'],
     ],
 
     /** Role given to accounts whose role is empty or unknown: no finance access. */
@@ -60,6 +64,8 @@ return [
         'ACCOUNTANT' => 'Accountant',
         'CASHIER' => 'Cashier',
         'TEACHER' => 'Teacher',
+        'STUDENT' => 'Student',
+        'PARENT' => 'Parent / Guardian',
     ],
 
     'actions' => [

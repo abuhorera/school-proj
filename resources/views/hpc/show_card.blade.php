@@ -190,7 +190,11 @@
                     <!-- Part A(1): General Information & Health Profile -->
                     @php
                         $gen = $card->general_info_json ?? [];
-                        $att = $card->attendance_json ?? [];
+                        // $attendance is counted from the register by HpcController;
+                        // $att[...] used to fall back to literals (230 present of 240
+                        // days, 20 of 22 a month) when the card had no figures.
+                        $att = $attendance ?? [];
+                        $attMonths = $att['months'] ?? [];
                     @endphp
                     <div class="p-5 border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30">
                         <h2 class="text-base font-bold text-slate-900 dark:text-white">Part A(1) — School & Learner Information</h2>
@@ -280,16 +284,16 @@
                                         <tr>
                                             <td class="p-2 border-r border-slate-200 dark:border-slate-700 text-left font-medium">Days Present</td>
                                             @foreach(['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'] as $m)
-                                                <td class="p-2 border-r border-slate-200 dark:border-slate-700">{{ $att[$m]['present'] ?? 20 }}</td>
+                                                <td class="p-2 border-r border-slate-200 dark:border-slate-700">{{ $attMonths[$m]['present'] ?? '—' }}</td>
                                             @endforeach
-                                            <td class="p-2 font-bold text-violet-600">{{ $att['total_present'] ?? 230 }}</td>
+                                            <td class="p-2 font-bold text-violet-600">{{ $att['total_present'] ?? '—' }}</td>
                                         </tr>
                                         <tr class="bg-slate-50/50 dark:bg-slate-900/30">
                                             <td class="p-2 border-r border-slate-200 dark:border-slate-700 text-left font-medium">Working Days</td>
                                             @foreach(['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'] as $m)
-                                                <td class="p-2 border-r border-slate-200 dark:border-slate-700">{{ $att[$m]['working'] ?? 22 }}</td>
+                                                <td class="p-2 border-r border-slate-200 dark:border-slate-700">{{ $attMonths[$m]['working'] ?? '—' }}</td>
                                             @endforeach
-                                            <td class="p-2 font-bold">{{ $att['total_working'] ?? 240 }}</td>
+                                            <td class="p-2 font-bold">{{ $att['total_working'] ?? '—' }}</td>
                                         </tr>
                                     </tbody>
                                 </table>

@@ -137,7 +137,14 @@
                         <td class="p-3 text-slate-700">{{ \Carbon\Carbon::parse($sched->exam_date)->format('D, d M Y') }}</td>
                         <td class="p-3 text-slate-600">{{ $sched->start_time && $sched->end_time ? substr($sched->start_time, 0, 5) . ' - ' . substr($sched->end_time, 0, 5) : '—' }}</td>
                         <td class="p-3 font-medium text-slate-600">{{ $sched->room_no ?: '—' }}</td>
-                        <td class="p-3 font-bold text-slate-800">{{ $sched->max_marks }}</td>
+                        <td class="p-3 font-bold text-slate-800">
+                            {{ $sched->max_marks }}
+                            @if($sched->hasComponentScheme())
+                            <div class="text-[10px] font-normal text-slate-400">
+                                PT {{ (float) $sched->periodic_max }} + NB {{ (float) $sched->notebook_max }} + SEA {{ (float) $sched->sea_max }} + Exam {{ (float) $sched->written_max }}
+                            </div>
+                            @endif
+                        </td>
                         <td class="p-3 text-emerald-600 font-bold">{{ $sched->pass_marks }}</td>
                         <td class="p-3 text-right">
                             <form action="{{ route('exams.schedule.delete', $sched->id) }}" method="POST" onsubmit="return confirm('Remove this timetable slot?');" class="inline">
@@ -208,9 +215,35 @@
                     <label class="block font-semibold text-slate-700 mb-1">End Time</label>
                     <input type="time" name="end_time" value="12:00" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-purple-500 focus:bg-white transition text-xs">
                 </div>
+                <div class="col-span-2 p-3 bg-purple-50/70 border border-purple-100 rounded-xl space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <label class="inline-flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="useComponentsToggle" name="use_components" value="1" checked onchange="toggleComponentInputs()" class="rounded text-purple-600 focus:ring-purple-500">
+                            <span class="font-bold text-purple-900">CBSE 4-Component Marks Split (10 + 5 + 5 + 80 = 100)</span>
+                        </label>
+                    </div>
+                    <div id="componentInputsGrid" class="grid grid-cols-4 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Periodic</label>
+                            <input type="number" step="0.5" min="0" name="periodic_max" id="periodicMaxInput" value="10" oninput="recalcMaxMarks()" class="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Note Book</label>
+                            <input type="number" step="0.5" min="0" name="notebook_max" id="notebookMaxInput" value="5" oninput="recalcMaxMarks()" class="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">SEA</label>
+                            <input type="number" step="0.5" min="0" name="sea_max" id="seaMaxInput" value="5" oninput="recalcMaxMarks()" class="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Half Yearly / Annual</label>
+                            <input type="number" step="0.5" min="0" name="written_max" id="writtenMaxInput" value="80" oninput="recalcMaxMarks()" class="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold">
+                        </div>
+                    </div>
+                </div>
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Max Marks <span class="text-rose-500">*</span></label>
-                    <input type="number" name="max_marks" required value="100" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-purple-500 focus:bg-white transition text-xs">
+                    <input type="number" step="0.5" name="max_marks" id="totalMaxMarksInput" required value="100" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-purple-500 focus:bg-white transition text-xs font-bold">
                 </div>
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Pass Marks <span class="text-rose-500">*</span></label>
@@ -236,6 +269,20 @@ function openScheduleModalForClass(classId, className) {
 }
 function closeScheduleModal() {
     document.getElementById('scheduleModal').classList.add('hidden');
+}
+function toggleComponentInputs() {
+    const enabled = document.getElementById('useComponentsToggle').checked;
+    const grid = document.getElementById('componentInputsGrid');
+    grid.classList.toggle('opacity-40', !enabled);
+    grid.querySelectorAll('input').forEach(el => el.disabled = !enabled);
+    if (enabled) recalcMaxMarks();
+}
+function recalcMaxMarks() {
+    const p = parseFloat(document.getElementById('periodicMaxInput').value) || 0;
+    const nb = parseFloat(document.getElementById('notebookMaxInput').value) || 0;
+    const sea = parseFloat(document.getElementById('seaMaxInput').value) || 0;
+    const w = parseFloat(document.getElementById('writtenMaxInput').value) || 0;
+    document.getElementById('totalMaxMarksInput').value = +(p + nb + sea + w).toFixed(2);
 }
 </script>
 @endsection

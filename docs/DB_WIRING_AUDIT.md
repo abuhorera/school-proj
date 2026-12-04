@@ -1200,23 +1200,47 @@ missing modal — never by a mis-wired form.
 Ordered by harm, then by effort. The first three are not "unfinished features" — they are screens that
 make a factual claim about the real world which is false, and someone will act on it.
 
-1. **Stop charging for messages that are never sent.**
-   `CommunicateController@broadcastSend:338` debits the comms wallet and `:354`–`:356` stores invented
-   delivery and open rates; `commsTopup:716` records a Razorpay payment that never happened. Until a
-   gateway exists, do not debit, store `status => 'Queued'` rather than `'Completed'`, and leave
-   `delivered_count` / `opened_count` null. Same for `EngagementController:297, :372, :442`
-   (`status => 'Sent'`).
-2. **Stop printing invented attendance on a child's progress card.**
-   `hpc/show_card.blade.php:283–292`, `hpc/preview_card.blade.php:134–160`, `hpc/colour_card.blade.php:101`
-   — 95.8%, 230/240. Either compute it from `attendances` or print "—". This is the exact defect
-   `NoFabricatedFiguresTest` exists to prevent, one view over.
-3. **Stop writing invented salary and bank details for staff.**
-   `StaffController.php:107, :112, :126, :127` — ₹30,000, "State Bank of India", `'SBI-' . rand(…)`. Make
-   the fields nullable and leave them empty.
-4. **Stop reporting biometric devices as online and synced when nothing was contacted.**
-   `BiometricDeviceController:166–198` (canned "12 new records synchronized", "145 user profiles cached"),
-   `:206–219` (`latency_ms => 28`), `:225` (imports nothing), `:239–256` (invents template blobs). Either
-   implement the ADMS push agent or mark the command queue `pending` and leave `online_status` alone.
+> **Status, 2026-12-03:** items 1–6 are fixed. `tests/Feature/NoFabricatedOperationsTest.php` (14 tests)
+> guards them — one case per defect, plus two whole-route-table checks that would have caught §2a:
+> `test_every_route_points_at_a_real_controller_method()` and
+> `test_every_declared_route_name_is_registered()`. Items 7–14 below are untouched.
+
+1. ~~**Stop charging for messages that are never sent.**~~ **Done, 2026-12-03.**
+   `CommunicateController@broadcastSend` no longer debits the wallet and writes no `comms_transactions`
+   row; it stores `status => 'Queued'` with all four counters at 0 and tells the user plainly that nothing
+   was sent and nothing was charged. `broadcastResend` likewise queues instead of charging, and
+   `commsTopup` records the top-up as manual (`payment_gateway => null`, reference `MANUAL_<timestamp>`)
+   rather than as a Razorpay payment. `broadcast_history.blade.php` prints `—` for the delivery metrics of
+   a queued send and shows its real status instead of a hardcoded "Completed" badge — the counters stay 0
+   in the database because the columns are `NOT NULL` and doctrine/dbal is absent, so the view, not the
+   schema, carries the distinction. `EngagementController`'s three dispatch writes now store
+   `dispatched_at => null, status => 'Queued'`, and `engagement/birthdays.blade.php` prints `—` rather
+   than "Just now".
+2. ~~**Stop printing invented attendance on a child's progress card.**~~ **Done, 2026-12-03.**
+   `HpcController` now counts the real register: `attendanceFor()` reads the student's `attendances` rows
+   for the session's date range, de-duplicates by day, groups them per month in PHP (a date function would
+   have to be written per database engine) and returns `null` for every figure when nothing is marked —
+   the same convention `DashboardMetrics` uses. `generateCards()` stores that instead of the literal
+   `['total_working' => 220, 'total_present' => 210, 'percentage' => 95.4]`, and `showCard`, `previewCard`
+   and `colourCard` recount it for cards generated earlier. All four view literals (`?? 20`, `?? 22`,
+   `?? 230`, `?? 240`) now print `—`, and the preview card labels an unmarked card "(not marked)".
+3. ~~**Stop writing invented salary and bank details for staff.**~~ **Done, 2026-12-03.**
+   `StaffController@store` no longer invents ₹30,000, a qualification, "State Bank of India" or an
+   `'SBI-' . rand(…)` account number: unsupplied fields are stored as null, `basic_salary` defaults to 0,
+   and a `staff_salaries` row is created **only** when a salary was actually entered — with
+   `total_allowances`/`total_deductions` at 0 and `net_salary` equal to the basic, instead of a 35%
+   allowance nobody authorised. `updateStaffSalary` stores a missing `bank_name` as null.
+   `payment_method` still defaults to "Bank Transfer" because the column is `NOT NULL` and it describes
+   the school's disbursement method, not a fact about the person.
+4. ~~**Stop reporting biometric devices as online and synced when nothing was contacted.**~~ **Done, 2026-12-03.**
+   `executeCommand` now queues (`status => 'pending'`, `response => null`) and no longer touches
+   `last_sync_at` or `online_status`, so no device is reported as freshly synced by a button press; the
+   control panel's copy says so. `ping()` became a genuine capability rather than a deletion: it opens a
+   real TCP connection to the device's IP and port (4370 by default, the usual ZKTeco port) with a 2-second
+   timeout, reports the measured latency on success, and on failure logs a warning, marks the device
+   `offline` and returns `latency_ms => null` instead of the literal 28 ms. `importTemplates` validates and
+   stores the uploaded file and states that nothing was pushed to hardware; `exportTemplates` drops the
+   invented `BIO_TPL_STF_<id>` template blobs and labels what the roster actually contains.
 5. ~~**Fix the two routes that 500 and the two that throw.**~~ **Done, 2026-12-02.**
    `routes/web.php:561` (`surveys.index` → missing method) was the one URL that really 500'd, and now
    serves `SurveyController@index`. `management/attendance_devices.blade.php:49` now calls
@@ -1226,15 +1250,36 @@ make a factual claim about the real world which is false, and someone will act o
    shadowed by a duplicate registration; see the corrected §2a. It is now a single declaration pointing at
    `OsmController@dashboard`. Guarded by `tests/Feature/RoutesResolveTest.php` (3 tests), which covers the
    first two classes of fault but **not** duplicate method+URI registrations — §2a explains why.
-6. **Point `canteen.index` at the real canteen.**
-   `routes/web.php:565` sends `/school/canteen` to the facade POS
-   (`modules/canteen.blade.php:131, :169`, both `alert()`) while a 37-write-route POS exists. One line.
+   That remaining gap is closed by `test_every_declared_route_name_is_registered()`, added with item 6.
+6. ~~**Point `canteen.index` at the real canteen.**~~ **Done, 2026-12-03 — and the finding was wrong.**
+   `/school/canteen` was *already* serving the real `CanteenController@dashboard`. Laravel keys its route
+   table on method+URI, so the real canteen group's `/` registration silently **replaced** the facade
+   declaration; `canteen.index` was not merely pointing at the wrong screen, it had been discarded and did
+   not resolve at all. Same mistake as the original §2a reading of `osm.index`. The facade was therefore
+   unreachable, but only by accident of declaration order — moving the canteen group would have brought it
+   back. So: the dead declaration is gone, and with it `ModulesController@canteen` and
+   `resources/views/modules/canteen.blade.php` (261 lines, two `alert()` POS buttons), both of which
+   nothing referenced.
+
+   Checking for the same fault elsewhere turned up four more cases, all now fixed:
+   - `transport.index` and `hostel.index` (`routes/web.php:581–582`) were likewise discarded —
+     `/school/transport` already reaches `TransportController@dashboard` and `/school/hostel` reaches
+     `HostelController@dashboard`. Both aliases removed.
+   - `assessment.assessments.update`, `survey.update` and `feedback.update` each claimed `POST` on the
+     same URI as their `destroy` sibling, so for `POST` the **destroy** route won and update's POST entry
+     vanished. Every edit form spoofs `PUT`, so nothing broke — but one edit form written without
+     `@method('PUT')` and a save would have deleted the record. The three are now plain `Route::put`.
+
+   Guarded by `test_every_declared_route_name_is_registered()`, which reads the `->name()` declarations
+   out of `routes/web.php` and asserts each one resolves — the check §5.5 noted was missing, and the only
+   way to catch this class of fault, since the discarded route leaves no trace in the route collection.
 7. **Retire the legacy facade layer.** Delete or repoint the nine sidebar links that still reach
    `ModulesController` facades over modules that are already real — `modules.inventory`, `modules.transport`,
    `modules.assets`, `modules.alumni`, `modules.communicate`, `modules.engagement`, plus the aliases
-   `transport.index`, `library.index`, `cctv.index`, `certificates.index`. Then delete the 14 orphan views
+   `library.index`, `cctv.index`, `certificates.index` (`transport.index` and the canteen facade are
+   already gone — see item 6). Then delete the 14 orphan views
    in §2b, `ModulesController@{inventory, transport, assets, alumni, communicate, hostel, helpCenter, labs,
-   canteen, courses}`, and the legacy tables `asset_items`, `alumni_members`, `online_courses`,
+   courses}` (`@canteen` is already deleted), and the legacy tables `asset_items`, `alumni_members`, `online_courses`,
    `lab_records`, `compliance_items` once nothing reads them. This removes the single largest source of
    fabricated figures in one change and shrinks `ModulesController` by roughly half.
 8. **Make the two no-op compliance writes real or remove the buttons.**

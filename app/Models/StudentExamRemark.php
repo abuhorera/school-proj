@@ -10,6 +10,10 @@ class StudentExamRemark extends Model
     use HasFactory;
     protected $guarded = [];
 
+    protected $casts = [
+        'result_date' => 'date',
+    ];
+
     public function student()
     {
         return $this->belongsTo(Student::class);

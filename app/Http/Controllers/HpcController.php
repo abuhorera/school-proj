@@ -367,11 +367,11 @@ class HpcController extends Controller
                     'stage' => $framework ? $framework->stage : 'Foundational',
                     'status' => 'draft',
                     'general_info_json' => $this->generalInfoFor($student),
-                    'attendance_json' => [
-                        'total_working' => 220,
-                        'total_present' => 210,
-                        'percentage' => 95.4,
-                    ],
+                    // Every card used to be stamped with the same 210/220 days and
+                    // 95.4%, whatever the register said — an invented attendance figure
+                    // printed on a child's progress card. It is counted from
+                    // `attendances` now, and stays null when nothing has been marked.
+                    'attendance_json' => $this->attendanceFor($student->id, $sessionId),
                 ]
             );
 
@@ -384,6 +384,107 @@ class HpcController extends Controller
     }
 
     /**
+     * A student's attendance over an academic session, counted from the register.
+     *
+     * Follows the convention in App\Services\DashboardMetrics: a day counts as
+     * marked when the student has any student attendance row for it, and as present
+     * when that row's status is 'present'. The percentage is null — not zero — when
+     * nothing has been marked, because "no register kept" and "never attended" are
+     * different things and a progress card must not confuse them.
+     *
+     * The monthly breakdown is keyed by the short month names the card's table uses
+     * (Apr…Mar), each holding present/working counts, and a month with nothing marked
+     * is absent from the array so the view can print "—" for it.
+     *
+     * @return array{total_working: int|null, total_present: int|null, percentage: float|null, months: array}
+     */
+    private function attendanceFor(int $studentId, $sessionId = null): array
+    {
+        $query = \App\Models\Attendance::where('student_id', $studentId)
+            ->where('type', 'student');
+
+        // Bound to the session's dates when it has them, so a card for last year does
+        // not count this year's register.
+        if ($sessionId) {
+            $session = AcademicSession::find($sessionId);
+            if ($session && $session->start_date) {
+                $query->whereDate('date', '>=', $session->start_date);
+            }
+            if ($session && $session->end_date) {
+                $query->whereDate('date', '<=', $session->end_date);
+            }
+        }
+
+        // One query for the student's year, grouped in PHP: a date function would
+        // have to be written per database engine, and this is at most ~250 rows.
+        $rows = $query->get(['date', 'status']);
+
+        $months = [];
+        $seen = [];
+        $working = 0;
+        $present = 0;
+
+        foreach ($rows as $row) {
+            $date = $row->date instanceof \DateTimeInterface
+                ? $row->date
+                : \Carbon\Carbon::parse($row->date);
+            $day = $date->format('Y-m-d');
+
+            if (isset($seen[$day])) {
+                continue; // one register entry per day decides that day
+            }
+            $seen[$day] = true;
+
+            $name = $date->format('M');
+            $isPresent = $row->status === 'present';
+
+            $months[$name]['working'] = ($months[$name]['working'] ?? 0) + 1;
+            $months[$name]['present'] = ($months[$name]['present'] ?? 0) + ($isPresent ? 1 : 0);
+
+            $working++;
+            $present += $isPresent ? 1 : 0;
+        }
+
+        if ($working === 0) {
+            return [
+                'total_working' => null,
+                'total_present' => null,
+                'percentage' => null,
+                'months' => [],
+            ];
+        }
+
+        return [
+            'total_working' => $working,
+            'total_present' => $present,
+            'percentage' => round(($present / $working) * 100, 1),
+            'months' => $months,
+        ];
+    }
+
+    /**
+     * The attendance block for a card: what was stored when it was generated, or a
+     * fresh count when the card predates that being recorded. Never a literal.
+     *
+     * @return array{total_working: int|null, total_present: int|null, percentage: float|null}
+     */
+    private function cardAttendance(HpcCard $card): array
+    {
+        $stored = $card->attendance_json ?? [];
+
+        if (is_array($stored) && ($stored['total_working'] ?? null) !== null) {
+            return [
+                'total_working' => $stored['total_working'],
+                'total_present' => $stored['total_present'] ?? null,
+                'percentage' => $stored['percentage'] ?? null,
+                'months' => is_array($stored['months'] ?? null) ? $stored['months'] : [],
+            ];
+        }
+
+        return $this->attendanceFor((int) $card->student_id, $card->academic_session_id);
+    }
+
+    /**
      * View/Edit Individual Card
      */
     public function showCard(Request $request, $id)
@@ -392,8 +493,9 @@ class HpcController extends Controller
         $activePart = $request->query('part', 'A1');
         $setting = HpcCardSetting::first() ?? new HpcCardSetting();
         [$school, $compliance] = $this->schoolIdentity();
+        $attendance = $this->cardAttendance($card);
 
-        return view('hpc.show_card', compact('card', 'activePart', 'setting', 'school', 'compliance'));
+        return view('hpc.show_card', compact('card', 'activePart', 'setting', 'school', 'compliance', 'attendance'));
     }
 
     /**
@@ -476,8 +578,9 @@ class HpcController extends Controller
         $card = HpcCard::with(['student', 'schoolClass', 'framework'])->findOrFail($id);
         $setting = HpcCardSetting::first() ?? new HpcCardSetting();
         [$school, $compliance] = $this->schoolIdentity();
+        $attendance = $this->cardAttendance($card);
 
-        return view('hpc.preview_card', compact('card', 'setting', 'school', 'compliance'));
+        return view('hpc.preview_card', compact('card', 'setting', 'school', 'compliance', 'attendance'));
     }
 
     /**
@@ -489,8 +592,9 @@ class HpcController extends Controller
         $setting = HpcCardSetting::first() ?? new HpcCardSetting();
         $theme = $request->query('theme', $setting->theme ?? 'playful');
         [$school, $compliance] = $this->schoolIdentity();
+        $attendance = $this->cardAttendance($card);
 
-        return view('hpc.colour_card', compact('card', 'setting', 'theme', 'school', 'compliance'));
+        return view('hpc.colour_card', compact('card', 'setting', 'theme', 'school', 'compliance', 'attendance'));
     }
 
     /**

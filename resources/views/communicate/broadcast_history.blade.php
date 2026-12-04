@@ -127,15 +127,29 @@
                                 {{ $b->recipient_group }} ({{ $b->recipients_count }})
                             </span>
                         </td>
+                        {{-- A queued broadcast has not been sent, so there is nothing to
+                             report: print "—" rather than three zeros, which read as a
+                             measurement. --}}
+                        @php $isQueued = $b->status === 'Queued'; @endphp
                         <td class="py-3 px-4 font-mono text-slate-700 whitespace-nowrap">
-                            <span class="text-blue-600 font-bold" title="Sent">{{ $b->sent_count }}</span> /
-                            <span class="text-emerald-600 font-bold" title="Delivered">{{ $b->delivered_count }}</span> /
-                            <span class="text-purple-600 font-bold" title="Opened">{{ $b->opened_count }}</span>
+                            @if ($isQueued)
+                                <span class="text-slate-400" title="Not sent yet — no messaging gateway is connected">—</span>
+                            @else
+                                <span class="text-blue-600 font-bold" title="Sent">{{ $b->sent_count }}</span> /
+                                <span class="text-emerald-600 font-bold" title="Delivered">{{ $b->delivered_count }}</span> /
+                                <span class="text-purple-600 font-bold" title="Opened">{{ $b->opened_count }}</span>
+                            @endif
                         </td>
                         <td class="py-3 px-4 text-center">
-                            <span class="inline-flex items-center text-emerald-700 font-bold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-full">
-                                <i class="fa-solid fa-check-double mr-1 text-[10px]"></i> Completed
-                            </span>
+                            @if ($isQueued)
+                                <span class="inline-flex items-center text-amber-700 font-bold text-[11px] bg-amber-50 px-2 py-0.5 rounded-full" title="Waiting for a messaging gateway to be connected">
+                                    <i class="fa-regular fa-clock mr-1 text-[10px]"></i> Queued
+                                </span>
+                            @else
+                                <span class="inline-flex items-center text-slate-700 font-bold text-[11px] bg-slate-100 px-2 py-0.5 rounded-full">
+                                    {{ $b->status }}
+                                </span>
+                            @endif
                         </td>
                         <td class="py-3 px-4 text-right">
                             <div class="inline-flex items-center space-x-1">
@@ -228,11 +242,14 @@
 
 <script>
 function viewBroadcastDetails(b) {
+    // A queued broadcast has not gone out: show a dash, not its zeroed counters,
+    // and do not call the date a dispatch date.
+    var queued = b.status === 'Queued';
     document.getElementById('vbSubject').textContent = b.subject;
-    document.getElementById('vbDate').textContent = 'Dispatched on: ' + b.created_at;
-    document.getElementById('vbSent').textContent = b.sent_count;
-    document.getElementById('vbDelivered').textContent = b.delivered_count;
-    document.getElementById('vbOpened').textContent = b.opened_count;
+    document.getElementById('vbDate').textContent = (queued ? 'Queued on: ' : 'Dispatched on: ') + b.created_at;
+    document.getElementById('vbSent').textContent = queued ? '—' : b.sent_count;
+    document.getElementById('vbDelivered').textContent = queued ? '—' : b.delivered_count;
+    document.getElementById('vbOpened').textContent = queued ? '—' : b.opened_count;
     document.getElementById('vbTarget').textContent = b.recipient_group + ' (' + b.recipients_count + ' recipients)';
     document.getElementById('vbBody').textContent = b.body;
 

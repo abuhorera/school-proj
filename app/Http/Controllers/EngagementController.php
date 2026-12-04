@@ -302,13 +302,16 @@ class EngagementController extends Controller
             'subject' => "Happy Birthday {$validated['recipient_name']}!",
             'design_id' => $validated['design_id'] ?? null,
             'channels' => $validated['channels'] ?? 'email, sms, whatsapp, push',
-            'dispatched_at' => Carbon::now(),
-            'status' => 'Sent',
-            'notes' => 'Direct dispatch from Birthday Manager.',
+            // Nothing is dispatched: no email, SMS, WhatsApp or push gateway is
+            // integrated. The row used to be written as 'Sent' with a dispatched_at,
+            // so the birthday log read as a delivery record for cards nobody got.
+            'dispatched_at' => null,
+            'status' => 'Queued',
+            'notes' => 'Queued from Birthday Manager. Not sent: no messaging gateway is connected.',
         ]);
 
         return redirect()->back()
-            ->with('success', "Personalised birthday greeting card dispatched successfully to {$validated['recipient_name']}.");
+            ->with('success', "Birthday greeting for {$validated['recipient_name']} queued. It has not been sent — no messaging gateway is connected yet.");
     }
 
     // =========================================================================
@@ -377,13 +380,13 @@ class EngagementController extends Controller
             'subject' => "Festive Greetings: {$festival->name}",
             'design_id' => $validated['design_id'] ?? $festival->design_id,
             'channels' => 'push, whatsapp, email',
-            'dispatched_at' => Carbon::now(),
-            'status' => 'Sent',
-            'notes' => 'Broadcast festival greeting dispatched to all students, parents and faculty.',
+            'dispatched_at' => null,
+            'status' => 'Queued',
+            'notes' => 'Festival greeting queued for the whole school. Not sent: no messaging gateway is connected.',
         ]);
 
         return redirect()->back()
-            ->with('success', "Festive greetings for '{$festival->name}' broadcasted successfully.");
+            ->with('success', "Festive greetings for '{$festival->name}' queued. Nothing has been sent — no messaging gateway is connected yet.");
     }
 
     public function festivalDestroy($id)
@@ -447,13 +450,15 @@ class EngagementController extends Controller
             'subject' => 'Test Engagement Card Dispatch',
             'design_id' => $design?->id,
             'channels' => 'email, whatsapp',
-            'dispatched_at' => Carbon::now(),
-            'status' => 'Delivered',
-            'notes' => 'Test simulation verified delivery to gateway.',
+            // "Test simulation verified delivery to gateway" was written although no
+            // gateway was contacted. The test renders the card; it delivers nothing.
+            'dispatched_at' => null,
+            'status' => 'Queued',
+            'notes' => 'Test card queued. Not sent: no messaging gateway is connected.',
         ]);
 
         return redirect()->back()
-            ->with('success', 'Test engagement card delivered successfully to admin portal.');
+            ->with('success', 'Test engagement card queued. Nothing was delivered — no messaging gateway is connected yet.');
     }
 }
 

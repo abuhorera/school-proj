@@ -107,7 +107,12 @@
                     <tr class="hover:bg-slate-50 transition">
                         <!-- Exam Name -->
                         <td class="p-3.5">
-                            <div class="font-bold text-slate-800 text-sm">{{ $ex->name }}</div>
+                            <div class="flex items-center space-x-2">
+                                <span class="font-bold text-slate-800 text-sm">{{ $ex->name }}</span>
+                                @if($ex->term)
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $ex->term === 'Term 1' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800' }}">{{ $ex->term }}</span>
+                                @endif
+                            </div>
                             <div class="text-[11px] text-slate-400 mt-0.5">{{ $ex->description ?? 'Term Examination' }}</div>
                         </td>
 
@@ -138,9 +143,17 @@
 
                         <!-- Status -->
                         <td class="p-3.5">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $ex->status == 'Active' ? 'bg-emerald-100 text-emerald-800' : ($ex->status == 'Upcoming' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-600') }}">
-                                {{ strtoupper($ex->status) }}
-                            </span>
+                            <div class="flex flex-wrap items-center gap-1">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $ex->status == 'Active' ? 'bg-emerald-100 text-emerald-800' : ($ex->status == 'Upcoming' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-600') }}">
+                                    {{ strtoupper($ex->status) }}
+                                </span>
+                                @if($ex->is_locked)
+                                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-800"><i class="fa-solid fa-lock mr-0.5"></i>LOCKED</span>
+                                @endif
+                                @if(!$ex->is_published)
+                                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800">DRAFT</span>
+                                @endif
+                            </div>
                         </td>
 
                         <!-- Actions -->
@@ -155,6 +168,18 @@
                                 <a href="{{ route('exams.marksheet.index', ['exam_id' => $ex->id]) }}" class="px-2.5 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded text-[11px] font-semibold transition" title="Generate Report Cards">
                                     <i class="fa-solid fa-file-invoice mr-1 text-[10px]"></i>Marksheets
                                 </a>
+                                <form action="{{ route('exams.toggle-lock', $ex->id) }}" method="POST" class="inline">
+                                    @csrf
+                                    <button type="submit" class="px-2 py-1 rounded text-[11px] font-semibold transition {{ $ex->is_locked ? 'bg-rose-100 text-rose-800 hover:bg-rose-200' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}" title="{{ $ex->is_locked ? 'Unlock Marks' : 'Lock Marks' }}">
+                                        <i class="fa-solid {{ $ex->is_locked ? 'fa-lock' : 'fa-lock-open' }}"></i>
+                                    </button>
+                                </form>
+                                <form action="{{ route('exams.toggle-publish', $ex->id) }}" method="POST" class="inline">
+                                    @csrf
+                                    <button type="submit" class="px-2 py-1 rounded text-[11px] font-semibold transition {{ $ex->is_published ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-amber-100 text-amber-800 hover:bg-amber-200' }}" title="{{ $ex->is_published ? 'Published (click to mark Draft)' : 'Draft (click to Publish)' }}">
+                                        <i class="fa-solid {{ $ex->is_published ? 'fa-eye' : 'fa-eye-slash' }}"></i>
+                                    </button>
+                                </form>
                                 <form action="{{ route('exams.delete', $ex->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete exam \'{{ addslashes($ex->name) }}\'?');" class="inline">
                                     @csrf
                                     <button type="submit" class="p-1 rounded text-slate-400 hover:text-rose-600 transition" title="Delete Exam">

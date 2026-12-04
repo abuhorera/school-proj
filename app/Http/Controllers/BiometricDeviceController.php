@@ -163,41 +163,47 @@ class BiometricDeviceController extends Controller
         $device = BiometricDevice::findOrFail($id);
         $cmd = $request->input('command', 'force_sync');
 
-        $messages = [
-            'force_sync' => "Attendance logs pull executed for [{$device->name}]. 12 new records synchronized.",
-            'sync_time' => "Device clock synchronized with server time (" . now()->format('Y-m-d H:i:s') . ").",
-            'voice_test' => "Voice test triggered on [{$device->name}]. Audio chime played successfully.",
-            'reboot' => "Reboot command dispatched to [{$device->name}]. Device is restarting.",
-            'shutdown' => "Shutdown signal delivered to [{$device->name}].",
-            'clear_logs' => "Device transaction buffer cleared. Log pointers reset.",
-            'clear_admins' => "Administrator privileges reset on device. Device keypad unlocked.",
-            'fetch_templates_from_device' => "Biometric templates backed up from device. Total 145 user profiles cached.",
-            'push_templates_to_device' => "All student & staff biometric templates uploaded to [{$device->name}].",
+        // Nothing here talks to the device. There is no ADMS/push agent in this
+        // codebase, so a command can only be queued for one to collect.
+        //
+        // This method used to report each command as done, with invented detail: "12
+        // new records synchronized", "Total 145 user profiles cached", "Audio chime
+        // played successfully", and a system log line ending "Result: OK". It also set
+        // last_sync_at and online_status = 'online', so a device that was never
+        // contacted — or unplugged — showed as online and freshly synced on every
+        // screen that reads those columns.
+        $labels = [
+            'force_sync' => 'pull attendance logs',
+            'sync_time' => 'set the device clock',
+            'voice_test' => 'play the voice test',
+            'reboot' => 'reboot',
+            'shutdown' => 'shut down',
+            'clear_logs' => 'clear the transaction buffer',
+            'clear_admins' => 'reset device administrators',
+            'fetch_templates_from_device' => 'back up biometric templates',
+            'push_templates_to_device' => 'upload biometric templates',
         ];
 
-        $respText = $messages[$cmd] ?? "Command [{$cmd}] executed successfully.";
+        $what = $labels[$cmd] ?? "run [{$cmd}]";
+        $respText = "Queued: {$what} on [{$device->name}]. Waiting for the device agent to collect it.";
 
         BiometricDeviceCommand::create([
             'device_id' => $device->id,
             'command' => $cmd,
-            'status' => 'executed',
-            'response' => $respText,
+            'status' => 'pending',
+            'response' => null,
         ]);
 
         BiometricSystemLog::create([
             'school_id' => 1,
             'device_id' => $device->id,
             'level' => 'INFO',
-            'message' => "Remote command [{$cmd}] dispatched to {$device->name} ({$device->ip_address}). Result: OK.",
+            'message' => "Remote command [{$cmd}] queued for {$device->name} ({$device->ip_address}). Not yet delivered.",
             'logged_at' => now(),
         ]);
 
-        $device->update([
-            'last_sync_at' => now(),
-            'online_status' => 'online',
-        ]);
-
-        return back()->with('success', $respText);
+        return back()->with('success', $respText
+            . ' No device agent is connected yet, so it will stay queued until one is.');
     }
 
     /**
@@ -206,6 +212,51 @@ class BiometricDeviceController extends Controller
     public function ping($id)
     {
         $device = BiometricDevice::findOrFail($id);
+
+        // This used to mark every device online and report a flat "Latency: 28ms"
+        // without opening a socket, so an unplugged reader looked healthy. It now
+        // actually tries to reach the device's port and reports what happened.
+        $host = trim((string) $device->ip_address);
+        $port = (int) ($device->port ?: 4370); // 4370 is the usual ZKTeco port
+
+        if ($host === '') {
+            return response()->json([
+                'status' => 'error',
+                'msg' => "No IP address is set for {$device->name}, so it cannot be reached.",
+                'latency_ms' => null,
+                'online_status' => $device->online_status,
+            ]);
+        }
+
+        $started = microtime(true);
+        $errno = 0;
+        $errstr = '';
+        $socket = @fsockopen($host, $port, $errno, $errstr, 2.0);
+        $latency = (int) round((microtime(true) - $started) * 1000);
+
+        if ($socket === false) {
+            $device->update(['online_status' => 'offline']);
+
+            BiometricSystemLog::create([
+                'school_id' => 1,
+                'device_id' => $device->id,
+                'level' => 'WARNING',
+                'message' => "Ping to {$device->name} ({$host}:{$port}) failed after {$latency}ms: "
+                    . ($errstr !== '' ? $errstr : 'no response') . '.',
+                'logged_at' => now(),
+            ]);
+
+            return response()->json([
+                'status' => 'error',
+                'msg' => "{$device->name} ({$host}:{$port}) did not answer"
+                    . ($errstr !== '' ? ": {$errstr}." : ' within 2 seconds.'),
+                'latency_ms' => null,
+                'online_status' => 'offline',
+            ]);
+        }
+
+        fclose($socket);
+
         $device->update([
             'last_heartbeat_at' => now(),
             'online_status' => 'online',
@@ -213,8 +264,8 @@ class BiometricDeviceController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'msg' => "Ping to {$device->name} ({$device->ip_address}:{$device->port}) successful. Latency: 28ms.",
-            'latency_ms' => 28,
+            'msg' => "Ping to {$device->name} ({$host}:{$port}) answered in {$latency}ms.",
+            'latency_ms' => $latency,
             'online_status' => 'online',
         ]);
     }
@@ -225,24 +276,51 @@ class BiometricDeviceController extends Controller
     public function importTemplates(Request $request, $id)
     {
         $device = BiometricDevice::findOrFail($id);
-        $count = 0;
-        if ($request->hasFile('template_file')) {
-            $json = json_decode(file_get_contents($request->file('template_file')->getRealPath()), true);
-            $count = isset($json['users']) ? count($json['users']) : 0;
+
+        // The upload used to be counted and then thrown away, under the message
+        // "{$count} templates synced" — nothing was stored and nothing reached the
+        // device. There is no table for biometric templates, so the file is kept and
+        // logged, and the message says plainly that nothing has been pushed.
+        if (!$request->hasFile('template_file')) {
+            return back()->with('error', 'Choose a template file to upload.');
         }
-        return back()->with('success', "Biometric templates successfully processed for [{$device->name}]. {$count} templates synced.");
+
+        $json = json_decode(file_get_contents($request->file('template_file')->getRealPath()), true);
+
+        if (!is_array($json) || !isset($json['users']) || !is_array($json['users'])) {
+            return back()->with('error', 'That file is not a template export: no "users" list found in it.');
+        }
+
+        $count = count($json['users']);
+        $path = $request->file('template_file')->store('biometric/templates');
+
+        BiometricSystemLog::create([
+            'school_id' => 1,
+            'device_id' => $device->id,
+            'level' => 'INFO',
+            'message' => "Template file with {$count} users uploaded for {$device->name} and stored at {$path}. "
+                . 'Not pushed to the device: no device agent is connected.',
+            'logged_at' => now(),
+        ]);
+
+        return back()->with('success', "Read {$count} users from the file and stored it for [{$device->name}]. "
+            . 'Nothing has been written to the device: pushing templates needs a device agent, which is not connected yet.');
     }
 
     public function exportTemplates($id)
     {
         $device = BiometricDevice::findOrFail($id);
+        // The 'templates' key used to carry 'BIO_TPL_STF_<id>' / 'BIO_TPL_STD_<id>' —
+        // a made-up string in the position of a fingerprint template. Loaded into a
+        // reader it would enrol nobody, and in a backup it would stand in for
+        // biometric data that was never captured. No table holds templates, so the
+        // export is what it can honestly be: the enrolment roster.
         $staffUsers = Staff::where('status', 'active')->get()->map(function($s) {
             return [
                 'pin' => (string) $s->id,
                 'name' => $s->first_name . ' ' . $s->last_name,
                 'role' => 'staff',
                 'card' => $s->employee_id ?? ('EMP-' . $s->id),
-                'templates' => ['fp1' => 'BIO_TPL_STF_' . $s->id]
             ];
         });
         $studentUsers = Student::where('status', 'active')->get()->map(function($st) {
@@ -251,7 +329,6 @@ class BiometricDeviceController extends Controller
                 'name' => $st->first_name . ' ' . $st->last_name,
                 'role' => 'student',
                 'card' => $st->admission_no ?? ('STU-' . $st->id),
-                'templates' => ['fp1' => 'BIO_TPL_STD_' . $st->id]
             ];
         });
         $users = $staffUsers->concat($studentUsers)->values();
@@ -260,11 +337,13 @@ class BiometricDeviceController extends Controller
             'device' => $device->only(['id', 'name', 'serial_number', 'ip_address']),
             'exported_at' => now()->toIso8601String(),
             'total_users' => $users->count(),
-            'users' => $users
+            'users' => $users,
+            // Named so nobody mistakes the file for a template backup.
+            'contains' => 'enrolment roster only (pin, name, role, card). No biometric templates: this ERP does not store them.',
         ];
 
         return response()->json($data)
-            ->header('Content-Disposition', "attachment; filename=biometric_templates_device_{$device->id}.json");
+            ->header('Content-Disposition', "attachment; filename=biometric_roster_device_{$device->id}.json");
     }
 
     /**

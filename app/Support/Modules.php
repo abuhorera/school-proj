@@ -82,8 +82,15 @@ class Modules
     {
         $matrix = [];
         foreach (self::all() as $key => $module) {
-            $on = (bool) ($module['teacher_default'] ?? false);
+            // 'teacher_default' is either a bool (all actions on or off) or the
+            // list of actions a teacher gets, e.g. ['view'] for read-only.
+            $default = $module['teacher_default'] ?? false;
+            $allowed = is_array($default) ? $default : null;
+
             foreach (self::ACTIONS as $action) {
+                $on = $allowed === null
+                    ? (bool) $default
+                    : in_array($action, $allowed, true);
                 $matrix[$key][$action] = $on && self::supports($key, $action);
             }
         }

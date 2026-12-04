@@ -18,6 +18,16 @@
     </div>
     @endif
 
+    @if(!empty($isScopedTeacher) && $classes->isEmpty())
+    <div class="p-4 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs flex items-start space-x-2.5">
+        <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5"></i>
+        <div>
+            <div class="font-bold">Class Teacher Assignment Required</div>
+            <p class="mt-0.5 text-amber-800">Co-Scholastic &amp; Discipline grades are managed by the Section In-Charge (Class Teacher). Ask your School Admin to assign you as Section In-Charge under <strong>Academics → Sections</strong>.</p>
+        </div>
+    </div>
+    @endif
+
     <!-- Criteria Selection Card -->
     <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs">
         <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-3">Select Class & Section</h3>
@@ -67,29 +77,69 @@
 
     <!-- Areas the school grades (cocurricular_areas) -->
     <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden mt-5">
-        <div class="p-4 border-b border-slate-100 bg-slate-50/60">
-            <h3 class="font-bold text-slate-800 text-sm">Co-Scholastic Areas</h3>
-            <p class="text-[11px] text-slate-500">The areas graded below. Retiring an area keeps the grades already recorded under it.</p>
-        </div>
-        <div class="p-4 space-y-3">
-            <div class="flex flex-wrap gap-2">
-                @forelse($areaRecords as $area)
-                    <span class="inline-flex items-center gap-2 px-2.5 py-1 bg-purple-50 text-purple-800 border border-purple-100 rounded-lg text-xs font-semibold">
-                        {{ $area->name }}
-                        <form action="{{ route('exams.cocurricular.areas.delete', $area->id) }}" method="POST" onsubmit="return confirm('Stop grading &quot;{{ addslashes($area->name) }}&quot;?');" class="inline">
-                            @csrf
-                            <button type="submit" class="text-purple-400 hover:text-rose-600 transition" title="Stop grading this area">
-                                <i class="fa-solid fa-xmark"></i>
-                            </button>
-                        </form>
-                    </span>
-                @empty
-                    <p class="text-xs text-slate-400">No areas are listed yet, so there is nothing to grade. Add one below.</p>
-                @endforelse
+        <div class="p-4 border-b border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+                <h3 class="font-bold text-slate-800 text-sm">Co-Scholastic Areas &amp; Discipline Elements (3-Point Grading Scale)</h3>
+                <p class="text-[11px] text-slate-500">Printed side-by-side on the Progress Report for Term 1 (T1) and Term 2 (T2). Retiring keeps existing grades.</p>
             </div>
-            <form action="{{ route('exams.cocurricular.areas.store') }}" method="POST" class="flex items-center gap-2">
+            <form action="{{ route('exams.cocurricular.areas.load-cbse') }}" method="POST">
                 @csrf
-                <input type="text" name="name" required maxlength="191" placeholder="Add an area, e.g. Music & Rhythm" class="flex-1 max-w-md px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-purple-500 focus:bg-white transition">
+                <button type="submit" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Load CBSE 10+10 Standard Areas
+                </button>
+            </form>
+        </div>
+        <div class="p-4 space-y-4">
+            @php
+                $coAreas = $areaRecords->where('category', '!=', \App\Models\CocurricularArea::CATEGORY_DISCIPLINE);
+                $discAreas = $areaRecords->where('category', \App\Models\CocurricularArea::CATEGORY_DISCIPLINE);
+            @endphp
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <h4 class="text-[11px] font-bold uppercase tracking-wider text-purple-700 mb-2">Co-Scholastic Area ({{ $coAreas->count() }})</h4>
+                    <div class="flex flex-wrap gap-1.5">
+                        @forelse($coAreas as $area)
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-purple-50 text-purple-800 border border-purple-100 rounded-lg text-xs font-semibold">
+                                {{ $area->name }}
+                                <form action="{{ route('exams.cocurricular.areas.delete', $area->id) }}" method="POST" onsubmit="return confirm('Stop grading &quot;{{ addslashes($area->name) }}&quot;?');" class="inline">
+                                    @csrf
+                                    <button type="submit" class="text-purple-400 hover:text-rose-600 transition" title="Stop grading this area">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </form>
+                            </span>
+                        @empty
+                            <p class="text-xs text-slate-400">No Co-Scholastic areas listed.</p>
+                        @endforelse
+                    </div>
+                </div>
+                <div>
+                    <h4 class="text-[11px] font-bold uppercase tracking-wider text-sky-700 mb-2">Discipline ({{ $discAreas->count() }})</h4>
+                    <div class="flex flex-wrap gap-1.5">
+                        @forelse($discAreas as $area)
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-sky-50 text-sky-800 border border-sky-100 rounded-lg text-xs font-semibold">
+                                {{ $area->name }}
+                                <form action="{{ route('exams.cocurricular.areas.delete', $area->id) }}" method="POST" onsubmit="return confirm('Stop grading &quot;{{ addslashes($area->name) }}&quot;?');" class="inline">
+                                    @csrf
+                                    <button type="submit" class="text-sky-400 hover:text-rose-600 transition" title="Stop grading this element">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </form>
+                            </span>
+                        @empty
+                            <p class="text-xs text-slate-400">No Discipline elements listed.</p>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+            <form action="{{ route('exams.cocurricular.areas.store') }}" method="POST" class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                @csrf
+                <select name="category" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:border-purple-500">
+                    @foreach(\App\Models\CocurricularArea::CATEGORIES as $catKey => $catLabel)
+                        <option value="{{ $catKey }}">{{ $catLabel }}</option>
+                    @endforeach
+                </select>
+                <input type="text" name="name" required maxlength="191" placeholder="Add an area or discipline element, e.g. MUSIC or REGULARITY" class="flex-1 min-w-[220px] max-w-md px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-purple-500 focus:bg-white transition">
                 <button type="submit" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-lg transition">Add Area</button>
             </form>
         </div>
@@ -100,8 +150,8 @@
     <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
         <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-purple-50/40">
             <div>
-                <h3 class="font-bold text-slate-800 text-sm">Co-Scholastic & Cocurricular Evaluation Matrix</h3>
-                <p class="text-[11px] text-slate-500">Graded on a 5-point scale (A, B, C, D, E) according to NEP 2020 holistic progress guidelines</p>
+                <h3 class="font-bold text-slate-800 text-sm">Co-Scholastic &amp; Discipline Evaluation Matrix</h3>
+                <p class="text-[11px] text-slate-500">Graded on a 3-point grading scale (A, B, C) for Term 1 &amp; Term 2 on the Progress Report</p>
             </div>
             <span class="px-2.5 py-1 bg-purple-100 text-purple-800 font-bold rounded-lg text-xs">
                 {{ $students->count() }} Students
@@ -143,12 +193,12 @@
                             @endphp
                             <td class="p-3.5">
                                 <select name="grades[{{ $st->id }}][{{ $area }}]" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-bold text-purple-700 text-xs focus:outline-none focus:border-purple-500">
-                                    <option value="A+" {{ $currentGrade == 'A+' ? 'selected' : '' }}>A+ (Exemplary)</option>
                                     <option value="A" {{ $currentGrade == 'A' ? 'selected' : '' }}>A (Outstanding)</option>
-                                    <option value="B+" {{ $currentGrade == 'B+' ? 'selected' : '' }}>B+ (Very Good)</option>
-                                    <option value="B" {{ $currentGrade == 'B' ? 'selected' : '' }}>B (Good)</option>
-                                    <option value="C" {{ $currentGrade == 'C' ? 'selected' : '' }}>C (Satisfactory)</option>
-                                    <option value="D" {{ $currentGrade == 'D' ? 'selected' : '' }}>D (Developing)</option>
+                                    <option value="B" {{ $currentGrade == 'B' ? 'selected' : '' }}>B (Very Good)</option>
+                                    <option value="C" {{ $currentGrade == 'C' ? 'selected' : '' }}>C (Fair / Satisfactory)</option>
+                                    @if(!in_array($currentGrade, ['A', 'B', 'C']))
+                                    <option value="{{ $currentGrade }}" selected>{{ $currentGrade }}</option>
+                                    @endif
                                 </select>
                             </td>
                             @endforeach

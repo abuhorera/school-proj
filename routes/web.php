@@ -16,9 +16,11 @@ use App\Http\Controllers\RefundController;
 use App\Http\Controllers\GatewayWebhookController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\ExamController;
+use App\Http\Controllers\StudentPortalController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\ManagementController;
 use App\Http\Controllers\AcademicsController;
+use App\Http\Controllers\DailyReportController;
 use App\Http\Controllers\SchoolWebsiteController;
 use App\Http\Controllers\ModulesController;
 use App\Http\Controllers\AuthController;
@@ -83,6 +85,14 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/set-theme/{theme}', function ($theme) {
     return redirect()->back()->withCookie(cookie()->forever('erp_theme', $theme));
 })->name('theme.set');
+
+// Student & Parent Self-Service Portal Routes
+Route::prefix('portal')->middleware(['auth', 'action.allowed'])->group(function () {
+    Route::get('/my-progress-reports', [StudentPortalController::class, 'index'])->name('portal.progress-reports.index');
+    Route::get('/my-progress-reports/upload/{id}/download', [StudentPortalController::class, 'downloadUploaded'])->where('id', '[0-9]+')->name('portal.progress-reports.upload-download');
+    Route::get('/my-progress-reports/{student_id}/pdf/{exam_id?}', [StudentPortalController::class, 'downloadPdf'])->where('student_id', '[0-9]+')->name('portal.progress-reports.pdf');
+    Route::get('/my-progress-reports/{student_id}/{exam_id?}', [StudentPortalController::class, 'show'])->where('student_id', '[0-9]+')->name('portal.progress-reports.show');
+});
 
 // Protected School ERP Routes
 Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed'])->group(function () {
@@ -295,6 +305,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
     // 4. Sections
     Route::get('/sections', [AcademicsController::class, 'sections'])->name('academics.sections');
     Route::post('/sections', [AcademicsController::class, 'storeSection'])->name('academics.sections.store');
+    Route::post('/sections/{id}/update', [AcademicsController::class, 'updateSection'])->name('academics.sections.update');
     Route::post('/sections/{id}/delete', [AcademicsController::class, 'deleteSection'])->name('academics.sections.delete');
     Route::get('/academics/sections', [AcademicsController::class, 'sections'])->name('academics.sections.alias');
 
@@ -331,6 +342,15 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
     Route::get('/promote-students', [AcademicsController::class, 'promoteStudents'])->name('academics.promote-students');
     Route::post('/promote-students', [AcademicsController::class, 'executePromotion'])->name('academics.promote-students.store');
     Route::get('/academics/promote', [AcademicsController::class, 'promoteStudents'])->name('academics.promote');
+
+    // 12. Daily Teacher Reports (Faculty Teaching Log & Admin Oversight)
+    Route::get('/daily-reports', [DailyReportController::class, 'index'])->name('daily-reports.index');
+    Route::get('/daily-reports/entry/{date?}', [DailyReportController::class, 'edit'])->name('daily-reports.edit');
+    Route::post('/daily-reports/save', [DailyReportController::class, 'save'])->name('daily-reports.save');
+    Route::get('/daily-reports/admin', [DailyReportController::class, 'adminOverview'])->name('daily-reports.admin');
+    Route::get('/daily-reports/export', [DailyReportController::class, 'exportCsv'])->name('daily-reports.export');
+    Route::get('/daily-reports/{id}/print', [DailyReportController::class, 'print'])->where('id', '[0-9]+')->name('daily-reports.print');
+    Route::post('/daily-reports/{id}/review', [DailyReportController::class, 'review'])->where('id', '[0-9]+')->name('daily-reports.review');
 
     // =========================================================================
     // 🔥 FRONT OFFICE MODULE (8 Sub-Modules Exact Match)
@@ -429,7 +449,18 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
     Route::get('/exams', [ExamController::class, 'index'])->name('exams.index');
     Route::get('/exams/create', [ExamController::class, 'create'])->name('exams.create');
     Route::post('/exams', [ExamController::class, 'store'])->name('exams.store');
+    Route::post('/exams/{id}/toggle-lock', [ExamController::class, 'toggleLock'])->name('exams.toggle-lock');
+    Route::post('/exams/{id}/toggle-publish', [ExamController::class, 'togglePublish'])->name('exams.toggle-publish');
     Route::post('/exams/{id}/delete', [ExamController::class, 'destroy'])->name('exams.delete');
+
+    // Consolidated Tabulation Sheet (Fill Mode + Print Register / Export) & Report Card Settings
+    Route::get('/exams/broadsheet', [ExamController::class, 'broadsheet'])->name('exams.broadsheet');
+    Route::get('/exams/broadsheet/export', [ExamController::class, 'exportBroadsheetCsv'])->name('exams.broadsheet.export');
+    Route::get('/exams/tabulation', [ExamController::class, 'broadsheet'])->name('exams.tabulation');
+    Route::post('/exams/tabulation/save', [ExamController::class, 'saveTabulation'])->name('exams.tabulation.save');
+    Route::get('/exams/tabulation/export', [ExamController::class, 'exportBroadsheetCsv'])->name('exams.tabulation.export');
+    Route::get('/exams/settings', [ExamController::class, 'settings'])->name('exams.settings');
+    Route::post('/exams/settings', [ExamController::class, 'saveSettings'])->name('exams.settings.save');
 
     // Exam Types
     Route::get('/exam-types', [ExamController::class, 'examTypes'])->name('exams.types');
@@ -441,15 +472,19 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
     Route::post('/exam-schedule', [ExamController::class, 'storeSchedule'])->name('exams.schedule.store');
     Route::post('/exam-schedule/{id}/delete', [ExamController::class, 'destroySchedule'])->name('exams.schedule.delete');
 
-    // Enter Marks
+    // Enter Marks (+ PA Scaling & CSV Import/Export)
     Route::get('/exam-marks/entry', [ExamController::class, 'enterMarks'])->name('exams.marks.entry');
     Route::get('/enter-marks', [ExamController::class, 'enterMarks'])->name('exams.enter-marks'); // alias
     Route::post('/exam-marks/save', [ExamController::class, 'saveMarks'])->name('exams.marks.save');
+    Route::post('/exam-marks/pull-periodic', [ExamController::class, 'pullPeriodicMarks'])->name('exams.marks.pull-periodic');
+    Route::get('/exam-marks/template', [ExamController::class, 'downloadMarksTemplate'])->name('exams.marks.template');
+    Route::post('/exam-marks/import', [ExamController::class, 'importMarksCsv'])->name('exams.marks.import');
 
     // Cocurricular Grades
     Route::get('/cocurricular-grades', [ExamController::class, 'cocurricularGrades'])->name('exams.cocurricular');
     Route::post('/cocurricular-grades/save', [ExamController::class, 'saveCocurricularGrades'])->name('exams.cocurricular.save');
     Route::post('/cocurricular-areas', [ExamController::class, 'storeCocurricularArea'])->name('exams.cocurricular.areas.store');
+    Route::post('/cocurricular-areas/load-cbse', [ExamController::class, 'loadCbseCocurricularAreas'])->name('exams.cocurricular.areas.load-cbse');
     Route::post('/cocurricular-areas/{id}/delete', [ExamController::class, 'destroyCocurricularArea'])->name('exams.cocurricular.areas.delete');
 
     // Manage Grades
@@ -468,7 +503,10 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
     Route::post('/marksheet/upload/{id}/toggle-publish', [ExamController::class, 'togglePublishUpload'])->name('exams.marksheet.upload.toggle');
     Route::post('/marksheet/upload/{id}/delete', [ExamController::class, 'destroyUpload'])->name('exams.marksheet.upload.delete');
 
-    // Individual Printable Marksheet
+    // Individual & Batch Printable + PDF Marksheets
+    Route::get('/marksheet/print-all', [ExamController::class, 'showClassMarksheets'])->name('exams.marksheet.print-all');
+    Route::get('/marksheet/pdf-all', [ExamController::class, 'downloadClassMarksheetsPdf'])->name('exams.marksheet.pdf-all');
+    Route::get('/marksheet/{student_id}/pdf/{exam_id?}', [ExamController::class, 'downloadMarksheetPdf'])->where('student_id', '[0-9]+')->name('exams.marksheet.pdf');
     Route::get('/marksheet/{student_id}/{exam_id?}', [ExamController::class, 'showMarksheet'])->where('student_id', '[0-9]+')->name('exams.marksheet.show');
     Route::get('/exams/marksheet/{studentId}', [ExamController::class, 'showMarksheet'])->name('exams.marksheet'); // alias
 
@@ -478,7 +516,8 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
 
     // Admit Cards (Hall Tickets)
     Route::get('/admit-cards', [ExamController::class, 'admitCards'])->name('exams.admit-cards');
-    Route::get('/admit-cards/print/{student_id}/{exam_id?}', [ExamController::class, 'printAdmitCard'])->name('exams.admit-cards.print');
+    Route::get('/admit-cards/print-all', [ExamController::class, 'printClassAdmitCards'])->name('exams.admit-cards.print-all');
+    Route::get('/admit-cards/print/{student_id}/{exam_id?}', [ExamController::class, 'printAdmitCard'])->where('student_id', '[0-9]+')->name('exams.admit-cards.print');
 
     // =========================================================================
     // 🔥 COMPLETE CBC ACADEMICS SUITE (Competency-Based Curriculum Exact Match)
@@ -578,9 +617,9 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
     Route::get('/osm', [OsmController::class, 'dashboard'])->name('osm.index');
     Route::get('/surveys', [SurveyController::class, 'index'])->name('surveys.index');
     Route::get('/library', [ModulesController::class, 'library'])->name('library.index');
-    Route::get('/transport', [ModulesController::class, 'transport'])->name('transport.index');
-    Route::get('/hostel', [HostelController::class, 'dashboard'])->name('hostel.index');
-    Route::get('/canteen', [ModulesController::class, 'canteen'])->name('canteen.index');
+    // '/transport' and '/hostel' are declared by the real TransportController and
+    // HostelController groups below, which already serve these URLs; the aliases
+    // that used to sit here were silently discarded as duplicates.
     Route::get('/cctv', [ModulesController::class, 'cctv'])->name('cctv.index');
     Route::get('/certificates', [ModulesController::class, 'certificates'])->name('certificates.index');
     Route::get('/id-cards', [ModulesController::class, 'idCards'])->name('id-cards.index');
@@ -630,6 +669,8 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
     Route::get('/staff', [StaffController::class, 'index'])->name('staff.index');
     Route::get('/staff/create', [StaffController::class, 'create'])->name('staff.create');
     Route::post('/staff', [StaffController::class, 'store'])->name('staff.store');
+    Route::get('/staff/{id}/edit', [StaffController::class, 'edit'])->whereNumber('id')->name('staff.edit');
+    Route::post('/staff/{id}', [StaffController::class, 'update'])->whereNumber('id')->name('staff.update');
 
     // 2. Staff Attendance
     Route::get('/staff-attendance', [StaffController::class, 'attendance'])->name('staff.attendance');
@@ -848,7 +889,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
         Route::post('/assessments', [AssessmentController::class, 'store'])->name('assessment.assessments.store');
         Route::get('/assessments/{id}', [AssessmentController::class, 'show'])->name('assessment.assessments.show');
         Route::get('/assessments/{id}/edit', [AssessmentController::class, 'edit'])->name('assessment.assessments.edit');
-        Route::match(['post', 'put'], '/assessments/{id}', [AssessmentController::class, 'update'])->name('assessment.assessments.update');
+        Route::put('/assessments/{id}', [AssessmentController::class, 'update'])->name('assessment.assessments.update');
         Route::match(['post', 'delete'], '/assessments/{id}', [AssessmentController::class, 'destroy'])->name('assessment.assessments.destroy');
 
         // Sittings / Occurrences & Mark Entry
@@ -884,7 +925,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
 
         Route::get('/{id}', [SurveyController::class, 'show'])->name('survey.show')->whereNumber('id');
         Route::get('/{id}/edit', [SurveyController::class, 'edit'])->name('survey.edit')->whereNumber('id');
-        Route::match(['post', 'put'], '/{id}', [SurveyController::class, 'update'])->name('survey.update')->whereNumber('id');
+        Route::put('/{id}', [SurveyController::class, 'update'])->name('survey.update')->whereNumber('id');
         Route::match(['post', 'delete'], '/{id}', [SurveyController::class, 'destroy'])->name('survey.destroy')->whereNumber('id');
         Route::post('/{id}/publish', [SurveyController::class, 'publish'])->name('survey.publish')->whereNumber('id');
         Route::post('/{id}/close', [SurveyController::class, 'close'])->name('survey.close')->whereNumber('id');
@@ -897,7 +938,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
     Route::prefix('feedback')->group(function () {
         Route::get('/', [SurveyController::class, 'triageIndex'])->name('feedback.index');
         Route::get('/{id}', [SurveyController::class, 'triageShow'])->name('feedback.show');
-        Route::match(['post', 'put'], '/{id}', [SurveyController::class, 'triageUpdate'])->name('feedback.update');
+        Route::put('/{id}', [SurveyController::class, 'triageUpdate'])->name('feedback.update');
         Route::match(['post', 'delete'], '/{id}', [SurveyController::class, 'triageDestroy'])->name('feedback.destroy');
     });
 

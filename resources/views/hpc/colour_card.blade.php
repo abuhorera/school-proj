@@ -27,7 +27,8 @@
 
     @php
         $gen = $card->general_info_json ?? [];
-        $att = $card->attendance_json ?? [];
+        // Counted from the register by HpcController; used to fall back to 95.8%.
+        $att = $attendance ?? [];
         $self = $card->self_assessment_json ?? [];
         $peer = $card->peer_assessment_json ?? [];
         $parent = $card->parent_feedback_json ?? [];
@@ -98,7 +99,7 @@
 
             <div class="flex items-center gap-3 shrink-0">
                 <div class="text-center px-4 py-2 rounded-xl bg-white/20 backdrop-blur-sm">
-                    <div class="text-xl font-black">{{ $att['percentage'] ?? 95.8 }}%</div>
+                    <div class="text-xl font-black">{{ ($att['percentage'] ?? null) === null ? '—' : $att['percentage'] . '%' }}</div>
                     <div class="text-[10px] uppercase font-bold tracking-wider">Attendance</div>
                 </div>
                 <div class="text-center px-4 py-2 rounded-xl bg-white/20 backdrop-blur-sm">

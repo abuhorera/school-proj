@@ -97,6 +97,12 @@
                             </td>
                             <td class="p-3.5 text-right">
                                 <div class="flex items-center justify-end space-x-1.5">
+                                    <button type="button"
+                                        onclick="openEditSectionModal({{ $sec->id }}, '{{ addslashes($sec->name) }}', {{ (int) ($sec->capacity ?? 40) }}, '{{ $sec->in_charge_teacher_id ?? '' }}', '{{ addslashes($sec->schoolClass->name ?? '') }}')"
+                                        title="Edit Section / Assign Class Teacher"
+                                        class="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded transition">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </button>
                                     <a href="{{ route('academics.timetable', ['class_id' => $sec->class_id, 'section_id' => $sec->id]) }}" title="View Timetable" class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded transition">
                                         <i class="fa-solid fa-calendar-week"></i>
                                     </a>
@@ -178,4 +184,56 @@
         </form>
     </div>
 </div>
+
+<!-- Modal: Edit Section / Assign Class Teacher -->
+<div id="editSectionModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+        <div class="p-4 bg-slate-900 text-white flex items-center justify-between">
+            <h4 class="text-sm font-bold flex items-center space-x-2">
+                <i class="fa-solid fa-chalkboard-user text-emerald-400"></i>
+                <span id="editSectionModalTitle">Edit Section</span>
+            </h4>
+            <button onclick="document.getElementById('editSectionModal').classList.add('hidden')" class="text-slate-400 hover:text-white">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form id="editSectionForm" method="POST" action="" class="p-5 space-y-4">
+            @csrf
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Section Name <span class="text-rose-500">*</span></label>
+                    <input type="text" name="name" id="editSectionName" required class="w-full text-xs rounded-lg border border-slate-300 p-2.5 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Max Capacity</label>
+                    <input type="number" name="capacity" id="editSectionCapacity" min="1" class="w-full text-xs rounded-lg border border-slate-300 p-2.5 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Class Teacher (Section In-Charge)</label>
+                <select name="in_charge_teacher_id" id="editSectionTeacher" class="w-full text-xs rounded-lg border border-slate-300 p-2.5 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                    <option value="">-- Not Assigned --</option>
+                    @foreach($staff as $st)
+                        <option value="{{ $st->id }}">{{ $st->first_name }} {{ $st->last_name }} ({{ $st->designation ?? 'Faculty' }})</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="document.getElementById('editSectionModal').classList.add('hidden')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">Cancel</button>
+                <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openEditSectionModal(id, name, capacity, teacherId, className) {
+    document.getElementById('editSectionForm').action = "{{ url('/school/sections') }}/" + id + "/update";
+    document.getElementById('editSectionModalTitle').textContent = 'Edit ' + (className ? className + ' - ' : '') + 'Section ' + name;
+    document.getElementById('editSectionName').value = name;
+    document.getElementById('editSectionCapacity').value = capacity;
+    document.getElementById('editSectionTeacher').value = teacherId;
+    document.getElementById('editSectionModal').classList.remove('hidden');
+}
+</script>
 @endsection

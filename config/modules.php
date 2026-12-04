@@ -17,7 +17,9 @@
 |   controllers  — "Controller@method" patterns (same syntax as permissions.php)
 |   routes       — route-name patterns, used for closure / aliased routes
 |   actions      — which of view/create/edit/delete are meaningful here
-|   teacher_default — granted to a teacher when nothing has been configured
+|   teacher_default — granted to a teacher when nothing has been configured.
+|                      true/false switches every action at once; an array names
+|                      the actions, e.g. ['view'] for read-only access
 |
 | A request is matched against `controllers` first and `routes` second; the
 | first module that matches wins, so order is significant.
@@ -137,7 +139,8 @@ return [
             'controllers' => ['SchoolWebsiteController@*'],
             'routes' => ['website.*', 'page.*'],
             'actions' => $crud,
-            'teacher_default' => false,
+            // Teachers may read the public-site content; only admins change it.
+            'teacher_default' => ['view'],
         ],
 
         'front_office' => [
@@ -226,6 +229,17 @@ return [
             'controllers' => ['LessonPlannerController@*'],
             'routes' => ['lesson-plans.*', 'lessons.*', 'plan.*'],
             'uris' => ['/school/lesson-plans', '/school/lesson-plans/*'],
+            'actions' => $crud,
+            'teacher_default' => true,
+        ],
+
+        'daily_reports' => [
+            'label' => 'Daily Teacher Reports',
+            'group' => 'management',
+            'icon' => 'fa-book-open',
+            'summary' => 'Period-wise daily teaching log, topics covered, homework and admin review.',
+            'controllers' => ['DailyReportController@*'],
+            'routes' => ['daily-reports.*'],
             'actions' => $crud,
             'teacher_default' => true,
         ],
@@ -518,7 +532,7 @@ return [
             'group' => 'modules',
             'icon' => 'fa-utensils',
             'summary' => 'Outlets, products, POS, wallets, shifts and settlements.',
-            'controllers' => ['CanteenController@*', 'ModulesController@canteen'],
+            'controllers' => ['CanteenController@*'],
             'routes' => [
                 'canteen.*', 'pos.*', 'wallets.*', 'shifts.*', 'outlets.*',
                 'counters.*', 'settlements.*', 'leavers.*', 'refunds.*',
@@ -570,6 +584,7 @@ return [
                 'hpc' => ['view', 'create', 'edit'],
                 'study_center' => '*',
                 'lesson_planner' => '*',
+                'daily_reports' => ['view', 'create', 'edit'],
                 'qr_attendance' => ['view', 'create', 'edit'],
                 'ptm' => ['view', 'create', 'edit'],
                 'live_classes' => '*',
@@ -589,6 +604,7 @@ return [
                 'assessment' => ['view', 'create', 'edit'],
                 'study_center' => '*',
                 'lesson_planner' => '*',
+                'daily_reports' => ['view', 'create', 'edit'],
                 'live_classes' => '*',
                 'help_center' => ['view', 'create'],
                 'apps_center' => ['view'],
@@ -623,6 +639,7 @@ return [
                 'cbc' => '*',
                 'hpc' => '*',
                 'lesson_planner' => '*',
+                'daily_reports' => '*',
                 'study_center' => '*',
                 'online_exams' => '*',
                 'ptm' => '*',
@@ -647,6 +664,7 @@ return [
                 'cbc' => ['view'],
                 'study_center' => ['view'],
                 'lesson_planner' => ['view'],
+                'daily_reports' => ['view'],
                 'apps_center' => ['view'],
             ],
         ],

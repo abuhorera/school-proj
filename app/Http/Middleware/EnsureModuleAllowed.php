@@ -20,13 +20,20 @@ class EnsureModuleAllowed
     public function handle(Request $request, Closure $next)
     {
         $user = $request->user();
+        $route = $request->route();
+        $module = Modules::moduleForRoute($route);
+
+        if ($user && $user->isPortalUser()) {
+            if ($module === null) {
+                return $next($request);
+            }
+
+            abort(403, 'Students and Parents can only access their own portal screens.');
+        }
 
         if (!$user || !ModuleAccess::isManaged($user)) {
             return $next($request);
         }
-
-        $route = $request->route();
-        $module = Modules::moduleForRoute($route);
 
         if ($module === null) {
             return $next($request);

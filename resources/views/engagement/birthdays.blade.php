@@ -181,8 +181,10 @@
                 <tbody>
                     @forelse($dispatches as $disp)
                         <tr>
+                            {{-- A queued card has no dispatched_at. It used to read
+                                 "Just now", which looked like a send that had happened. --}}
                             <td class="text-nowrap small text-muted">
-                                {{ $disp->dispatched_at ? $disp->dispatched_at->format('d M, H:i') : 'Just now' }}
+                                {{ $disp->dispatched_at ? $disp->dispatched_at->format('d M, H:i') : '—' }}
                             </td>
                             <td>
                                 @if($disp->type === 'Birthday')
@@ -202,9 +204,15 @@
                                 @endforeach
                             </td>
                             <td>
-                                <span class="tpl-chip is-emerald">
-                                    <i class="fas fa-check mr-1" style="font-size: 0.65rem;"></i> {{ $disp->status }}
-                                </span>
+                                @if($disp->status === 'Queued')
+                                    <span class="tpl-chip is-amber" title="Not sent: no messaging gateway is connected">
+                                        <i class="fas fa-clock mr-1" style="font-size: 0.65rem;"></i> Queued
+                                    </span>
+                                @else
+                                    <span class="tpl-chip is-emerald">
+                                        <i class="fas fa-check mr-1" style="font-size: 0.65rem;"></i> {{ $disp->status }}
+                                    </span>
+                                @endif
                             </td>
                         </tr>
                     @empty

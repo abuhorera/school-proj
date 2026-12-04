@@ -77,13 +77,18 @@
             .hdr-name { max-width: 6.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         }
         @media (prefers-reduced-motion: reduce) { #main-sidebar { transition: none; } }
+        @media print {
+            header, #main-sidebar, #sidebar-backdrop, .no-print { display: none !important; }
+            html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+            #app-shell-wrap, #app-main { display: block !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; background: #fff !important; }
+        }
     </style>
     @stack('styles')
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased flex flex-col min-h-screen">
 
     <!-- Top Navigation Bar -->
-    <header class="bg-slate-900 border-b border-slate-800 text-white sticky top-0 z-50">
+    <header class="no-print bg-slate-900 border-b border-slate-800 text-white sticky top-0 z-50">
         <div class="px-4 py-2.5 flex items-center justify-between">
             <!-- Left Branding & Toggle -->
             <div class="flex items-center space-x-3">
@@ -113,11 +118,13 @@
                     <span class="font-medium">2026-27</span>
                 </div>
 
+                @if(!auth()->user()?->isPortalUser())
                 <!-- Management Hub Pill -->
                 <a href="{{ route('management.index') }}" class="hidden md:flex items-center space-x-1.5 bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 px-2.5 py-1.5 rounded-md border border-indigo-500/40 transition">
                     <i class="fa-solid fa-layer-group text-xs text-indigo-400"></i>
                     <span class="font-semibold text-xs">Management Hub</span>
                 </a>
+                @endif
 
                 <!-- Quick Add Action Button -->
                 <div class="relative group">
@@ -202,9 +209,9 @@
     </header>
 
     <div id="sidebar-backdrop" onclick="toggleSidebarCollapse()" aria-hidden="true"></div>
-    <div class="flex flex-1 overflow-hidden">
+    <div id="app-shell-wrap" class="flex flex-1 overflow-hidden">
         <!-- Sidebar Navigation (Dark Navy) with TRUE ACCORDION TREEVIEWS (ALL 21 MANAGEMENT MODULES) -->
-        <aside id="main-sidebar" class="w-64 bg-slate-900 text-slate-300 border-r border-slate-800 flex flex-col shrink-0 overflow-y-auto custom-scroll">
+        <aside id="main-sidebar" class="no-print w-64 bg-slate-900 text-slate-300 border-r border-slate-800 flex flex-col shrink-0 overflow-y-auto custom-scroll">
             
             <!-- Live Sidebar Search Bar -->
             <div class="p-2.5 border-b border-slate-800/80 sticky top-0 bg-slate-900 z-10">
@@ -222,6 +229,12 @@
                     <span>Dashboard</span>
                 </a>
 
+                @if(auth()->user()?->isPortalUser())
+                    <a href="{{ route('portal.progress-reports.index') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.progress-reports.*') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-file-invoice w-4 text-center"></i>
+                        <span>Progress Reports</span>
+                    </a>
+                @else
                 <!-- ======================================================== -->
                 <!-- 🔥 COMPLETE MANAGEMENT ACCORDION (21 MODULES EXACT MATCH)-->
                 <!-- ======================================================== -->
@@ -443,17 +456,25 @@
                     </a>
                     <ul id="menu-exams" class="mt-1 space-y-0.5 pl-6 border-l border-slate-800 ml-5 {{ $isExamsActive ? '' : 'hidden' }}">
                         <li><a href="{{ route('exams.dashboard') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('exams.dashboard') ? 'active-sublink' : '' }}">Exam Dashboard</a></li>
+                        @if(!auth()->user()?->isTeacher())
                         <li><a href="{{ route('exams.index') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ (request()->routeIs('exams.index') || request()->routeIs('exams.create')) ? 'active-sublink' : '' }}">Manage Offline Exams</a></li>
                         <li><a href="{{ route('exams.types') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('exams.types') ? 'active-sublink' : '' }}">Exam Types</a></li>
                         <li><a href="{{ route('exams.schedule') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('exams.schedule') ? 'active-sublink' : '' }}">Schedule & Marks Setup</a></li>
+                        @endif
                         <li><a href="{{ route('exams.marks.entry') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-purple-400 font-bold hover:text-purple-300 hover:bg-slate-800 {{ (request()->routeIs('exams.marks.entry') || request()->routeIs('exams.enter-marks')) ? 'active-sublink' : '' }}">⚡ Enter Marks</a></li>
                         <li><a href="{{ route('exams.cocurricular') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('exams.cocurricular') ? 'active-sublink' : '' }}">Cocurricular Grades</a></li>
+                        @if(!auth()->user()?->isTeacher())
                         <li><a href="{{ route('exams.grades') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('exams.grades') ? 'active-sublink' : '' }}">Manage Grades</a></li>
+                        @endif
                         <li><a href="{{ route('exams.marksheet.index') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-indigo-400 font-semibold hover:text-indigo-300 hover:bg-slate-800 {{ request()->routeIs('exams.marksheet.index') ? 'active-sublink' : '' }}">Generate Marksheet</a></li>
+                        <li><a href="{{ route('exams.broadsheet') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ (request()->routeIs('exams.broadsheet') || request()->routeIs('exams.tabulation')) ? 'active-sublink' : '' }}">Tabulation Sheet</a></li>
                         <li><a href="{{ route('exams.marksheet.upload') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('exams.marksheet.upload') ? 'active-sublink' : '' }}">Upload Marksheet</a></li>
                         <li><a href="{{ route('exams.marksheet.upload-list') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('exams.marksheet.upload-list') ? 'active-sublink' : '' }}">Manage Uploads</a></li>
                         <li><a href="{{ route('exams.marksheet.remarks') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('exams.marksheet.remarks') ? 'active-sublink' : '' }}">Teacher Remarks</a></li>
                         <li><a href="{{ route('exams.admit-cards') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-amber-400 font-bold hover:text-amber-300 hover:bg-slate-800 {{ request()->routeIs('exams.admit-cards') ? 'active-sublink' : '' }}">Admit Cards (Hall Tickets)</a></li>
+                        @if(!auth()->user()?->isTeacher())
+                        <li><a href="{{ route('exams.settings') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('exams.settings') ? 'active-sublink' : '' }}">Report Card Settings</a></li>
+                        @endif
                     </ul>
                 </div>
                 @endmodule
@@ -580,6 +601,15 @@
                         <li><a href="{{ route('lesson-plans.settings') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('lesson-plans.settings*') ? 'active-sublink' : '' }}">Lesson Planner Settings</a></li>
                     </ul>
                 </div>
+                @endmodule
+
+                <!-- 13b. Daily Teacher Reports -->
+                @module('daily_reports')
+                @php $isDailyReportActive = request()->routeIs('daily-reports.*'); @endphp
+                <a href="{{ route('daily-reports.index') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ $isDailyReportActive ? 'bg-emerald-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                    <i class="fa-solid fa-book-open w-4 text-center {{ $isDailyReportActive ? '' : 'text-emerald-400' }}"></i>
+                    <span>Daily Teacher Reports</span>
+                </a>
                 @endmodule
 
                 <!-- 14. OSM Module (6 Sub-items) -->
@@ -1189,6 +1219,7 @@
                         No modules have been opened for your account yet. Ask a school admin to grant you access.
                     </div>
                 @endif
+                @endif
             </nav>
 
             <!-- Bottom System Status -->
@@ -1208,7 +1239,7 @@
         </aside>
 
         <!-- Main Content Area -->
-        <main class="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-100 custom-scroll">
+        <main id="app-main" class="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-100 custom-scroll">
             {{-- Pages that show their own success message declare @section('flash_success_handled', '1') --}}
             @if(session('success') && !View::hasSection('flash_success_handled'))
                 <div class="mb-4 bg-emerald-50 border-l-4 border-emerald-500 p-3.5 rounded-r shadow-sm flex items-center justify-between">

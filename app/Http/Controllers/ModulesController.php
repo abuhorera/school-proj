@@ -1483,23 +1483,11 @@ class ModulesController extends Controller
     }
 
     // =========================================================================
-    // 17. CANTEEN & DIGITAL CAMPUS WALLET
+    // 17. CANTEEN & DIGITAL CAMPUS WALLET — retired
     // =========================================================================
-    public function canteen(Request $request)
-    {
-        $school = School::first();
-        $tab = $request->query('tab', 'dashboard');
-        $products = DB::table('canteen_products')->get();
-        $wallets = DB::table('canteen_wallets')->get();
-        $transactions = DB::table('canteen_transactions')
-            ->join('canteen_wallets', 'canteen_transactions.wallet_id', '=', 'canteen_wallets.id')
-            ->select('canteen_transactions.*', 'canteen_wallets.user_name')
-            ->latest('canteen_transactions.created_at')
-            ->take(15)
-            ->get();
-
-        return view('modules.canteen', compact('school', 'tab', 'products', 'wallets', 'transactions'));
-    }
+    // The facade POS that lived here (and resources/views/modules/canteen.blade.php)
+    // was removed: /school/canteen and /school/modules/canteen both reach the real
+    // CanteenController, which has a working till, wallets, stock and refunds.
 
     // =========================================================================
     // 18. ONLINE COURSES LMS

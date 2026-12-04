@@ -50,7 +50,10 @@
     <div class="max-w-4xl mx-auto bg-white border border-slate-300 p-8 sm:p-12 shadow-md rounded-xl print:border-none print:shadow-none print:p-0">
         @php
             $gen = $card->general_info_json ?? [];
-            $att = $card->attendance_json ?? [];
+            // Counted from the register by HpcController. These used to fall back to
+            // 95.8% (230/240 days) on a printed progress card.
+            $att = $attendance ?? [];
+            $attMonths = $att['months'] ?? [];
             $self = $card->self_assessment_json ?? [];
             $peer = $card->peer_assessment_json ?? [];
             $parent = $card->parent_feedback_json ?? [];
@@ -131,7 +134,11 @@
                 </div>
                 <div class="p-2.5">
                     <span class="text-slate-500 block text-[10px]">Attendance %</span>
-                    <strong class="text-emerald-700 font-black">{{ $att['percentage'] ?? 95.8 }}% ({{ $att['total_present'] ?? 230 }}/{{ $att['total_working'] ?? 240 }} days)</strong>
+                    @if (($att['percentage'] ?? null) === null)
+                        <strong class="text-slate-500 font-black" title="No attendance has been marked for this student in this session">— <span class="font-normal text-[10px]">(not marked)</span></strong>
+                    @else
+                        <strong class="text-emerald-700 font-black">{{ $att['percentage'] }}% ({{ $att['total_present'] }}/{{ $att['total_working'] }} days)</strong>
+                    @endif
                 </div>
             </div>
         </div>
@@ -155,9 +162,9 @@
                     <tr>
                         <td class="p-1.5 border-r border-slate-200 text-left font-medium">Attended</td>
                         @foreach(['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'] as $m)
-                            <td class="p-1.5 border-r border-slate-200">{{ $att[$m]['present'] ?? 20 }}</td>
+                            <td class="p-1.5 border-r border-slate-200">{{ $attMonths[$m]['present'] ?? '—' }}</td>
                         @endforeach
-                        <td class="p-1.5 font-bold text-slate-900">{{ $att['total_present'] ?? 230 }}</td>
+                        <td class="p-1.5 font-bold text-slate-900">{{ $att['total_present'] ?? '—' }}</td>
                     </tr>
                 </tbody>
             </table>
