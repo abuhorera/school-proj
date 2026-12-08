@@ -373,9 +373,18 @@
         });
     })();
 
+    function escHtml(val) {
+        return String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
     // --- Quick Sibling Concession Shortcut ---
     function quickApplySiblingConcession(discountId) {
-        var firstGroupBtn = document.querySelector('.btn-apply-discount');
+        var firstGroupBtn = document.querySelector('.apply-discount-btn');
         if (firstGroupBtn) {
             firstGroupBtn.click();
         } else {
@@ -402,14 +411,24 @@
         if (tendered) tendered.value = '';
         var keepCredit = document.getElementById('collect_change_credit');
         if (keepCredit) keepCredit.checked = true;
+        var fineReason = document.getElementById('collect_fine_reason');
+        if (fineReason) fineReason.value = '';
+        var fineNote = document.getElementById('collect_fine_note');
+        if (fineNote) fineNote.value = '';
+        var splitToggle = document.getElementById('enableSplitTender');
+        if (splitToggle && splitToggle.checked) {
+            splitToggle.checked = false;
+            if (typeof toggleSplitTender === 'function') toggleSplitTender();
+        }
+        document.querySelectorAll('.split-tender-input').forEach(function(inp) { inp.value = ''; });
 
         if (checked.length > 0) {
             tbody.innerHTML = '';
             checked.forEach(function(cb, index) {
-                var feeName = cb.getAttribute('data-fee-name') || 'Fee Item';
+                var feeName = escHtml(cb.getAttribute('data-fee-name') || 'Fee Item');
                 var dueAmt = parseFloat(cb.getAttribute('data-due-amount') || 0);
                 var fineAmt = parseFloat(cb.getAttribute('data-fine') || 0);
-                var allocId = cb.getAttribute('data-item-id');
+                var allocId = escHtml(cb.getAttribute('data-item-id'));
 
                 var tr = document.createElement('tr');
                 tr.setAttribute('data-base-due', dueAmt.toFixed(2));
@@ -555,16 +574,19 @@
     }
 
     // --- Modal Openers ---
-    function openDiscountModal(groupName, feeId) {
+    function openDiscountModal(groupName, feeId, groupIdx) {
         document.getElementById('discount_fee_group_name').innerText = groupName;
         document.getElementById('discount_student_fee_id').value = feeId;
-        var checked = document.querySelectorAll('.fee-item-checkbox:checked');
+        var selector = (typeof groupIdx !== 'undefined' && groupIdx !== null)
+            ? '.fee-item-checkbox.group-item-' + groupIdx + ':checked'
+            : '.fee-item-checkbox:checked';
+        var checked = document.querySelectorAll(selector);
         var container = document.getElementById('discount_selected_items_container');
         var info = document.getElementById('discount_scope_info');
         container.innerHTML = '';
         if (checked.length > 0) {
             checked.forEach(function(cb) {
-                container.innerHTML += `<input type="hidden" name="item_ids[]" value="${cb.getAttribute('data-item-id')}">`;
+                container.innerHTML += `<input type="hidden" name="item_ids[]" value="${escHtml(cb.getAttribute('data-item-id'))}">`;
             });
             info.innerHTML = `<i class="fas fa-check-circle mr-1"></i> Applying discount to <strong>${checked.length}</strong> selected item(s).`;
         } else {

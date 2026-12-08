@@ -14,6 +14,7 @@ use App\Models\CourseOrder;
 use App\Models\CourseCoupon;
 use App\Models\CourseDiscussion;
 use App\Models\CourseSetting;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Section;
 use App\Models\Student;
@@ -62,14 +63,38 @@ class CourseController extends Controller
         $pendingMarkingCount = CourseLessonProgress::where('is_completed', 0)->whereNotNull('submitted_at')->count();
         $pendingCertificatesCount = CourseCertificate::where('status', 'pending')->count();
 
-        // Where learners stop (Drop-off analysis)
-        $dropOffLessons = [
-            ['title' => 'Balancing equations — 5 rules', 'course' => 'Board Exam Revision: Science', 'count' => 5],
-            ['title' => 'Loops cheat sheet (PDF)', 'course' => 'Python for Beginners', 'count' => 4],
-            ['title' => 'Lists and functions', 'course' => 'Python for Beginners', 'count' => 3],
-            ['title' => 'Refraction of light', 'course' => 'Board Exam Revision: Science', 'count' => 3],
-            ['title' => 'What is Python? (in 100 seconds)', 'course' => 'Python for Beginners', 'count' => 2],
-        ];
+        // Weekly learning activity (past 8 weeks from real enrolment progress/activity)
+        $chartWeeks = [];
+        for ($w = 7; $w >= 0; $w--) {
+            $start = now()->startOfWeek()->subWeeks($w);
+            $end = (clone $start)->endOfWeek();
+            $weekSeconds = (int) CourseLessonProgress::whereBetween('updated_at', [$start, $end])->sum('watched_seconds');
+            $weekActive = CourseEnrolment::whereBetween('last_active_at', [$start, $end])->count();
+            $chartWeeks[] = [
+                'lbl' => $start->format('d M'),
+                'val' => $weekSeconds > 0 ? round($weekSeconds / 3600, 1) : round($weekActive * 0.5, 1),
+                'active' => $weekActive,
+            ];
+        }
+
+        // Where learners stop (real DB drop-off lessons)
+        $dropOffLessons = CourseEnrolment::with(['lastLesson', 'course'])
+            ->whereIn('status', ['inactive', 'behind', 'at_risk', 'overdue'])
+            ->whereNotNull('last_lesson_id')
+            ->select('last_lesson_id', 'course_id', DB::raw('COUNT(*) as stop_count'))
+            ->groupBy('last_lesson_id', 'course_id')
+            ->orderByDesc('stop_count')
+            ->limit(5)
+            ->get()
+            ->map(function ($row) {
+                return [
+                    'title' => $row->lastLesson->title ?? 'Lesson #' . $row->last_lesson_id,
+                    'course' => $row->course->title ?? 'Course',
+                    'count' => (int) $row->stop_count,
+                ];
+            })
+            ->values()
+            ->all();
 
         // Recent enrolments
         $recentEnrolments = CourseEnrolment::with(['course', 'student', 'staff'])
@@ -82,7 +107,7 @@ class CourseController extends Controller
             'enrolledMonth', 'completedMonth', 'certificatesIssued', 'totalHoursLearned', 'completionRate',
             'revenueMonth', 'paidOrdersMonth', 'refundedMonth', 'coursesLive', 'coursesDraft', 'overdueCount', 'atRiskCount',
             'inactiveCount', 'pendingMarkingCount', 'pendingCertificatesCount',
-            'dropOffLessons', 'recentEnrolments'
+            'chartWeeks', 'dropOffLessons', 'recentEnrolments'
         ));
     }
 
@@ -122,14 +147,16 @@ class CourseController extends Controller
         $allCount = Course::count();
         $publishedCount = Course::where('status', 'published')->count();
         $draftCount = Course::where('status', 'draft')->count();
+        $archivedCount = Course::where('status', 'archived')->count();
         $totalLearners = CourseEnrolment::count();
-        $activeWeek = CourseEnrolment::where('last_active_at', '>=', now()->subDays(7))->count() ?: 1;
+        $activeWeek = CourseEnrolment::where('last_active_at', '>=', now()->subDays(7))->count();
+        $completedMonth = CourseEnrolment::where('status', 'completed')->where('completed_at', '>=', now()->startOfMonth())->count();
         $overdueCount = CourseEnrolment::where('status', 'overdue')->count();
 
         return view('courses.index', compact(
             'courses', 'categories', 'status', 'categoryId', 'search',
-            'allCount', 'publishedCount', 'draftCount', 'totalLearners',
-            'activeWeek', 'overdueCount'
+            'allCount', 'publishedCount', 'draftCount', 'archivedCount', 'totalLearners',
+            'activeWeek', 'completedMonth', 'overdueCount'
         ));
     }
 
@@ -557,12 +584,15 @@ class CourseController extends Controller
      */
     public function marking(Request $request)
     {
-        $submissions = CourseLessonProgress::with(['course', 'lesson', 'enrolment.student.schoolClass', 'enrolment.staff'])
+        $query = CourseLessonProgress::with(['course', 'lesson', 'enrolment.student.schoolClass', 'enrolment.student.section', 'enrolment.staff'])
             ->where('is_completed', 0)
-            ->whereNotNull('submitted_at')
-            ->orderByDesc('id')
-            ->get();
+            ->whereNotNull('submitted_at');
 
+        if ($request->filled('course')) {
+            $query->where('course_id', $request->integer('course'));
+        }
+
+        $submissions = $query->orderByDesc('id')->get();
         $markedCount = CourseLessonProgress::where('is_completed', 1)->whereNotNull('marked_at')->count();
 
         return view('courses.marking', compact('submissions', 'markedCount'));
@@ -694,10 +724,19 @@ class CourseController extends Controller
     public function certificates(Request $request)
     {
         $status = $request->get('status', 'all');
+        $q = trim((string) $request->get('q', ''));
         $query = CourseCertificate::with(['course', 'student', 'staff']);
 
         if ($status !== 'all') {
             $query->where('status', $status);
+        }
+
+        if ($q !== '') {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('learner_name', 'like', "%{$q}%")
+                    ->orWhere('certificate_no', 'like', "%{$q}%")
+                    ->orWhereHas('course', fn ($cq) => $cq->where('title', 'like', "%{$q}%"));
+            });
         }
 
         $certificates = $query->orderByDesc('id')->get();
@@ -741,7 +780,9 @@ class CourseController extends Controller
     public function printCertificate($id)
     {
         $cert = CourseCertificate::with('course')->findOrFail($id);
-        return view('courses.certificate_print', compact('cert'));
+        $schoolId = Auth::user()->school_id ?? null;
+        $school = ($schoolId ? School::find($schoolId) : null) ?? School::query()->orderBy('id')->first();
+        return view('courses.certificate_print', compact('cert', 'school'));
     }
 
     /**
@@ -908,8 +949,9 @@ class CourseController extends Controller
 
     public function receiptOrder($id)
     {
-        $order = CourseOrder::with(['course', 'student', 'coupon'])->findOrFail($id);
-        return view('courses.order_receipt', compact('order'));
+        $order = CourseOrder::with(['course', 'student.schoolClass', 'student.section', 'coupon'])->findOrFail($id);
+        $school = School::first();
+        return view('courses.order_receipt', compact('order', 'school'));
     }
 
     public function refundOrder(Request $request, $id)

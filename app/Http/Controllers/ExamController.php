@@ -27,7 +27,11 @@ use App\Services\TeacherExamScope;
 use Carbon\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use App\Services\Ai\AiUsageTracker;
+use App\Services\Ai\GeminiClient;
+use App\Services\Ai\PiiSanitizer;
 
 class ExamController extends Controller
 {
@@ -2285,6 +2289,161 @@ class ExamController extends Controller
         }
 
         return redirect()->back()->with('success', 'Class teacher remarks, attendance and promotion status recorded successfully!');
+    }
+
+    /**
+     * Draft anonymized, data-grounded report card remarks using Gemini 3.5 Flash-Lite.
+     *
+     * Student names, admission numbers, emails, and phones are NEVER sent externally.
+     */
+    public function aiDraftRemarks(Request $request, TeacherExamScope $teacherScope)
+    {
+        $validated = $request->validate([
+            'exam_id' => 'required|integer|exists:exams,id',
+            'class_id' => 'required|integer|exists:classes,id',
+            'section_id' => 'nullable|integer',
+            'student_ids' => 'required|array|min:1|max:50',
+            'student_ids.*' => 'integer',
+            'tone' => 'nullable|string|in:constructive,encouraging,concise',
+        ]);
+
+        $user = $request->user();
+        if ($teacherScope->isScoped($user) && !$teacherScope->canManageAsClassTeacher($user, (int) $validated['class_id'], $validated['section_id'] ? (int) $validated['section_id'] : null)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only the assigned Class Teacher can draft remarks for this class/section.',
+            ], 403);
+        }
+
+        $gemini = app(GeminiClient::class);
+        if (!$gemini->isAvailable()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gemini AI is not enabled yet. Configure it in Admin Panel > Settings > AI Settings.',
+            ], 503);
+        }
+
+        $tracker = app(AiUsageTracker::class);
+        if (!$tracker->hasRemainingQuota($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Daily AI token limit reached for your account.',
+            ], 429);
+        }
+
+        $exam = Exam::findOrFail($validated['exam_id']);
+        $studentIds = array_values(array_unique(array_map('intval', $validated['student_ids'])));
+
+        $marksByStudent = ExamMark::with('schedule.subject')
+            ->whereIn('student_id', $studentIds)
+            ->whereHas('schedule', fn ($q) => $q->where('exam_id', $exam->id))
+            ->get()
+            ->groupBy('student_id');
+
+        $existingRemarks = StudentExamRemark::where('exam_id', $exam->id)
+            ->whereIn('student_id', $studentIds)
+            ->get()
+            ->keyBy('student_id');
+
+        $aliasMap = [];
+        $anonymizedProfiles = [];
+        foreach ($studentIds as $idx => $sid) {
+            $alias = 'Student #' . ($idx + 1);
+            $aliasMap[$alias] = $sid;
+
+            $marks = $marksByStudent->get($sid, collect());
+            $rem = $existingRemarks->get($sid);
+
+            $scored = 0.0;
+            $maxTotal = 0.0;
+            $subjects = [];
+            foreach ($marks as $m) {
+                $max = (float) ($m->schedule?->max_marks ?? 100);
+                $obt = (float) ($m->marks_obtained ?? 0);
+                $scored += $obt;
+                $maxTotal += $max;
+                $subjects[] = [
+                    'subject' => $m->schedule?->subject?->name ?? 'Subject',
+                    'marks' => $m->is_absent ? 'Absent' : "{$obt}/{$max}",
+                    'grade' => $m->grade,
+                ];
+            }
+
+            $overallPct = $maxTotal > 0 ? round(($scored / $maxTotal) * 100, 1) : null;
+
+            $anonymizedProfiles[] = [
+                'alias' => $alias,
+                'overall_percentage' => $overallPct,
+                'attendance_percentage' => $rem?->attendance_percentage,
+                'conduct' => $rem?->conduct,
+                'subjects' => $subjects,
+            ];
+        }
+
+        $tone = $validated['tone'] ?? 'constructive';
+        $prompt = implode("\n", [
+            "Exam: {$exam->name}",
+            "Tone: {$tone}",
+            'Write a concise 1-2 sentence report card remark for each anonymized student profile below.',
+            'Do NOT use placeholder names like [Name] or personal pronouns assuming gender unless neutral ("Shows steady progress...", "Demonstrates strong analytical skills...").',
+            'If marks/subjects are empty for a profile, base the remark strictly on recorded attendance/conduct or write a balanced general academic encouragement without inventing scores.',
+            'Profiles JSON: ' . json_encode($anonymizedProfiles),
+        ]);
+
+        $schema = [
+            'type' => 'OBJECT',
+            'properties' => [
+                'remarks' => [
+                    'type' => 'ARRAY',
+                    'items' => [
+                        'type' => 'OBJECT',
+                        'properties' => [
+                            'alias' => ['type' => 'STRING'],
+                            'remark' => ['type' => 'STRING'],
+                        ],
+                        'required' => ['alias', 'remark'],
+                    ],
+                ],
+            ],
+            'required' => ['remarks'],
+        ];
+
+        $startedAt = microtime(true);
+        try {
+            $result = $gemini->generateJson($prompt, $schema, [
+                'system_instruction' => 'You are an experienced school class teacher writing official CBSE report card remarks. Return only valid JSON.',
+                'thinking_level' => 'LOW',
+                'max_output_tokens' => 1500,
+            ]);
+
+            $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+            $tracker->record($user, 'exams', 'ai_remark_drafter', $result['model'], $result['usage'], $latencyMs, 'success');
+
+            $drafts = [];
+            foreach ((array) ($result['data']['remarks'] ?? []) as $item) {
+                $alias = trim((string) ($item['alias'] ?? ''));
+                $text = trim((string) ($item['remark'] ?? ''));
+                if ($text !== '' && isset($aliasMap[$alias])) {
+                    $drafts[(string) $aliasMap[$alias]] = $text;
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'model' => $result['model'],
+                'drafts' => $drafts,
+                'usage' => $tracker->summaryFor($user),
+            ]);
+        } catch (\Throwable $e) {
+            $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+            $tracker->record($user, 'exams', 'ai_remark_drafter', $gemini->model(), [], $latencyMs, 'error', $e->getMessage());
+            Log::warning('Exam AI remark drafter failed', ['error' => $e->getMessage()]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not draft remarks right now. Please try again.',
+            ], 502);
+        }
     }
 
     /**

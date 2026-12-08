@@ -24,6 +24,7 @@ return [
         App\Models\CourseOrder::class => 'Course order',
         App\Models\CourseCoupon::class => 'Course coupon',
         App\Models\InventorySale::class => 'Inventory sale',
+        App\Models\SystemSetting::class => 'System setting',
         App\Models\User::class => 'User',
     ],
 

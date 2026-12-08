@@ -3,191 +3,273 @@
 @section('title', 'Alumni — Guide')
 
 @section('content')
-<style>
-    .fx-hero { background: linear-gradient(135deg, #0b1a3d 0%, #1e3a8a 100%); color: #fff; border-radius: 14px; padding: 32px 36px; margin-bottom: 24px; position: relative; overflow: hidden; box-shadow: 0 8px 30px rgba(11, 26, 61, 0.15); }
-    .fx-badge { display: inline-flex; align-items: center; background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; padding: 4px 14px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 14px; color: #ff8c00; }
-    .fx-hero-title { font-size: 2rem; font-weight: 800; font-family: 'Plus Jakarta Sans', sans-serif; line-height: 1.25; margin-bottom: 12px; }
-    .fx-hero-title span { color: #ff8c00; }
-    .fx-hero-sub { font-size: 15px; color: #cbd5e1; line-height: 1.6; max-width: 820px; margin-bottom: 24px; }
-    .fx-stats { display: flex; gap: 24px; flex-wrap: wrap; border-top: 1px solid rgba(255, 255, 255, 0.15); padding-top: 20px; }
-    .fx-stat { display: flex; flex-direction: column; min-width: 140px; }
-    .fx-stat b { font-size: 1.35rem; font-weight: 800; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; }
-    .fx-stat span { font-size: 12px; color: #94a3b8; }
-
-    .fx-card { background: #fff; border-radius: 12px; border: 1px solid var(--al-border); box-shadow: 0 4px 20px rgba(0, 0, 0, .04); margin-bottom: 24px; }
-    .fx-card-head { padding: 16px 22px; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; color: var(--al-navy); font-size: 1.1rem; border-bottom: 1px solid var(--tpl-border); display: flex; align-items: center; gap: 8px; }
-    .fx-card-body { padding: 22px; }
-    .fx-sub-note { font-size: 12px; color: var(--al-muted); font-weight: 500; }
-
-    /* Flowchart */
-    .fx-flow { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .fx-fstep { flex: 1; min-width: 160px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 14px; text-align: center; }
-    .fx-fstep .ic { font-size: 26px; color: var(--al-navy); margin-bottom: 8px; }
-    .fx-fstep .t { font-weight: 700; font-size: 14px; color: var(--al-navy); margin-bottom: 4px; }
-    .fx-fstep .d { font-size: 12px; color: var(--al-muted); line-height: 1.4; }
-    .fx-farr { color: #94a3b8; font-size: 18px; }
-    @media (max-width: 767.98px) { .fx-farr { display: none; } }
-
-    /* Grid */
-    .fx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-    .fx-tile { display: flex; gap: 14px; padding: 16px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; }
-    .fx-tile .ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 16px; flex: none; }
-    .fx-tile.fx-t-indigo .ic { background: #ede9fe; color: #6366f1; }
-    .fx-tile.fx-t-emerald .ic { background: #dcfce7; color: #16a34a; }
-    .fx-tile.fx-t-sky .ic { background: #e0f2fe; color: #0284c7; }
-    .fx-tile.fx-t-amber .ic { background: #fef3c7; color: #d97706; }
-    .fx-tile.fx-t-violet .ic { background: #f3e8ff; color: #9333ea; }
-    .fx-tile.fx-t-rose .ic { background: #ffe4e6; color: #e11d48; }
-    .fx-tile.fx-t-slate .ic { background: #f1f5f9; color: #475569; }
-    .fx-tile .tx { font-size: 13px; color: var(--tpl-text-2); line-height: 1.5; }
-    .fx-tile .tx b { display: block; font-size: 14px; font-weight: 700; color: var(--al-navy); margin-bottom: 4px; }
-    .star { background: #ffedd5; color: #c2410c; font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 800; margin-left: 4px; }
-
-    /* Steps */
-    .fx-steps { padding-left: 20px; margin-bottom: 20px; font-size: 14px; line-height: 1.8; color: var(--tpl-text-2); }
-    .fx-steps li { margin-bottom: 8px; }
-    .fx-steps b { color: var(--al-navy); }
-
-    .fx-punch { background: #fff7ed; border-left: 4px solid #ff8c00; padding: 16px 20px; border-radius: 0 10px 10px 0; font-size: 14.5px; font-style: italic; color: #9a3412; display: flex; align-items: center; gap: 12px; }
-    .fx-punch i { font-size: 22px; color: #ff8c00; }
-</style>
-
-<div class="content-wrapper">
+<div class="px-4 py-3 space-y-6">
     @include('alumni._nav')
 
-    <div class="content mt-3">
-        <div class="container-fluid pb-4">
-            {{-- Hero --}}
-            <div class="fx-hero">
-                <div class="fx-hero-inner">
-                    <span class="fx-badge"><i class="fas fa-user-graduate mr-1"></i> Alumni register</span>
-                    <h2 class="fx-hero-title">Every pupil who ever passed out — <span>in one searchable register</span>.</h2>
-                    <p class="fx-hero-sub">
-                        When a batch is <strong>passed out</strong> — by the year-end rollover or by recording a Passed Out exit —
-                        each student is copied onto the alumni register automatically, with their photo, final
-                        class, batch and contact details. Find anyone by batch, class,
-                        name, phone or employer, keep their profile up to date, and export the list in one click.
-                    </p>
-                    <div class="fx-stats">
-                        <div class="fx-stat"><b>Auto</b><span>from every graduating batch</span></div>
-                        <div class="fx-stat"><b>Nightly</b><span>sync, plus Sync now</span></div>
-                        <div class="fx-stat"><b>Undo-safe</b><span>follows cancelled exits</span></div>
-                        <div class="fx-stat"><b>1-click</b><span>CSV export</span></div>
+    <!-- Hero Banner -->
+    <x-glass-banner
+        theme="indigo"
+        eyebrow="Alumni Register & Reunions"
+        title="Every Pupil Who Passed Out — In One Searchable Register"
+        subtitle="When a batch passes out via year-end rollover or a Passed Out exit, each student copies onto the alumni register automatically with their photo, final class, batch, and contact details."
+    >
+        <x-slot:iconSvg>
+            <svg class="w-8 h-8" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    <linearGradient id="alumniGuideGrad" x1="4" y1="6" x2="32" y2="30" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#4f46e5"/>
+                        <stop offset="100%" stop-color="#2563eb"/>
+                    </linearGradient>
+                </defs>
+                <path d="M18 6L4 13L18 20L32 13L18 6Z" fill="url(#alumniGuideGrad)" fill-opacity="0.16" stroke="url(#alumniGuideGrad)" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M9 15.5V23.5C9 26.2614 13.0294 28.5 18 28.5C22.9706 28.5 27 26.2614 27 23.5V15.5" stroke="#4f46e5" stroke-width="2" stroke-linecap="round"/>
+                <path d="M31 14V22" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="31" cy="24" r="1.5" fill="#d97706"/>
+            </svg>
+        </x-slot:iconSvg>
+
+        <x-slot:meta>
+            <span class="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                <i class="fa-solid fa-user-graduate text-[10px] text-amber-600"></i>
+                <span>Nightly Auto-Sync + Events</span>
+            </span>
+        </x-slot:meta>
+
+        <x-slot:actions>
+            <a href="{{ route('alumni.index') }}"
+               class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full bg-white hover:bg-indigo-50 text-indigo-700 font-bold text-xs border border-indigo-200/90 shadow-2xs transition whitespace-nowrap">
+                <i class="fa-solid fa-address-book text-[11px] text-indigo-600"></i>
+                <span>Directory</span>
+            </a>
+            <a href="{{ route('alumni.create') }}"
+               class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full font-bold text-xs hover:brightness-110 transition whitespace-nowrap"
+               style="background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%); color: #ffffff; box-shadow: 0 6px 16px -4px rgba(234, 88, 12, 0.4);">
+                <i class="fa-solid fa-plus text-[11px]"></i>
+                <span>Add Alumnus</span>
+                <i class="fa-solid fa-chevron-right text-[10px] opacity-90"></i>
+            </a>
+        </x-slot:actions>
+    </x-glass-banner>
+
+    <!-- 4 Highlights KPI Strip -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-base shrink-0">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+            </div>
+            <div>
+                <div class="text-base font-black text-indigo-700 leading-tight">Auto</div>
+                <div class="text-xs text-slate-500 font-medium">From every graduating batch</div>
+            </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-base shrink-0">
+                <i class="fa-solid fa-rotate"></i>
+            </div>
+            <div>
+                <div class="text-base font-black text-sky-700 leading-tight">Nightly</div>
+                <div class="text-xs text-slate-500 font-medium">Sync, plus Sync now</div>
+            </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-base shrink-0">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <div>
+                <div class="text-base font-black text-emerald-700 leading-tight">Undo-safe</div>
+                <div class="text-xs text-slate-500 font-medium">Follows cancelled exits</div>
+            </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-base shrink-0">
+                <i class="fa-solid fa-file-csv"></i>
+            </div>
+            <div>
+                <div class="text-base font-black text-amber-700 leading-tight">1-click</div>
+                <div class="text-xs text-slate-500 font-medium">Filtered CSV export</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- The Big Picture (4-Stage Flowchart) -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+                <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-diagram-project"></i>
+                </div>
+                <div>
+                    <h2 class="text-sm font-black text-slate-800">The Big Picture</h2>
+                    <p class="text-[11px] text-slate-500">End-to-end automated lifecycle from graduation to alumni engagement</p>
+                </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-bold text-[10px] border border-indigo-100">4 Stages</span>
+        </div>
+
+        @php
+            $bigPictureSteps = [
+                ['num' => 1, 'icon' => 'fa-solid fa-graduation-cap', 'color' => 'bg-indigo-50 text-indigo-600', 'title' => 'Batch passes out', 'desc' => 'Year-end rollover or a Passed Out exit'],
+                ['num' => 2, 'icon' => 'fa-solid fa-arrows-rotate', 'color' => 'bg-sky-50 text-sky-600', 'title' => 'Register syncs', 'desc' => 'Every night automatically, or Sync now'],
+                ['num' => 3, 'icon' => 'fa-solid fa-user-pen', 'color' => 'bg-amber-50 text-amber-600', 'title' => 'Keep it current', 'desc' => 'Job, city, own phone & consent'],
+                ['num' => 4, 'icon' => 'fa-solid fa-magnifying-glass', 'color' => 'bg-emerald-50 text-emerald-600', 'title' => 'Find & export', 'desc' => 'Filter by batch, class, or source'],
+            ];
+        @endphp
+
+        <div class="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            @foreach($bigPictureSteps as $st)
+            <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 text-center space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="w-6 h-6 rounded-full text-white font-black text-[10px] flex items-center justify-center"
+                          style="background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);">
+                        {{ $st['num'] }}
+                    </span>
+                    <i class="fa-solid fa-arrow-right text-slate-300 text-xs {{ $loop->last ? 'opacity-0' : '' }}"></i>
+                </div>
+                <div class="w-11 h-11 mx-auto rounded-xl {{ $st['color'] }} flex items-center justify-center text-lg">
+                    <i class="{{ $st['icon'] }}"></i>
+                </div>
+                <div class="font-black text-slate-800 text-sm">{{ $st['title'] }}</div>
+                <p class="text-[11px] text-slate-500 leading-relaxed">{{ $st['desc'] }}</p>
+            </div>
+            @endforeach
+        </div>
+    </div>
+
+    <!-- Main 12-Col Content: Features + Day-to-day -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 8 Cols: What It Does -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-bolt"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-black text-slate-800">What It Does &mdash; Available Today</h2>
+                        <p class="text-[11px] text-slate-500">Everything built into the Alumni Directory, Sync Engine, and Reunion Events</p>
                     </div>
                 </div>
             </div>
 
-            {{-- The Big Picture --}}
-            <div class="fx-card">
-                <div class="fx-card-head"><i class="fas fa-project-diagram mr-1"></i> The big picture</div>
-                <div class="fx-card-body">
-                    <div class="fx-flow">
-                        <div class="fx-fstep">
-                            <div class="ic"><i class="fas fa-level-up-alt"></i></div>
-                            <div class="t">Batch passes out</div>
-                            <div class="d">year-end rollover or a Passed Out exit</div>
-                        </div>
-                        <div class="fx-farr"><i class="fas fa-arrow-right"></i></div>
-                        <div class="fx-fstep">
-                            <div class="ic"><i class="fas fa-sync-alt"></i></div>
-                            <div class="t">Register syncs</div>
-                            <div class="d">every night, or Sync now</div>
-                        </div>
-                        <div class="fx-farr"><i class="fas fa-arrow-right"></i></div>
-                        <div class="fx-fstep">
-                            <div class="ic"><i class="fas fa-user-edit"></i></div>
-                            <div class="t">Keep it current</div>
-                            <div class="d">job, city, own phone</div>
-                        </div>
-                        <div class="fx-farr"><i class="fas fa-arrow-right"></i></div>
-                        <div class="fx-fstep">
-                            <div class="ic"><i class="fas fa-search"></i></div>
-                            <div class="t">Find &amp; export</div>
-                            <div class="d">filter by batch, class, source</div>
-                        </div>
+            @php
+                $features = [
+                    ['icon' => 'fa-solid fa-wand-magic-sparkles', 'cls' => 'bg-indigo-50 text-indigo-600', 'title' => 'Builds itself', 'tag' => 'STAR', 'tagCls' => 'bg-amber-100 text-amber-800', 'desc' => 'Passed-out students land on the register with no typing. Their photo, last class and batch are copied across.'],
+                    ['icon' => 'fa-solid fa-rotate-left', 'cls' => 'bg-emerald-50 text-emerald-600', 'title' => 'Follows undo', 'tag' => null, 'tagCls' => '', 'desc' => 'Cancel an exit or undo a graduation and the next sync takes them off. Edited profiles are archived instead of deleted.'],
+                    ['icon' => 'fa-solid fa-filter', 'cls' => 'bg-sky-50 text-sky-600', 'title' => 'Search that fits a school', 'tag' => null, 'tagCls' => '', 'desc' => 'Filter by batch, last class, source and verified; search name, admission no., phone, email or employer.'],
+                    ['icon' => 'fa-solid fa-door-open', 'cls' => 'bg-amber-50 text-amber-600', 'title' => 'Leavers, your choice', 'tag' => null, 'tagCls' => '', 'desc' => 'Pupils who left early wait on the Leavers tab. Add them one by one, or switch on automatic adding.'],
+                    ['icon' => 'fa-solid fa-briefcase', 'cls' => 'bg-purple-50 text-purple-600', 'title' => 'Life after school', 'tag' => null, 'tagCls' => '', 'desc' => 'Track occupation, organisation, higher education and social profiles on every alumnus record.'],
+                    ['icon' => 'fa-solid fa-shield-halved', 'cls' => 'bg-rose-50 text-rose-600', 'title' => 'Consent on record', 'tag' => null, 'tagCls' => '', 'desc' => 'Contact, directory and showcase permissions are stored with the exact date they were given.'],
+                    ['icon' => 'fa-solid fa-heart-pulse', 'cls' => 'bg-slate-100 text-slate-600', 'title' => 'Data health', 'tag' => null, 'tagCls' => '', 'desc' => 'The dashboard highlights who has no contact info, and whose number is still a parent contact.'],
+                    ['icon' => 'fa-solid fa-circle-check', 'cls' => 'bg-emerald-50 text-emerald-600', 'title' => 'Verify & archive', 'tag' => null, 'tagCls' => '', 'desc' => 'Mark profiles you have confirmed. Archive instead of deleting, and restore any time.'],
+                    ['icon' => 'fa-solid fa-file-csv', 'cls' => 'bg-sky-50 text-sky-600', 'title' => 'Export CSV', 'tag' => null, 'tagCls' => '', 'desc' => 'Download the filtered directory as CSV for a reunion call list or physical mailing labels.'],
+                    ['icon' => 'fa-solid fa-champagne-glasses', 'cls' => 'bg-rose-50 text-rose-600', 'title' => 'Reunions with one link', 'tag' => 'NEW', 'tagCls' => 'bg-rose-100 text-rose-700', 'desc' => 'Publish a meet, share one link in alumni WhatsApp groups, and track RSVP replies without login friction.'],
+                    ['icon' => 'fa-solid fa-mobile-screen-button', 'cls' => 'bg-emerald-50 text-emerald-600', 'title' => 'Check-in desk on a phone', 'tag' => null, 'tagCls' => '', 'desc' => 'Scan entry passes alumni get when replying, search by name/mobile, or log walk-ins right at the gate.'],
+                    ['icon' => 'fa-solid fa-qrcode', 'cls' => 'bg-purple-50 text-purple-600', 'title' => 'Poster & waitlist', 'tag' => null, 'tagCls' => '', 'desc' => 'Generate a printable QR poster for notice boards. When seats fill up, Going replies join a waitlist automatically.'],
+                ];
+            @endphp
+
+            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                @foreach($features as $f)
+                <div class="p-4 rounded-xl bg-slate-50/70 hover:bg-white border border-slate-100 hover:border-indigo-200 hover:shadow-xs transition flex items-start gap-3.5">
+                    <div class="w-10 h-10 rounded-xl {{ $f['cls'] }} flex items-center justify-center text-sm shrink-0">
+                        <i class="{{ $f['icon'] }}"></i>
                     </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 mb-1">
+                            <h3 class="font-extrabold text-slate-900">{{ $f['title'] }}</h3>
+                            @if($f['tag'])
+                                <span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider {{ $f['tagCls'] }}">{{ $f['tag'] }}</span>
+                            @endif
+                        </div>
+                        <p class="text-slate-600 leading-relaxed">{{ $f['desc'] }}</p>
+                    </div>
+                </div>
+                @endforeach
+            </div>
+        </div>
+
+        <!-- Right 4 Cols: Day-to-Day Playbook & Quick Nav -->
+        <div class="lg:col-span-4 space-y-6">
+            <!-- Day-to-Day Card -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+                <div class="px-5 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center space-x-2">
+                    <span class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-list-ol"></i>
+                    </span>
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block leading-none">Playbook</span>
+                        <h3 class="text-sm font-black text-slate-800 mt-0.5">Day-to-Day Guide</h3>
+                    </div>
+                </div>
+
+                @php
+                    $daySteps = [
+                        '<strong>After the year-end rollover</strong>, open the Alumni dashboard. If former pupils are waiting, press <strong>Sync now</strong> &mdash; or let the nightly sync add them.',
+                        '<strong>When an alumnus gets in touch</strong>, open their profile and <strong>Edit</strong> it with their own phone, email, and career updates. Then <strong>Mark verified</strong>.',
+                        '<strong>For a pupil who left with a TC</strong> and should count as alumni, open <strong>Directory &rarr; Leavers not on register</strong> and press <strong>Add to alumni</strong>.',
+                        '<strong>For past batches before this system</strong>, click <strong>Add alumnus</strong> and enter their profile.',
+                        '<strong>To plan a reunion</strong>, open <strong>Events &rarr; New event</strong>, press <strong>Publish</strong>, and share the link in WhatsApp groups. Export CSV gives your caterer list.',
+                        '<strong>When someone replies by phone</strong>, record them under <strong>Responses &rarr; Add a response</strong>.',
+                        '<strong>On event day</strong>, open <strong>Check-in &rarr; Open desk</strong> on a phone at the gate to scan passes, search names, or log walk-ins.',
+                    ];
+                @endphp
+
+                <div class="p-5 space-y-3 text-xs text-slate-600">
+                    @foreach($daySteps as $idx => $txt)
+                    <div class="flex items-start gap-3">
+                        <span class="w-6 h-6 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">
+                            {{ $idx + 1 }}
+                        </span>
+                        <p class="leading-relaxed">{!! $txt !!}</p>
+                    </div>
+                    @endforeach
                 </div>
             </div>
 
-            {{-- What it does --}}
-            <div class="fx-card">
-                <div class="fx-card-head"><i class="fas fa-bolt mr-1"></i> What it does <span class="fx-sub-note ml-2">— available today</span></div>
-                <div class="fx-card-body">
-                    <div class="fx-grid">
-                        <div class="fx-tile fx-t-indigo">
-                            <div class="ic"><i class="fas fa-magic"></i></div>
-                            <div class="tx"><b>Builds itself <span class="star">STAR</span></b>Passed-out students land on the register with no typing. Their photo, last class and batch are copied across.</div>
-                        </div>
-                        <div class="fx-tile fx-t-emerald">
-                            <div class="ic"><i class="fas fa-undo"></i></div>
-                            <div class="tx"><b>Follows undo</b>Cancel an exit or undo a graduation and the next sync takes them off. If you had already edited the profile, it is archived instead of deleted.</div>
-                        </div>
-                        <div class="fx-tile fx-t-sky">
-                            <div class="ic"><i class="fas fa-filter"></i></div>
-                            <div class="tx"><b>Search that fits a school</b>Filter by batch, last class, source and verified; search name, admission no., phone, email or employer.</div>
-                        </div>
-                        <div class="fx-tile fx-t-amber">
-                            <div class="ic"><i class="fas fa-door-open"></i></div>
-                            <div class="tx"><b>Leavers, your choice</b>Pupils who left early wait on the Leavers tab. Add them one by one, or switch on automatic adding.</div>
-                        </div>
-                        <div class="fx-tile fx-t-violet">
-                            <div class="ic"><i class="fas fa-briefcase"></i></div>
-                            <div class="tx"><b>Life after school</b>Occupation, organisation, higher education and social profiles on every record.</div>
-                        </div>
-                        <div class="fx-tile fx-t-rose">
-                            <div class="ic"><i class="fas fa-shield-alt"></i></div>
-                            <div class="tx"><b>Consent on record</b>Contact, directory and showcase permissions are stored with the date they were given.</div>
-                        </div>
-                        <div class="fx-tile fx-t-slate">
-                            <div class="ic"><i class="fas fa-heartbeat"></i></div>
-                            <div class="tx"><b>Data health</b>The dashboard shows who has no contact, and whose number is really a parent's.</div>
-                        </div>
-                        <div class="fx-tile fx-t-emerald">
-                            <div class="ic"><i class="fas fa-check-circle"></i></div>
-                            <div class="tx"><b>Verify &amp; archive</b>Mark profiles you have confirmed. Archive instead of deleting, and restore any time.</div>
-                        </div>
-                        <div class="fx-tile fx-t-sky">
-                            <div class="ic"><i class="fas fa-file-csv"></i></div>
-                            <div class="tx"><b>Export</b>Download the filtered directory as CSV for a reunion call list or a mailing.</div>
-                        </div>
-                        <div class="fx-tile fx-t-rose">
-                            <div class="ic"><i class="fas fa-glass-cheers"></i></div>
-                            <div class="tx"><b>Reunions with one link <span class="star">NEW</span></b>Publish a meet, share one link in your alumni WhatsApp groups, and watch replies arrive. Nobody needs a login, and you get the headcount for catering.</div>
-                        </div>
-                        <div class="fx-tile fx-t-emerald">
-                            <div class="ic"><i class="fas fa-door-open"></i></div>
-                            <div class="tx"><b>Check-in desk on a phone</b>Scan the entry pass alumni get when they reply, or search by name or mobile. Walk-ins are added on the spot. A receptionist can run the door without seeing anything else.</div>
-                        </div>
-                        <div class="fx-tile fx-t-violet">
-                            <div class="ic"><i class="fas fa-qrcode"></i></div>
-                            <div class="tx"><b>Poster &amp; waitlist</b>A printable QR poster for notice boards. When places run out, "Going" replies join a waitlist automatically.</div>
-                        </div>
-                    </div>
+            <!-- Quick Shortcuts -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+                <div class="px-5 py-3.5 bg-slate-50/70 border-b border-slate-100">
+                    <h3 class="text-xs font-black text-slate-800 uppercase tracking-wider">Quick Navigation</h3>
+                </div>
+                <div class="divide-y divide-slate-100 text-xs">
+                    <a href="{{ route('alumni.dashboard') }}" class="px-5 py-3 flex items-center justify-between hover:bg-indigo-50/40 transition group">
+                        <span class="font-bold text-slate-700 group-hover:text-indigo-700 flex items-center gap-2.5">
+                            <i class="fa-solid fa-chart-pie text-indigo-500 w-4 text-center"></i> Alumni Dashboard
+                        </span>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-indigo-500"></i>
+                    </a>
+                    <a href="{{ route('alumni.index') }}" class="px-5 py-3 flex items-center justify-between hover:bg-indigo-50/40 transition group">
+                        <span class="font-bold text-slate-700 group-hover:text-indigo-700 flex items-center gap-2.5">
+                            <i class="fa-solid fa-address-book text-sky-500 w-4 text-center"></i> Alumni Directory
+                        </span>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-indigo-500"></i>
+                    </a>
+                    <a href="{{ route('alumni.events') }}" class="px-5 py-3 flex items-center justify-between hover:bg-indigo-50/40 transition group">
+                        <span class="font-bold text-slate-700 group-hover:text-indigo-700 flex items-center gap-2.5">
+                            <i class="fa-solid fa-champagne-glasses text-amber-500 w-4 text-center"></i> Reunions &amp; Events
+                        </span>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-indigo-500"></i>
+                    </a>
+                    <a href="{{ route('alumni.checkin') }}" class="px-5 py-3 flex items-center justify-between hover:bg-indigo-50/40 transition group">
+                        <span class="font-bold text-slate-700 group-hover:text-indigo-700 flex items-center gap-2.5">
+                            <i class="fa-solid fa-qrcode text-emerald-500 w-4 text-center"></i> Event Check-in Desk
+                        </span>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-indigo-500"></i>
+                    </a>
                 </div>
             </div>
 
-            {{-- Day to day --}}
-            <div class="fx-card">
-                <div class="fx-card-head"><i class="fas fa-list-ol mr-1"></i> Day-to-day</div>
-                <div class="fx-card-body">
-                    <ol class="fx-steps">
-                        <li><b>After the year-end rollover</b>, open the Alumni dashboard. If it says former pupils are waiting, press <b>Sync now</b> — or leave it, the nightly sync will add them.</li>
-                        <li><b>When an alumnus gets in touch</b>, open their profile and <b>Edit</b> it with their own phone and email, and what they are doing now. Then <b>Mark verified</b>.</li>
-                        <li><b>For a pupil who left with a TC</b> and should still count as alumni, open <b>Directory → Leavers not on register</b> and press <b>Add to alumni</b>.</li>
-                        <li><b>For someone from before the school used this system</b>, use <b>Add alumnus</b> and type their details.</li>
-                        <li><b>To plan a reunion</b>, open <b>Events → New event</b>. Save it, press <b>Publish</b>, then <b>Copy</b> or <b>WhatsApp</b> the link into your alumni groups. Replies appear under <b>Responses</b>, and <b>Export CSV</b> gives the caterer's list.</li>
-                        <li><b>When someone replies by phone</b>, add them under <b>Responses → Add a response</b>.</li>
-                        <li><b>On the day</b>, open <b>Check-in → Open desk</b> on a phone at the entrance. Tap <b>Scan</b> for passes, or type a name. Use <b>Walk-in</b> for anyone who never replied. Afterwards, the event's <b>Attendance</b> card shows who came.</li>
-                    </ol>
-
-                    <div class="fx-punch">
-                        <i class="fas fa-quote-left"></i>
-                        Every batch you graduate keeps its place in your school's story — and you can always find them again.
-                    </div>
+            <!-- Punchline Callout -->
+            <div class="rounded-2xl border border-amber-200/80 p-4 flex items-start gap-3 text-xs text-amber-950"
+                 style="background: linear-gradient(135deg, #fffbeb 0%, #fff7ed 100%);">
+                <div class="w-8 h-8 rounded-xl bg-white text-amber-500 border border-amber-200 flex items-center justify-center shrink-0 shadow-2xs">
+                    <i class="fa-solid fa-quote-left"></i>
                 </div>
+                <p class="italic font-medium leading-relaxed">
+                    Every batch you graduate keeps its place in your school's story &mdash; and you can always find them again.
+                </p>
             </div>
         </div>
     </div>
 </div>
 @endsection
-

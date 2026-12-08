@@ -5,12 +5,17 @@
 @section('content')
 <div class="space-y-6">
     <div class="flex flex-wrap items-end justify-between gap-3 pb-4 border-b border-slate-200">
-        <div>
-            <div class="text-xs font-semibold text-teal-600 uppercase tracking-wider mb-1"><i class="fa-solid fa-chart-column mr-1"></i> Reports</div>
-            <h1 class="text-2xl font-bold text-slate-800">Fee Reports</h1>
-            <p class="text-xs text-slate-500 mt-1">Money received in the chosen period, from receipts that were not reverted. Every collection report adds up to the same total.</p>
+        <div class="flex items-start gap-3.5">
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-sm shrink-0" style="background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);">
+                <i class="fa-solid fa-chart-column text-lg"></i>
+            </div>
+            <div>
+                <div class="text-xs font-semibold text-teal-700 uppercase tracking-wider mb-1">Reports</div>
+                <h1 class="text-2xl font-bold text-slate-800">Fee Reports</h1>
+                <p class="text-xs text-slate-500 mt-1">Money received in the chosen period, from receipts that were not reverted. Every collection report adds up to the same total.</p>
+            </div>
         </div>
-        <a href="{{ route('fees.reports.export', ['key' => $key] + array_filter($query)) }}" class="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs px-4 py-2 rounded-lg shadow-sm" id="export-csv">
+        <a href="{{ route('fees.reports.export', ['key' => $key] + array_filter($query)) }}" class="bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs px-4 py-2 rounded-lg shadow-sm" id="export-csv">
             <i class="fa-solid fa-file-csv mr-1"></i> Download CSV (opens in Excel)
         </a>
     </div>
@@ -41,10 +46,12 @@
         </form>
     </div>
 
+    @if(in_array($key, ['heads', 'classes', 'cashiers', 'modes', 'receipts'], true))
     <div class="grid grid-cols-2 gap-3 text-xs">
-        <div class="bg-white rounded-xl border border-slate-200 p-3"><span class="text-[10px] uppercase font-bold text-slate-400">Received {{ $from->format('d M') }} – {{ $to->format('d M Y') }}</span><div class="text-xl font-black font-mono" id="report-received">₹{{ number_format($received, 2) }}</div></div>
-        <div class="bg-white rounded-xl border border-slate-200 p-3"><span class="text-[10px] uppercase font-bold text-slate-400">Receipts</span><div class="text-xl font-black">{{ $receiptCount }}</div></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3"><span class="text-[10px] uppercase font-bold text-slate-600">Received {{ $from->format('d M') }} – {{ $to->format('d M Y') }}</span><div class="text-xl font-black font-mono" id="report-received">₹{{ number_format($received, 2) }}</div></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3"><span class="text-[10px] uppercase font-bold text-slate-600">Receipts</span><div class="text-xl font-black">{{ $receiptCount }}</div></div>
     </div>
+    @endif
 
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200"><h3 class="font-bold text-sm text-slate-800" id="report-title">{{ $report['title'] }}</h3></div>
@@ -63,7 +70,7 @@
                             @endforeach
                         </tr>
                     @empty
-                        <tr><td colspan="{{ count($report['columns']) }}" class="py-8 text-center text-slate-400">Nothing for this period and filters.</td></tr>
+                        <tr><td colspan="{{ count($report['columns']) }}" class="py-8 text-center text-slate-500">Nothing for this period and filters.</td></tr>
                     @endforelse
                 </tbody>
                 @if($report['totals'])

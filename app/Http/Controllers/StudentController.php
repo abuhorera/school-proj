@@ -16,6 +16,15 @@ use App\Models\StudentBehavior;
 use App\Models\StudentExit;
 use App\Models\Attendance;
 use App\Models\StudentDocument;
+use App\Models\CertificateTemplate;
+use App\Models\IssuedCertificate;
+use App\Support\CertificateRenderer;
+use App\Support\IdCard;
+use Illuminate\Validation\Rule;
+use App\Models\StudentLeaveRequest;
+use App\Models\StudentProfileUpdateRequest;
+use App\Models\StudyHomeworkSubmission;
+use Carbon\CarbonPeriod;
 use App\Models\FeeGroup;
 use App\Models\FeeHead;
 use App\Models\FeeType;
@@ -26,6 +35,7 @@ use App\Services\Fees\FeeLedger;
 use App\Services\Students\AdmissionNumberGenerator;
 use App\Services\Students\StudentImageService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -362,16 +372,35 @@ class StudentController extends Controller
         return response()->json(['results' => $results]);
     }
 
+    private function currentSchoolId(): int
+    {
+        $schoolId = Auth::user()->school_id ?? null;
+        if ($schoolId && School::whereKey($schoolId)->exists()) {
+            return (int) $schoolId;
+        }
+
+        return (int) (School::query()->orderBy('id')->value('id') ?? 1);
+    }
+
     public function downloadDocument($id)
     {
         $doc = StudentDocument::with('student')->findOrFail($id);
+        $schoolId = $this->currentSchoolId();
 
-        if (Storage::disk('local')->exists($doc->file_path)) {
-            return Storage::disk('local')->download($doc->file_path, $doc->name);
+        if ($doc->student && $doc->student->school_id && (int) $doc->student->school_id !== $schoolId) {
+            abort(403, 'This document belongs to another school.');
+        }
+
+        if ($doc->file_path && Storage::disk('local')->exists($doc->file_path)) {
+            return Storage::disk('local')->download($doc->file_path, $doc->name ?: basename($doc->file_path));
+        }
+
+        if ($doc->file_path && Storage::disk('public')->exists($doc->file_path)) {
+            return Storage::disk('public')->download($doc->file_path, $doc->name ?: basename($doc->file_path));
         }
 
         if ($doc->file_path && file_exists(public_path($doc->file_path))) {
-            return response()->download(public_path($doc->file_path), $doc->name);
+            return response()->download(public_path($doc->file_path), $doc->name ?: basename($doc->file_path));
         }
 
         abort(404, 'Document file not found on server.');
@@ -379,9 +408,17 @@ class StudentController extends Controller
 
     public function deleteDocument($id)
     {
-        $doc = StudentDocument::findOrFail($id);
-        if (Storage::disk('local')->exists($doc->file_path)) {
+        $doc = StudentDocument::with('student')->findOrFail($id);
+        $schoolId = $this->currentSchoolId();
+
+        if ($doc->student && $doc->student->school_id && (int) $doc->student->school_id !== $schoolId) {
+            abort(403, 'This document belongs to another school.');
+        }
+
+        if ($doc->file_path && Storage::disk('local')->exists($doc->file_path)) {
             Storage::disk('local')->delete($doc->file_path);
+        } elseif ($doc->file_path && Storage::disk('public')->exists($doc->file_path)) {
+            Storage::disk('public')->delete($doc->file_path);
         } elseif ($doc->file_path && file_exists(public_path($doc->file_path))) {
             @unlink(public_path($doc->file_path));
         }
@@ -420,7 +457,7 @@ class StudentController extends Controller
             'photo_base64' => 'nullable|string',
             'father_photo_base64' => 'nullable|string',
             'mother_photo_base64' => 'nullable|string',
-            'documents.*.file' => 'nullable|file|max:10240',
+            'documents.*.file' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx|max:10240',
         ];
 
         if ($parentType === 'existing') {
@@ -565,7 +602,7 @@ class StudentController extends Controller
                 $studentUser = User::where('email', $studentEmail)->first();
                 if (!$studentUser) {
                     $studentPassword = $request->input('student_password') ?: $request->input('admission_no', 'Student@' . date('Y'));
-                    User::create([
+                    $studentUser = User::create([
                         'name' => trim($student->first_name . ' ' . ($student->last_name ?? '')),
                         'email' => $studentEmail,
                         'password' => Hash::make($studentPassword),
@@ -573,6 +610,9 @@ class StudentController extends Controller
                         'school_id' => $school->id ?? 1,
                         'must_change_password' => true,
                     ]);
+                }
+                if ($studentUser && !$student->user_id) {
+                    $student->update(['user_id' => $studentUser->id]);
                 }
             }
 
@@ -671,9 +711,10 @@ class StudentController extends Controller
                     $docName = $docRow['name'] ?? null;
                     $docFile = $docRow['file'] ?? null;
                     if ($docFile && $docFile->isValid()) {
-                        $docFileName = 'doc_' . time() . '_' . Str::random(8) . '.' . $docFile->getClientOriginalExtension();
+                        $ext = $docFile->extension() ?: 'bin';
+                        $docFileName = 'doc_' . time() . '_' . Str::random(8) . '.' . $ext;
                         $fileSize = $docFile->getSize();
-                        $fileType = $docFile->getClientMimeType();
+                        $fileType = $docFile->getMimeType() ?: $docFile->getClientMimeType();
                         $origName = $docFile->getClientOriginalName();
                         $storedPath = $docFile->storeAs('student_documents', $docFileName, 'local');
                         StudentDocument::create([
@@ -751,7 +792,7 @@ class StudentController extends Controller
     public function parents(Request $request)
     {
         $school = School::first();
-        $query = Guardian::with(['student.latestEnrollment.schoolClass', 'student.latestEnrollment.section']);
+        $query = Guardian::with(['student.latestEnrollment.schoolClass', 'student.latestEnrollment.section', 'parentAccount']);
 
         if ($request->filled('search')) {
             $s = $request->search;
@@ -941,38 +982,246 @@ class StudentController extends Controller
     // =========================================================================
     public function exits(Request $request)
     {
-        $school = School::first();
-        $students = Student::where('status', 'active')->orderBy('first_name')->get();
-        $exits = StudentExit::with('student.latestEnrollment.schoolClass')->orderBy('exit_date', 'desc')->paginate(15);
+        $schoolId = $this->currentSchoolId();
+        $school = School::find($schoolId);
+        $students = Student::where('school_id', $schoolId)
+            ->where('status', 'active')
+            ->with('latestEnrollment.schoolClass')
+            ->orderBy('first_name')
+            ->get();
+        $exits = StudentExit::where('school_id', $schoolId)
+            ->with('student.latestEnrollment.schoolClass')
+            ->orderBy('exit_date', 'desc')
+            ->orderByDesc('id')
+            ->paginate(15);
 
         return view('students.exits', compact('school', 'students', 'exits'));
     }
 
     public function storeExit(Request $request)
     {
-        $request->validate([
-            'student_id' => 'required|exists:students,id',
-            'reason' => 'required|string',
+        $schoolId = $this->currentSchoolId();
+        $school = School::find($schoolId);
+
+        $validated = $request->validate([
+            'student_id' => ['required', 'integer', Rule::exists('students', 'id')->where('school_id', $schoolId)],
+            'reason' => 'required|string|max:255',
             'exit_date' => 'required|date',
+            'conduct' => 'nullable|string|max:100',
+            'remarks' => 'nullable|string|max:500',
+            'force_issue' => 'nullable|boolean',
         ]);
 
-        $school = School::first();
-        $tcNo = 'TC-' . date('Y') . '-' . str_pad(StudentExit::count() + 1, 4, '0', STR_PAD_LEFT);
+        $student = Student::where('school_id', $schoolId)
+            ->with(['guardian', 'category', 'documents', 'latestEnrollment.schoolClass', 'latestEnrollment.section'])
+            ->findOrFail($validated['student_id']);
 
-        StudentExit::create([
-            'school_id' => $school->id ?? 1,
-            'student_id' => $request->student_id,
-            'tc_number' => $tcNo,
-            'reason' => $request->reason,
-            'exit_date' => $request->exit_date,
-            'certificate_printed' => now()->format('Y-m-d'),
-            'status' => 'TC Issued',
-            'remarks' => $request->remarks ?? 'TC issued upon parent request. Cleared library and fee dues.',
+        if ($student->status === 'withdrawn' || StudentExit::where('student_id', $student->id)->exists()) {
+            return back()->with('error', 'A Transfer Certificate has already been issued for this student.');
+        }
+
+        $unpaidCount = StudentFeeAllocation::where('student_id', $student->id)
+            ->where('status', '!=', 'paid')
+            ->count();
+
+        $unreturnedBooks = 0;
+        if (DB::getSchemaBuilder()->hasTable('book_issues')) {
+            $unreturnedBooks = DB::table('book_issues')
+                ->where('member_type', 'Student')
+                ->where('member_id', $student->id)
+                ->whereNull('return_date')
+                ->count();
+        }
+
+        if (($unpaidCount > 0 || $unreturnedBooks > 0) && !$request->boolean('force_issue')) {
+            $blockers = [];
+            if ($unpaidCount > 0) {
+                $blockers[] = "{$unpaidCount} unpaid fee allocation(s)";
+            }
+            if ($unreturnedBooks > 0) {
+                $blockers[] = "{$unreturnedBooks} unreturned library book(s)";
+            }
+
+            return back()->withInput()->with('error', 'Clearance pending: ' . implode(' and ', $blockers) . '. Settle dues or tick Force Issue override.');
+        }
+
+        $clearanceSummary = ($unpaidCount === 0 && $unreturnedBooks === 0)
+            ? 'Fee and library clearances verified.'
+            : "Issued with administrative override (pending at exit: {$unpaidCount} fee item(s), {$unreturnedBooks} library book(s)).";
+
+        $finalRemarks = trim((string) ($validated['remarks'] ?? ''));
+        $finalRemarks = $finalRemarks !== '' ? "{$finalRemarks} ({$clearanceSummary})" : $clearanceSummary;
+
+        $exit = DB::transaction(function () use ($schoolId, $school, $student, $validated, $finalRemarks) {
+            $exit = StudentExit::create([
+                'school_id' => $schoolId,
+                'student_id' => $student->id,
+                'tc_number' => 'TC-PENDING-' . Str::random(8),
+                'reason' => $validated['reason'],
+                'exit_date' => $validated['exit_date'],
+                'certificate_printed' => now()->format('Y-m-d'),
+                'status' => 'TC Issued',
+                'remarks' => $finalRemarks,
+            ]);
+
+            $tcNo = 'TC-' . date('Y') . '-' . str_pad((string) $exit->id, 4, '0', STR_PAD_LEFT);
+            $exit->update(['tc_number' => $tcNo]);
+            $student->update(['status' => 'withdrawn']);
+
+            $template = CertificateTemplate::where('school_id', $schoolId)
+                ->where('target_type', 'student')
+                ->where('category', 'tc')
+                ->orderByDesc('is_default')
+                ->first();
+
+            $verificationCode = 'VRF-' . strtoupper(Str::random(10));
+            $extra = [
+                'tc_number' => $tcNo,
+                'leaving_date' => $validated['exit_date'],
+                'leaving_reason' => $validated['reason'],
+                'conduct' => $validated['conduct'] ?: 'Good',
+                'remarks' => $finalRemarks,
+                'student_exit_id' => $exit->id,
+            ];
+
+            $vars = CertificateRenderer::variablesForRecord(
+                $student,
+                'student',
+                $school,
+                $extra,
+                $tcNo,
+                $verificationCode,
+                now()->toDateString()
+            );
+
+            $headerHtml = $template
+                ? CertificateRenderer::renderBody($template->header_text, $vars)
+                : e($school->name ?? '');
+            $bodyHtml = $template
+                ? CertificateRenderer::renderBody($template->body_content, $vars)
+                : CertificateRenderer::renderBody(CertificateRenderer::indianTcDefaultBody(), $vars);
+            $footerHtml = $template ? CertificateRenderer::renderBody($template->footer_text, $vars) : '';
+
+            IssuedCertificate::create([
+                'school_id' => $schoolId,
+                'template_id' => $template?->id,
+                'certificate_no' => $tcNo,
+                'verification_code' => $verificationCode,
+                'recipient_type' => 'student',
+                'recipient_id' => $student->id,
+                'academic_session_id' => $student->latestEnrollment?->session_id,
+                'certificate_type' => 'Transfer Certificate',
+                'title' => $template?->name ?? 'Transfer Certificate (TC)',
+                'issued_by' => Auth::id(),
+                'issue_date' => now()->toDateString(),
+                'issued_at' => now(),
+                'extra_data' => $extra,
+                'rendered_snapshot' => [
+                    'recipient_name' => $student->full_name ?: trim($student->first_name . ' ' . $student->last_name),
+                    'recipient_sub' => $vars['class_section'],
+                    'admission_no' => $student->admission_no,
+                    'header_html' => $headerHtml,
+                    'body_html' => $bodyHtml,
+                    'footer_html' => $footerHtml,
+                    'layout' => $template?->layout ?? 'Portrait',
+                    'page_size' => $template?->page_size ?? 'A4',
+                    'accent_color' => $template?->accent_color ?? '#14532d',
+                    'border_style' => $template?->border_style ?? 'indian_tc',
+                    'signatory_left_label' => $template?->signatory_left_label ?? 'Prepared by / Clerk',
+                    'signatory_right_label' => $template?->signatory_right_label ?? 'Principal Signature',
+                    'school_name' => $school?->name ?? '',
+                    'school_address' => $school?->address ?? '',
+                    'school_phone' => $school?->phone ?? '',
+                    'school_email' => $school?->email ?? '',
+                    'school_logo' => $school?->logo ?? null,
+                    'background_image' => $template?->background_image ?? null,
+                    'signature_image' => ($template?->signature_image) ?: ($school?->principal_signature_path ?? null),
+                    'seal_image' => ($template?->seal_image) ?: ($school?->school_stamp_path ?? null),
+                    'academic_session' => $vars['academic_session'] ?? '',
+                    'affiliation_no' => $vars['affiliation_no'] ?? '',
+                    'school_code' => $vars['school_code'] ?? '',
+                    'udise_code' => $vars['udise_code'] ?? '',
+                    'board' => $vars['board'] ?? '',
+                    'book_no' => $vars['book_no'] ?? '',
+                ],
+                'status' => 'issued',
+                'print_count' => 1,
+            ]);
+
+            return $exit;
+        });
+
+        return redirect()->route('students.exits')->with('success', 'Student Transfer Certificate (TC) #' . $exit->tc_number . ' issued successfully!');
+    }
+
+    public function printExitTc(int $id)
+    {
+        $schoolId = $this->currentSchoolId();
+        $exit = StudentExit::where('school_id', $schoolId)
+            ->with('student.guardian', 'student.latestEnrollment.schoolClass', 'student.latestEnrollment.section')
+            ->findOrFail($id);
+
+        $issued = IssuedCertificate::where('school_id', $schoolId)
+            ->where('certificate_no', $exit->tc_number)
+            ->first();
+
+        if ($issued) {
+            return redirect()->route('certificates.print', $issued->id);
+        }
+
+        $school = School::find($schoolId);
+        $student = $exit->student;
+        $vars = CertificateRenderer::variablesForRecord($student, 'student', $school, [
+            'tc_number' => $exit->tc_number,
+            'leaving_date' => $exit->exit_date,
+            'leaving_reason' => $exit->reason,
+            'conduct' => 'Good',
+            'remarks' => $exit->remarks,
+        ], $exit->tc_number, $exit->tc_number, $exit->certificate_printed ?? $exit->exit_date);
+
+        $card = [
+            'certificate_no' => $exit->tc_number,
+            'verification_code' => $exit->tc_number,
+            'title' => 'Transfer Certificate (TC)',
+            'certificate_type' => 'Transfer Certificate',
+            'issue_date' => Carbon::parse($exit->certificate_printed ?? $exit->exit_date)->format('d M Y'),
+            'status' => 'issued',
+            'header_html' => e($school?->name ?? ''),
+            'body_html' => CertificateRenderer::renderBody(CertificateRenderer::indianTcDefaultBody(), $vars),
+            'footer_html' => e((string) ($exit->remarks ?? '')),
+            'layout' => 'Portrait',
+            'page_size' => 'A4',
+            'accent_color' => '#14532d',
+            'border_style' => 'indian_tc',
+            'signatory_left_label' => 'Prepared by / Clerk',
+            'signatory_right_label' => 'Principal Signature',
+            'school_name' => $school?->name ?? '',
+            'school_address' => $school?->address ?? '',
+            'school_phone' => $school?->phone ?? '',
+            'school_email' => $school?->email ?? '',
+            'school_logo' => $school?->logo ?? null,
+            'background_image' => null,
+            'signature_image' => $school?->principal_signature_path ?? null,
+            'seal_image' => $school?->school_stamp_path ?? null,
+            'academic_session' => $vars['academic_session'] ?? '',
+            'affiliation_no' => $vars['affiliation_no'] ?? '',
+            'school_code' => $vars['school_code'] ?? '',
+            'udise_code' => $vars['udise_code'] ?? '',
+            'board' => $vars['board'] ?? '',
+            'book_no' => '',
+            'admission_no' => $student?->admission_no ?? '',
+            'barcode' => IdCard::code39($exit->tc_number),
+            'verify_url' => route('certificates.verify', ['code' => $exit->tc_number]),
+        ];
+
+        return view('modules.certificates_print', [
+            'school' => $school,
+            'cards' => [$card],
+            'isPreview' => false,
+            'pageSize' => 'A4',
+            'layout' => 'Portrait',
+            'backUrl' => route('students.exits'),
         ]);
-
-        Student::where('id', $request->student_id)->update(['status' => 'withdrawn']);
-
-        return redirect()->route('students.exits')->with('success', 'Student Transfer Certificate (TC) #' . $tcNo . ' issued successfully!');
     }
 
     // =========================================================================
@@ -1072,7 +1321,7 @@ class StudentController extends Controller
         $student = Student::with([
             'latestEnrollment.schoolClass',
             'latestEnrollment.section',
-            'guardian',
+            'guardian.parentAccount',
             'house',
             'category',
             'behaviors',
@@ -1103,7 +1352,7 @@ class StudentController extends Controller
         $student = Student::with([
             'latestEnrollment.schoolClass',
             'latestEnrollment.section',
-            'guardian',
+            'guardian.parentAccount',
             'house',
             'category',
             'documents',
@@ -1151,7 +1400,7 @@ class StudentController extends Controller
             'remove_photo' => 'nullable',
             'remove_father_photo' => 'nullable',
             'remove_mother_photo' => 'nullable',
-            'documents.*.file' => 'nullable|file|max:10240',
+            'documents.*.file' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx|max:10240',
         ];
 
         if ($request->filled('father_name')) {
@@ -1235,6 +1484,7 @@ class StudentController extends Controller
             );
 
             // Update Guardian & Sibling Synchronization
+            $oldParentEmail = $student->guardian?->parent_email;
             if ($student->guardian) {
                 $guardianData = [
                     'father_name' => $request->father_name ?? $student->guardian->father_name,
@@ -1272,15 +1522,30 @@ class StudentController extends Controller
                 ]);
             }
 
+            if ($request->filled('parent_email') && $student->guardian?->parent_account_id) {
+                $newParentEmail = strtolower(trim((string) $request->parent_email));
+                $oldParentNormalized = $oldParentEmail ? strtolower(trim($oldParentEmail)) : null;
+                if ($newParentEmail !== $oldParentNormalized) {
+                    $parentAccount = User::find($student->guardian->parent_account_id);
+                    $emailTaken = User::whereRaw('LOWER(email) = ?', [$newParentEmail])
+                        ->where('id', '!=', $student->guardian->parent_account_id)
+                        ->exists();
+                    if ($parentAccount && $parentAccount->isParent() && !$emailTaken) {
+                        $parentAccount->update(['email' => $newParentEmail]);
+                    }
+                }
+            }
+
             // Handle Dynamic Verification Documents
             if ($request->has('documents') && is_array($request->documents)) {
                 foreach ($request->documents as $docRow) {
                     $docName = $docRow['name'] ?? null;
                     $docFile = $docRow['file'] ?? null;
                     if ($docFile && $docFile->isValid()) {
-                        $docFileName = 'doc_' . time() . '_' . Str::random(8) . '.' . $docFile->getClientOriginalExtension();
+                        $ext = $docFile->extension() ?: 'bin';
+                        $docFileName = 'doc_' . time() . '_' . Str::random(8) . '.' . $ext;
                         $fileSize = $docFile->getSize();
-                        $fileType = $docFile->getClientMimeType();
+                        $fileType = $docFile->getMimeType() ?: $docFile->getClientMimeType();
                         $origName = $docFile->getClientOriginalName();
                         $storedPath = $docFile->storeAs('student_documents', $docFileName, 'local');
                         StudentDocument::create([
@@ -1398,5 +1663,413 @@ class StudentController extends Controller
         }
 
         return redirect()->back()->with('success', $message);
+    }
+
+    private function createOrUpdateStudentPortalUser(Student $student, ?string $plainPassword = null): array
+    {
+        $tempPassword = $plainPassword ?: ($student->admission_no ?: 'Student@' . date('Y'));
+        $email = $student->student_email
+            ? strtolower(trim($student->student_email))
+            : (strtolower(preg_replace('/[^a-zA-Z0-9._-]/', '', (string) $student->admission_no)) . '@student.local');
+
+        $user = $student->user_id ? User::find($student->user_id) : null;
+        if (!$user) {
+            $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+        }
+
+        if ($user) {
+            $user->update([
+                'name' => $student->full_name,
+                'password' => Hash::make($tempPassword),
+                'must_change_password' => true,
+                'is_active' => true,
+            ]);
+        } else {
+            $user = User::create([
+                'name' => $student->full_name,
+                'email' => $email,
+                'password' => Hash::make($tempPassword),
+                'role' => 'STUDENT',
+                'school_id' => $student->school_id ?? 1,
+                'must_change_password' => true,
+                'is_active' => true,
+            ]);
+        }
+
+        if ((int) $student->user_id !== (int) $user->id) {
+            $student->update(['user_id' => $user->id]);
+        }
+
+        return ['user' => $user, 'temp_password' => $tempPassword];
+    }
+
+    /**
+     * Provisions or resets a student's portal login account from the admin screen.
+     */
+    public function provisionPortalAccount(Request $request, $id)
+    {
+        $student = Student::findOrFail($id);
+        $validated = $request->validate([
+            'password' => 'nullable|string|min:6|max:100',
+        ]);
+
+        $result = $this->createOrUpdateStudentPortalUser($student, $validated['password'] ?? null);
+
+        return back()->with('success', "Student portal login ready. Admission No: {$student->admission_no} / Email: {$result['user']->email}. Temporary password set (must change on first sign-in).");
+    }
+
+    /**
+     * Bulk provisions portal accounts for active students missing a linked user_id.
+     */
+    public function bulkProvisionPortalAccounts(Request $request)
+    {
+        $school = School::first();
+        $schoolId = $school?->id ?? 1;
+
+        $query = Student::where('school_id', $schoolId)
+            ->where('status', 'active')
+            ->whereNull('user_id');
+
+        if ($request->filled('class_id')) {
+            $classId = (int) $request->input('class_id');
+            $query->whereHas('latestEnrollment', fn ($q) => $q->where('class_id', $classId));
+        }
+
+        $students = $query->orderBy('id')->get();
+        if ($students->isEmpty()) {
+            return back()->with('info', 'All matching active students already have portal logins.');
+        }
+
+        $createdRows = [];
+        foreach ($students as $student) {
+            $res = $this->createOrUpdateStudentPortalUser($student);
+            $createdRows[] = [
+                'admission_no' => $student->admission_no,
+                'name' => $student->full_name,
+                'login_email' => $res['user']->email,
+                'temporary_password' => $res['temp_password'],
+            ];
+        }
+
+        if ($request->boolean('download_csv')) {
+            $csv = "Admission No,Student Name,Login Email,Temporary Password\n";
+            foreach ($createdRows as $row) {
+                $csv .= '"' . implode('","', array_map(fn ($v) => str_replace('"', '""', (string) $v), $row)) . "\"\n";
+            }
+
+            return response($csv, 200, [
+                'Content-Type' => 'text/csv',
+                'Content-Disposition' => 'attachment; filename="student_portal_credentials.csv"',
+            ]);
+        }
+
+        return back()->with('success', count($createdRows) . ' student portal login account(s) provisioned.');
+    }
+
+    /**
+     * Creates or updates a dedicated PARENT portal login account for a guardian
+     * and automatically links all matching sibling guardian records.
+     */
+    private function createOrUpdateParentPortalUser(
+        Guardian $guardian,
+        ?string $plainPassword = null,
+        ?string $customEmail = null,
+        bool $mustChangePassword = true,
+        ?bool $isActive = null,
+        bool $resetPasswordWhenBlank = true
+    ): array {
+        $guardian->loadMissing('student');
+        $primaryPhone = preg_replace('/\D+/', '', (string) ($guardian->father_phone ?: $guardian->mother_phone ?: $guardian->emergency_contact_phone));
+        $generatedPassword = $primaryPhone && strlen($primaryPhone) >= 6
+            ? $primaryPhone
+            : ($guardian->student?->admission_no ? 'Parent@' . $guardian->student->admission_no : 'Parent@' . date('Y'));
+
+        $displayName = trim((string) ($guardian->father_name ?: $guardian->mother_name ?: $guardian->emergency_contact_name ?: 'Parent / Guardian'));
+        $customEmailClean = $customEmail ? strtolower(trim($customEmail)) : null;
+        $rawEmail = $customEmailClean ?: ($guardian->parent_email ? strtolower(trim($guardian->parent_email)) : null);
+        $fallbackEmail = $primaryPhone
+            ? "parent.{$primaryPhone}@parent.local"
+            : "parent.g{$guardian->id}@parent.local";
+        $email = $rawEmail ?: $fallbackEmail;
+
+        $user = $guardian->parent_account_id ? User::find($guardian->parent_account_id) : null;
+        if ($customEmailClean) {
+            $conflict = User::whereRaw('LOWER(email) = ?', [$customEmailClean])
+                ->when($user, fn ($q) => $q->where('id', '!=', $user->id))
+                ->first();
+            if ($conflict) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'email' => "The email '{$customEmailClean}' is already used by another user account.",
+                ]);
+            }
+        } elseif (!$user) {
+            $existingByEmail = User::whereRaw('LOWER(email) = ?', [$email])->first();
+            if ($existingByEmail) {
+                if ($existingByEmail->isParent()) {
+                    $user = $existingByEmail;
+                } else {
+                    // Never hijack a staff or student account sharing an email address.
+                    $email = "parent.g{$guardian->id}." . substr(md5((string) $guardian->id), 0, 4) . '@parent.local';
+                }
+            }
+        }
+
+        $passwordToApply = $plainPassword ?: ((!$user || $resetPasswordWhenBlank) ? $generatedPassword : null);
+
+        if ($user) {
+            $updates = [
+                'name' => $displayName,
+                'must_change_password' => $mustChangePassword,
+                'is_active' => $isActive ?? true,
+            ];
+            if ($customEmailClean) {
+                $updates['email'] = $customEmailClean;
+            }
+            if ($passwordToApply !== null) {
+                $updates['password'] = Hash::make($passwordToApply);
+            }
+            $user->update($updates);
+        } else {
+            $user = User::create([
+                'name' => $displayName,
+                'email' => $email,
+                'password' => Hash::make($passwordToApply ?? $generatedPassword),
+                'role' => 'PARENT',
+                'school_id' => $guardian->student?->school_id ?? 1,
+                'must_change_password' => $mustChangePassword,
+                'is_active' => $isActive ?? true,
+            ]);
+        }
+
+        $guardianUpdates = ['parent_account_id' => $user->id];
+        if ($customEmailClean || !$guardian->parent_email) {
+            $guardianUpdates['parent_email'] = $user->email;
+        }
+        // Sync matching phone/email siblings before/after setting parent_account_id
+        $guardian->syncSiblings(['parent_account_id' => $user->id, 'parent_email' => $user->email]);
+        $guardian->update($guardianUpdates);
+        if ($guardian->parent_email) {
+            Guardian::where('id', '!=', $guardian->id)
+                ->whereRaw('LOWER(parent_email) = ?', [strtolower(trim($guardian->parent_email))])
+                ->whereNull('parent_account_id')
+                ->update(['parent_account_id' => $user->id]);
+        }
+
+        return [
+            'user' => $user->fresh(),
+            'temp_password' => $passwordToApply,
+            'phone' => $guardian->father_phone ?: $guardian->mother_phone ?: $guardian->emergency_contact_phone,
+        ];
+    }
+
+    public function provisionParentAccount(Request $request, int $id)
+    {
+        $guardian = Guardian::with('student')->findOrFail($id);
+        $validated = $request->validate([
+            'email' => 'nullable|email|max:255',
+            'password' => 'nullable|string|min:6|max:100',
+            'must_change_password' => 'nullable|boolean',
+            'is_active' => 'nullable|boolean',
+            'manage_form' => 'nullable|boolean',
+        ]);
+
+        $isManageForm = $request->boolean('manage_form');
+        $mustChange = $isManageForm ? $request->boolean('must_change_password') : true;
+        $isActive = $isManageForm ? $request->boolean('is_active', true) : true;
+        $resetWhenBlank = !$isManageForm;
+
+        $res = $this->createOrUpdateParentPortalUser(
+            $guardian,
+            $validated['password'] ?? null,
+            $validated['email'] ?? null,
+            $mustChange,
+            $isActive,
+            $resetWhenBlank
+        );
+        $phoneNote = $res['phone'] ? "Mobile: {$res['phone']} / " : '';
+        $pwNote = $res['temp_password'] ? ' Password updated.' : ' Existing password retained.';
+
+        return back()->with('success', "Parent credentials saved ({$phoneNote}Email: {$res['user']->email}).{$pwNote}");
+    }
+
+    public function toggleParentAccountStatus(Request $request, int $id)
+    {
+        $guardian = Guardian::with('parentAccount')->findOrFail($id);
+        $user = $guardian->parentAccount;
+
+        if (!$user || !$user->isParent()) {
+            return back()->with('error', 'No parent login account is provisioned for this guardian yet.');
+        }
+
+        $nextActive = !($user->is_active !== false);
+        $user->update(['is_active' => $nextActive]);
+
+        return back()->with('success', 'Parent login account ' . ($nextActive ? 'activated.' : 'suspended.'));
+    }
+
+    public function bulkProvisionParentAccounts(Request $request)
+    {
+        $school = School::first();
+        $schoolId = $school?->id ?? 1;
+
+        $guardians = Guardian::with('student')
+            ->whereNull('parent_account_id')
+            ->whereHas('student', fn ($q) => $q->where('school_id', $schoolId)->where('status', 'active'))
+            ->orderBy('id')
+            ->get();
+
+        if ($guardians->isEmpty()) {
+            return back()->with('info', 'All active parent / guardian records already have portal logins.');
+        }
+
+        $createdRows = [];
+        foreach ($guardians as $guardian) {
+            $guardian->refresh();
+            if ($guardian->parent_account_id) {
+                continue;
+            }
+            $res = $this->createOrUpdateParentPortalUser($guardian);
+            $createdRows[] = [
+                'parent_name' => $res['user']->name,
+                'phone' => $res['phone'] ?? '',
+                'email' => $res['user']->email,
+                'child_admission_no' => $guardian->student?->admission_no ?? '',
+                'temporary_password' => $res['temp_password'],
+            ];
+        }
+
+        if ($request->boolean('download_csv')) {
+            $csv = "Parent Name,Phone,Login Email,Child Admission No,Temporary Password\n";
+            foreach ($createdRows as $row) {
+                $csv .= '"' . implode('","', array_map(fn ($v) => str_replace('"', '""', (string) $v), $row)) . "\"\n";
+            }
+
+            return response($csv, 200, [
+                'Content-Type' => 'text/csv',
+                'Content-Disposition' => 'attachment; filename="parent_portal_credentials.csv"',
+            ]);
+        }
+
+        return back()->with('success', count($createdRows) . ' parent login account(s) provisioned.');
+    }
+
+    /**
+     * Lists pending & recent leave, profile update, and homework submission requests.
+     */
+    public function portalRequests(Request $request)
+    {
+        $school = School::first();
+        $schoolId = $school?->id ?? 1;
+
+        $leaveRequests = StudentLeaveRequest::with(['student.latestEnrollment.schoolClass', 'student.latestEnrollment.section', 'reviewer'])
+            ->where('school_id', $schoolId)
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get();
+
+        $profileRequests = StudentProfileUpdateRequest::with(['student.latestEnrollment.schoolClass', 'student.latestEnrollment.section', 'reviewer'])
+            ->where('school_id', $schoolId)
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get();
+
+        $homeworkSubmissions = StudyHomeworkSubmission::with(['homework.subject', 'student'])
+            ->whereHas('homework', fn ($q) => $q->where('school_id', $schoolId))
+            ->orderByRaw("CASE WHEN status = 'submitted' THEN 0 ELSE 1 END")
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get();
+
+        return view('students.portal_requests', compact('school', 'leaveRequests', 'profileRequests', 'homeworkSubmissions'));
+    }
+
+    public function reviewLeaveRequest(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:approved,rejected',
+            'review_remarks' => 'nullable|string|max:500',
+        ]);
+
+        $leave = StudentLeaveRequest::findOrFail($id);
+        $leave->update([
+            'status' => $validated['status'],
+            'reviewed_by' => $request->user()?->id,
+            'reviewed_at' => now(),
+            'review_remarks' => $validated['review_remarks'] ?? null,
+        ]);
+
+        if ($validated['status'] === 'approved' && $leave->from_date && $leave->to_date) {
+            foreach (CarbonPeriod::create($leave->from_date, $leave->to_date) as $day) {
+                Attendance::updateOrCreate(
+                    [
+                        'school_id' => $leave->school_id ?? 1,
+                        'student_id' => $leave->student_id,
+                        'type' => 'student',
+                        'date' => $day->toDateString(),
+                    ],
+                    [
+                        'status' => 'excused',
+                        'remarks' => 'Approved ' . $leave->leave_type . ' Leave',
+                    ]
+                );
+            }
+        }
+
+        return back()->with('success', "Leave request marked as {$validated['status']}.");
+    }
+
+    public function gradeHomeworkSubmission(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'marks' => 'nullable|numeric|min:0|max:1000',
+            'remarks' => 'nullable|string|max:500',
+            'status' => 'required|in:checked,graded,resubmit',
+        ]);
+
+        $sub = StudyHomeworkSubmission::findOrFail($id);
+        $sub->update([
+            'marks' => $validated['marks'] ?? null,
+            'remarks' => $validated['remarks'] ?? null,
+            'status' => $validated['status'],
+        ]);
+
+        return back()->with('success', 'Homework submission updated.');
+    }
+
+    public function reviewProfileRequest(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:approved,rejected',
+            'review_remarks' => 'nullable|string|max:500',
+        ]);
+
+        $req = StudentProfileUpdateRequest::with('student.guardian')->findOrFail($id);
+        $req->update([
+            'status' => $validated['status'],
+            'reviewed_by' => $request->user()?->id,
+            'reviewed_at' => now(),
+            'review_remarks' => $validated['review_remarks'] ?? null,
+        ]);
+
+        if ($validated['status'] === 'approved' && $req->student) {
+            $changes = $req->requested_changes ?? [];
+            $studentUpdates = [];
+            if (!empty($changes['phone'])) {
+                $studentUpdates['student_phone'] = $changes['phone'];
+            }
+            if (!empty($changes['email'])) {
+                $studentUpdates['student_email'] = $changes['email'];
+            }
+            if (!empty($changes['address'])) {
+                $studentUpdates['current_address'] = $changes['address'];
+            }
+            if (!empty($studentUpdates)) {
+                $req->student->update($studentUpdates);
+            }
+        }
+
+        return back()->with('success', "Profile update request marked as {$validated['status']}.");
     }
 }

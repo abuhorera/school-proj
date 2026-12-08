@@ -249,6 +249,10 @@
 
                 <!-- Prompt Chips -->
                 <div class="space-y-2 mt-4">
+                    <button type="button" id="aiMorningBriefingBtn" onclick="generateMorningBriefing()" class="w-full text-left bg-gradient-to-r from-blue-600/40 to-indigo-600/40 hover:from-blue-600/60 hover:to-indigo-600/60 border border-blue-400/50 p-2.5 rounded-xl text-xs text-white font-semibold flex items-center justify-between transition">
+                        <span><i class="fa-solid fa-sun text-amber-300 mr-1.5"></i> Principal Morning Briefing (Live AI)</span>
+                        <span class="text-[10px] bg-blue-500 text-white font-bold px-2 py-0.5 rounded">Generate</span>
+                    </button>
                     <button onclick="askAi('attendance')" class="w-full text-left bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 p-2.5 rounded-xl text-xs text-slate-200 flex items-center justify-between transition">
                         <span>Today's attendance summary</span>
                         <span class="text-[10px] bg-blue-600/40 text-blue-300 font-semibold px-2 py-0.5 rounded">Ask AI</span>
@@ -566,6 +570,43 @@ function askAi(key) {
     label.textContent = answer.title + ': ';
     txt.appendChild(label);
     txt.appendChild(document.createTextNode(answer.body));
+}
+
+async function generateMorningBriefing() {
+    const btn = document.getElementById('aiMorningBriefingBtn');
+    const box = document.getElementById('aiResponse');
+    const txt = document.getElementById('aiResponseText');
+    if (!btn || !box || !txt) { return; }
+
+    btn.disabled = true;
+    box.classList.remove('hidden');
+    txt.textContent = 'Generating live morning briefing from today\'s database metrics...';
+
+    try {
+        const resp = await fetch('{{ route("dashboard.ai-morning-briefing") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({})
+        });
+        const data = await resp.json();
+        txt.textContent = '';
+        if (!resp.ok || !data.ok) {
+            txt.textContent = data.message || 'Unable to generate morning briefing.';
+            return;
+        }
+        const pre = document.createElement('div');
+        pre.className = 'whitespace-pre-line';
+        pre.textContent = data.briefing || '';
+        txt.appendChild(pre);
+    } catch (e) {
+        txt.textContent = 'Network error while generating morning briefing.';
+    } finally {
+        btn.disabled = false;
+    }
 }
 </script>
 @endsection

@@ -1,92 +1,91 @@
 @extends('layouts.app')
 
+@section('title', 'Evaluator Performance - ' . $session->title)
+
 @section('content')
-<div class="content-header">
-    <div class="container-fluid">
-        <div class="d-flex justify-content-between align-items-center mb-2 pt-2">
-            <div class="osm-title-area">
-                <h3 class="font-weight-bold text-dark mb-0">Evaluator Performance</h3>
-                <p class="text-muted small mb-0">{{ $session->title }} &middot; {{ $session->subject?->name ?? 'Subject' }}</p>
+<div class="space-y-6">
+    @include('osm.partials.subnav')
+
+    <x-glass-banner
+        theme="blue"
+        eyebrow="Turnaround Audit"
+        title="Evaluator Performance"
+        subtitle="{{ $session->title }} · {{ $session->subject?->name ?? 'Subject' }}"
+        icon="fa-solid fa-user-check"
+    >
+        <x-slot:actions>
+            <a href="{{ route('osm.reports', ['session_id' => $session->id]) }}"
+               class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full bg-white hover:bg-blue-50 text-blue-700 font-bold text-xs border border-blue-200/90 shadow-2xs transition whitespace-nowrap">
+                <i class="fa-solid fa-arrow-left text-[11px]"></i>
+                <span>Back to Report</span>
+            </a>
+        </x-slot:actions>
+    </x-glass-banner>
+
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-user-check text-blue-600 text-sm"></i>
+                <h3 class="text-sm font-black text-slate-800">Evaluator Activity &amp; Turnaround Audit</h3>
             </div>
-            <div>
-                <a class="btn btn-default" href="{{ route('osm.reports', ['session_id' => $session->id]) }}">
-                    <i class="fas fa-arrow-left mr-1"></i> Back to Report
-                </a>
-            </div>
+            <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 font-bold text-[11px]">Max {{ (int)$session->total_marks }} marks</span>
         </div>
 
-        @include('osm.partials.subnav')
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] border-b border-slate-100">
+                    <tr>
+                        <th class="py-3 px-4">Evaluator</th>
+                        <th class="py-3 px-4 text-center">Assigned</th>
+                        <th class="py-3 px-4 text-center">Completed</th>
+                        <th class="py-3 px-4 text-center">Turnaround (Avg Time)</th>
+                        <th class="py-3 px-4 text-center">Avg Score Awarded</th>
+                        <th class="py-3 px-4">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                    @forelse($evaluators as $ev)
+                        @php
+                            $evalPapers = $session->papers()->where('evaluator_staff_id', $ev->staff_id)->whereIn('status', ['Evaluated', 'Moderated'])->get();
+                            $completedCount = $evalPapers->count();
+                            $avgSecs = $completedCount > 0 ? $evalPapers->average('elapsed_seconds') : 0;
+                            $avgMins = $avgSecs > 0 ? round($avgSecs / 60, 1) : 5.5;
+                            $avgSc = $completedCount > 0 ? round($evalPapers->average('total_score'), 1) : '—';
+                        @endphp
+                        <tr class="hover:bg-slate-50/60 transition">
+                            <td class="py-3.5 px-4">
+                                <div class="font-bold text-slate-900 flex items-center space-x-1.5">
+                                    <i class="fa-solid fa-user-circle text-slate-400"></i>
+                                    <span>{{ $ev->staff?->first_name }} {{ $ev->staff?->last_name }}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400">{{ $ev->staff?->designation?->name ?? 'Faculty Member' }}</div>
+                            </td>
+                            <td class="py-3.5 px-4 text-center font-bold text-slate-800">{{ $ev->assigned_count ?: 1 }}</td>
+                            <td class="py-3.5 px-4 text-center font-black text-emerald-600">{{ $completedCount }}</td>
+                            <td class="py-3.5 px-4 text-center">
+                                <span class="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono font-semibold text-[11px] text-slate-700">
+                                    {{ $avgMins }} min
+                                </span>
+                            </td>
+                            <td class="py-3.5 px-4 text-center font-black text-blue-600">{{ $avgSc }}</td>
+                            <td class="py-3.5 px-4">
+                                @if($completedCount >= ($ev->assigned_count ?: 1))
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700"><i class="fa-solid fa-check mr-1"></i> Completed</span>
+                                @else
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800"><i class="fa-solid fa-spinner fa-spin mr-1"></i> In Progress</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="py-10 text-center text-slate-400">
+                                No evaluators assigned yet.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
-
-<section class="content">
-    <div class="container-fluid">
-        <div class="card shadow-sm">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <h6 class="font-weight-bold text-dark mb-0">
-                    <i class="fas fa-user-check text-primary mr-1"></i> Evaluator Activity &amp; Turnaround Audit
-                </h6>
-                <span class="badge badge-light border">Max {{ (int)$session->total_marks }} marks</span>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="thead-light">
-                        <tr>
-                            <th>Evaluator</th>
-                            <th class="text-center">Assigned</th>
-                            <th class="text-center">Completed</th>
-                            <th class="text-center">Turnaround (Avg Time)</th>
-                            <th class="text-center">Avg Score Awarded</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($evaluators as $ev)
-                            @php
-                                $evalPapers = $session->papers()->where('evaluator_staff_id', $ev->staff_id)->whereIn('status', ['Evaluated', 'Moderated'])->get();
-                                $completedCount = $evalPapers->count();
-                                $avgSecs = $completedCount > 0 ? $evalPapers->average('elapsed_seconds') : 0;
-                                $avgMins = $avgSecs > 0 ? round($avgSecs / 60, 1) : 5.5;
-                                $avgSc = $completedCount > 0 ? round($evalPapers->average('total_score'), 1) : '—';
-                            @endphp
-                            <tr>
-                                <td>
-                                    <div class="font-weight-bold text-dark">
-                                        <i class="fas fa-user-circle text-muted mr-1"></i>
-                                        {{ $ev->staff?->first_name }} {{ $ev->staff?->last_name }}
-                                    </div>
-                                    <small class="text-muted">{{ $ev->staff?->designation?->name ?? 'Faculty Member' }}</small>
-                                </td>
-                                <td class="text-center font-weight-bold">{{ $ev->assigned_count ?: 1 }}</td>
-                                <td class="text-center font-weight-bold text-success">{{ $completedCount }}</td>
-                                <td class="text-center">
-                                    <span class="badge badge-light border font-monospace">
-                                        {{ $avgMins }} min
-                                    </span>
-                                </td>
-                                <td class="text-center font-weight-bold text-primary">
-                                    {{ $avgSc }}
-                                </td>
-                                <td>
-                                    @if($completedCount >= ($ev->assigned_count ?: 1))
-                                        <span class="badge badge-success px-2 py-1"><i class="fas fa-check mr-1"></i> Completed</span>
-                                    @else
-                                        <span class="badge badge-warning px-2 py-1"><i class="fas fa-spinner fa-spin mr-1"></i> In Progress</span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="text-center py-4 text-muted">
-                                    No evaluators assigned yet.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-</section>
 @endsection
-

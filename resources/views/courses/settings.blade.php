@@ -1,212 +1,205 @@
 @extends('layouts.app')
-@section('flash_success_handled', '1')
 
-@section('title', 'Course Settings & Configuration · Online Courses & LMS')
-
-@push('styles')
-<link rel="stylesheet" href="{{ asset('css/courses.css') }}">
-@endpush
+@section('title', 'Course Settings - Online Courses & LMS')
 
 @section('content')
-<div class="content-wrapper">
-    <div class="content">
-        <div class="container-fluid pt-3">
-            @include('courses._header', ['activeTab' => 'settings'])
+<link rel="stylesheet" href="{{ asset('css/courses.css') }}">
 
-            @if(session('success'))
-                <div class="alert alert-success alert-dismissible fade show" role="alert">
-                    <i class="fas fa-check-circle mr-2"></i>{{ session('success') }}
-                    <button type="button" class="close" data-dismiss="alert">&times;</button>
-                </div>
-            @endif
+<div class="px-4 py-3 space-y-6">
+    @include('courses._header', [
+        'title' => 'LMS Policy & Accounting Settings',
+        'subtitle' => 'Configure video completion thresholds, inactivity triggers, cashier ledger heads, and alerts.',
+        'activeTab' => 'settings'
+    ])
 
-            <div class="row">
-                <!-- 1. Completing Lessons & Pacing Rules -->
-                <div class="col-lg-6 mb-4">
-                    <form action="{{ route('courses.settings.save') }}" method="POST" class="co-box h-100">
-                        @csrf
-                        <div class="d-flex align-items-center mb-3">
-                            <span class="tpl-ico is-blue mr-2"><i class="fas fa-user-clock"></i></span>
-                            <div>
-                                <h6 class="font-weight-bold text-dark mb-0">Completing lessons &amp; Pacing</h6>
-                                <small class="text-muted">Honest progress tracking metrics and at-risk triggers.</small>
-                            </div>
-                        </div>
-
-                        <div class="form-row mb-3">
-                            <div class="col-6">
-                                <label class="small text-muted font-weight-bold mb-1">Video Watch Required (%)</label>
-                                <input type="number" name="watch_pct" class="form-control" value="{{ $settings['watch_pct'] ?? 90 }}" min="10" max="100">
-                                <small class="text-muted">Prevents fast-forward skipping.</small>
-                            </div>
-                            <div class="col-6">
-                                <label class="small text-muted font-weight-bold mb-1">Reading Speed (WPM)</label>
-                                <input type="number" name="read_wpm" class="form-control" value="{{ $settings['read_wpm'] ?? 200 }}" min="50" max="500">
-                                <small class="text-muted">Words per minute for articles.</small>
-                            </div>
-                        </div>
-
-                        <div class="form-row mb-3">
-                            <div class="col-6">
-                                <label class="small text-muted font-weight-bold mb-1">Inactive Threshold (Days)</label>
-                                <input type="number" name="inactive_days" class="form-control" value="{{ $settings['inactive_days'] ?? 7 }}">
-                                <small class="text-muted">Mark as inactive if not logged in.</small>
-                            </div>
-                            <div class="col-6">
-                                <label class="small text-muted font-weight-bold mb-1">At-Risk Inactivity (Days)</label>
-                                <input type="number" name="at_risk_inactive_days" class="form-control" value="{{ $settings['at_risk_inactive_days'] ?? 14 }}">
-                                <small class="text-muted">High alert in reports and dashboard.</small>
-                            </div>
-                        </div>
-
-                        <div class="form-row mb-3">
-                            <div class="col-6">
-                                <label class="small text-muted font-weight-bold mb-1">Behind Tolerance (Points)</label>
-                                <input type="number" name="behind_points" class="form-control" value="{{ $settings['behind_points'] ?? 15 }}">
-                            </div>
-                            <div class="col-6">
-                                <label class="small text-muted font-weight-bold mb-1">At-Risk Tolerance (Points)</label>
-                                <input type="number" name="at_risk_behind_points" class="form-control" value="{{ $settings['at_risk_behind_points'] ?? 30 }}">
-                            </div>
-                        </div>
-
-                        <div class="custom-control custom-checkbox mb-4">
-                            <input type="checkbox" name="allow_self_enrol" class="custom-control-input" id="cbSelfEnrol" value="1" {{ ($settings['allow_self_enrol'] ?? '1') == '1' ? 'checked' : '' }}>
-                            <label class="custom-control-label small font-weight-bold" for="cbSelfEnrol">
-                                Allow learners to self-enrol into eligible free courses from My Learning portal
-                            </label>
-                        </div>
-
-                        <button type="submit" class="btn tpl-btn-primary font-weight-bold">
-                            <i class="fas fa-save mr-1"></i> Save Tracking Settings
-                        </button>
-                    </form>
-                </div>
-
-                <!-- 2. Selling Paid Courses & General Ledger Integration -->
-                <div class="col-lg-6 mb-4">
-                    <form action="{{ route('courses.settings.save') }}" method="POST" class="co-box h-100">
-                        @csrf
-                        <div class="d-flex align-items-center mb-3">
-                            <span class="tpl-ico is-green mr-2"><i class="fas fa-cash-register"></i></span>
-                            <div>
-                                <h6 class="font-weight-bold text-dark mb-0">Selling Paid Courses &amp; Accounts</h6>
-                                <small class="text-muted">Office cashier counter and General Ledger synchronization.</small>
-                            </div>
-                        </div>
-
-                        <div class="form-row mb-3">
-                            <div class="col-6">
-                                <label class="small text-muted font-weight-bold mb-1">Receipt Prefix</label>
-                                <input type="text" name="receipt_prefix" class="form-control" value="{{ $settings['receipt_prefix'] ?? 'CRS-RCP' }}">
-                            </div>
-                            <div class="col-6">
-                                <label class="small text-muted font-weight-bold mb-1">Refund Window (Days)</label>
-                                <input type="number" name="refund_window_days" class="form-control" value="{{ $settings['refund_window_days'] ?? 7 }}">
-                            </div>
-                        </div>
-
-                        <div class="form-group mb-3">
-                            <label class="small text-muted font-weight-bold mb-1">General Ledger Income Head</label>
-                            <select name="income_head_id" class="form-control">
-                                @foreach($incomeHeads as $ih)
-                                    <option value="{{ $ih->id }}" {{ ($settings['income_head_id'] ?? '') == $ih->id ? 'selected' : '' }}>{{ $ih->name }}</option>
-                                @endforeach
-                            </select>
-                            <small class="text-muted">Course sales receipts are booked to this account.</small>
-                        </div>
-
-                        <div class="form-group mb-3">
-                            <label class="small text-muted font-weight-bold mb-1">General Ledger Refund Expense Head</label>
-                            <select name="refund_head_id" class="form-control">
-                                @foreach($expenseHeads as $eh)
-                                    <option value="{{ $eh->id }}" {{ ($settings['refund_head_id'] ?? '') == $eh->id ? 'selected' : '' }}>{{ $eh->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="custom-control custom-checkbox mb-3">
-                            <input type="checkbox" name="post_to_accounts" class="custom-control-input" id="cbPostAcc" value="1" {{ ($settings['post_to_accounts'] ?? '1') == '1' ? 'checked' : '' }}>
-                            <label class="custom-control-label small font-weight-bold" for="cbPostAcc">
-                                Automatically post receipts into General Ledger Accounts
-                            </label>
-                        </div>
-
-                        <div class="d-flex justify-content-between align-items-center pt-3 border-top">
-                            <button type="submit" class="btn tpl-btn-primary font-weight-bold">
-                                <i class="fas fa-save mr-1"></i> Save Selling Settings
-                            </button>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- 3. Notifications & Engagement Configuration -->
-                <div class="col-12 mb-4">
-                    <form action="{{ route('courses.settings.save') }}" method="POST" class="co-box" id="notifications">
-                        @csrf
-                        <div class="d-flex align-items-center mb-3">
-                            <span class="tpl-ico is-amber mr-2"><i class="fas fa-bell"></i></span>
-                            <div>
-                                <h6 class="font-weight-bold text-dark mb-0">Automated LMS Notifications</h6>
-                                <small class="text-muted">Triggers for WhatsApp, SMS, and portal bell alerts.</small>
-                            </div>
-                        </div>
-
-                        <div class="row">
-                            <div class="col-md-4 mb-3">
-                                <div class="custom-control custom-switch">
-                                    <input type="checkbox" name="notify_enrolled" class="custom-control-input" id="swEnrol" value="1" {{ ($settings['notify_enrolled'] ?? '1') == '1' ? 'checked' : '' }}>
-                                    <label class="custom-control-label small font-weight-bold" for="swEnrol">Enrolment welcome message</label>
-                                </div>
-                                <small class="text-muted d-block pl-4">Sent when student is enrolled.</small>
-                            </div>
-                            <div class="col-md-4 mb-3">
-                                <div class="custom-control custom-switch">
-                                    <input type="checkbox" name="notify_drip" class="custom-control-input" id="swDrip" value="1" {{ ($settings['notify_drip'] ?? '1') == '1' ? 'checked' : '' }}>
-                                    <label class="custom-control-label small font-weight-bold" for="swDrip">Section drip unlock alert</label>
-                                </div>
-                                <small class="text-muted d-block pl-4">Notifies when new modules unlock.</small>
-                            </div>
-                            <div class="col-md-4 mb-3">
-                                <div class="custom-control custom-switch">
-                                    <input type="checkbox" name="notify_graded" class="custom-control-input" id="swGraded" value="1" {{ ($settings['notify_graded'] ?? '1') == '1' ? 'checked' : '' }}>
-                                    <label class="custom-control-label small font-weight-bold" for="swGraded">Grading &amp; feedback notification</label>
-                                </div>
-                                <small class="text-muted d-block pl-4">Sent when teacher evaluates hand-in.</small>
-                            </div>
-                            <div class="col-md-4 mb-3">
-                                <div class="custom-control custom-switch">
-                                    <input type="checkbox" name="notify_certificate" class="custom-control-input" id="swCert" value="1" {{ ($settings['notify_certificate'] ?? '1') == '1' ? 'checked' : '' }}>
-                                    <label class="custom-control-label small font-weight-bold" for="swCert">Certificate ready download link</label>
-                                </div>
-                                <small class="text-muted d-block pl-4">Sent on course completion.</small>
-                            </div>
-                            <div class="col-md-4 mb-3">
-                                <div class="custom-control custom-switch">
-                                    <input type="checkbox" name="notify_nudge" class="custom-control-input" id="swNudge" value="1" {{ ($settings['notify_nudge'] ?? '1') == '1' ? 'checked' : '' }}>
-                                    <label class="custom-control-label small font-weight-bold" for="swNudge">Inactivity nudges</label>
-                                </div>
-                                <small class="text-muted d-block pl-4">Re-engage falling-behind students.</small>
-                            </div>
-                            <div class="col-md-4 mb-3">
-                                <div class="custom-control custom-switch">
-                                    <input type="checkbox" name="qa_enabled" class="custom-control-input" id="swQA" value="1" {{ ($settings['qa_enabled'] ?? '1') == '1' ? 'checked' : '' }}>
-                                    <label class="custom-control-label small font-weight-bold" for="swQA">Learner Q&amp;A discussions</label>
-                                </div>
-                                <small class="text-muted d-block pl-4">Enable classroom discussion threads.</small>
-                            </div>
-                        </div>
-
-                        <div class="pt-3 border-top">
-                            <button type="submit" class="btn tpl-btn-primary font-weight-bold">
-                                <i class="fas fa-save mr-1"></i> Save Notification Preferences
-                            </button>
-                        </div>
-                    </form>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        <!-- 1. Completing Lessons & Pacing Rules -->
+        <form action="{{ route('courses.settings.save') }}" method="POST"
+              class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden flex flex-col">
+            @csrf
+            <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-stopwatch"></i>
+                </span>
+                <div>
+                    <h2 class="text-sm font-black text-slate-800">Completing Lessons &amp; Pacing</h2>
+                    <p class="text-[11px] text-slate-400">Honest progress tracking metrics and at-risk alert triggers.</p>
                 </div>
             </div>
-        </div>
+
+            <div class="p-6 space-y-4 text-xs flex-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1.5">Video Watch Required (%)</label>
+                        <input type="number" name="watch_pct" value="{{ $settings['watch_pct'] ?? 90 }}" min="10" max="100"
+                               class="w-full text-xs py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none font-bold">
+                        <p class="text-[11px] text-slate-400 mt-1">Prevents fast-forward skipping.</p>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1.5">Reading Speed (WPM)</label>
+                        <input type="number" name="read_wpm" value="{{ $settings['read_wpm'] ?? 200 }}" min="50" max="500"
+                               class="w-full text-xs py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none font-bold">
+                        <p class="text-[11px] text-slate-400 mt-1">Words per minute for articles.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1.5">Inactive Threshold (Days)</label>
+                        <input type="number" name="inactive_days" value="{{ $settings['inactive_days'] ?? 7 }}"
+                               class="w-full text-xs py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none">
+                        <p class="text-[11px] text-slate-400 mt-1">Mark inactive after N days away.</p>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1.5">At-Risk Inactivity (Days)</label>
+                        <input type="number" name="at_risk_inactive_days" value="{{ $settings['at_risk_inactive_days'] ?? 14 }}"
+                               class="w-full text-xs py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none">
+                        <p class="text-[11px] text-slate-400 mt-1">High-priority alert in reports.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1.5">Behind Tolerance (Points)</label>
+                        <input type="number" name="behind_points" value="{{ $settings['behind_points'] ?? 15 }}"
+                               class="w-full text-xs py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1.5">At-Risk Tolerance (Points)</label>
+                        <input type="number" name="at_risk_behind_points" value="{{ $settings['at_risk_behind_points'] ?? 30 }}"
+                               class="w-full text-xs py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <label class="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer">
+                    <input type="checkbox" name="allow_self_enrol" id="cbSelfEnrol" value="1" {{ ($settings['allow_self_enrol'] ?? '1') == '1' ? 'checked' : '' }} class="mt-0.5 rounded text-indigo-600">
+                    <span class="font-bold text-slate-700 leading-snug">
+                        Allow learners to self-enrol into eligible free courses from the My Learning portal
+                    </span>
+                </label>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50/70 border-t border-slate-100 flex justify-end">
+                <button type="submit"
+                        class="px-5 py-2.5 rounded-xl text-xs font-bold text-white transition cursor-pointer hover:brightness-110"
+                        style="background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);">
+                    <i class="fa-solid fa-floppy-disk mr-1.5"></i> Save Tracking Settings
+                </button>
+            </div>
+        </form>
+
+        <!-- 2. Selling Paid Courses & General Ledger Integration -->
+        <form action="{{ route('courses.settings.save') }}" method="POST"
+              class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden flex flex-col">
+            @csrf
+            <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-cash-register"></i>
+                </span>
+                <div>
+                    <h2 class="text-sm font-black text-slate-800">Selling Paid Courses &amp; Accounts</h2>
+                    <p class="text-[11px] text-slate-400">Office cashier receipt prefix and General Ledger mapping.</p>
+                </div>
+            </div>
+
+            <div class="p-6 space-y-4 text-xs flex-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1.5">Receipt Prefix</label>
+                        <input type="text" name="receipt_prefix" value="{{ $settings['receipt_prefix'] ?? 'CRS-RCP' }}"
+                               class="w-full text-xs py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1.5">Refund Window (Days)</label>
+                        <input type="number" name="refund_window_days" value="{{ $settings['refund_window_days'] ?? 7 }}"
+                               class="w-full text-xs py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none font-bold">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1.5">General Ledger Income Head</label>
+                    <select name="income_head_id" class="w-full text-xs py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50">
+                        @foreach($incomeHeads as $ih)
+                            <option value="{{ $ih->id }}" {{ ($settings['income_head_id'] ?? '') == $ih->id ? 'selected' : '' }}>{{ $ih->name }}</option>
+                        @endforeach
+                    </select>
+                    <p class="text-[11px] text-slate-400 mt-1">Course sales receipts are booked to this income ledger.</p>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1.5">General Ledger Refund Expense Head</label>
+                    <select name="refund_head_id" class="w-full text-xs py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50">
+                        @foreach($expenseHeads as $eh)
+                            <option value="{{ $eh->id }}" {{ ($settings['refund_head_id'] ?? '') == $eh->id ? 'selected' : '' }}>{{ $eh->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <label class="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer">
+                    <input type="checkbox" name="post_to_accounts" id="cbPostAcc" value="1" {{ ($settings['post_to_accounts'] ?? '1') == '1' ? 'checked' : '' }} class="mt-0.5 rounded text-emerald-600">
+                    <span class="font-bold text-slate-700 leading-snug">
+                        Automatically post paid receipts into General Ledger Accounts
+                    </span>
+                </label>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50/70 border-t border-slate-100 flex justify-end">
+                <button type="submit"
+                        class="px-5 py-2.5 rounded-xl text-xs font-bold text-white transition cursor-pointer hover:brightness-110"
+                        style="background: linear-gradient(135deg, #059669 0%, #10b981 100%);">
+                    <i class="fa-solid fa-floppy-disk mr-1.5"></i> Save Selling Settings
+                </button>
+            </div>
+        </form>
     </div>
+
+    <!-- 3. Notifications & Engagement Configuration -->
+    <form action="{{ route('courses.settings.save') }}" method="POST" id="notifications"
+          class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+        @csrf
+        <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-bell"></i>
+            </span>
+            <div>
+                <h2 class="text-sm font-black text-slate-800">Automated LMS Notifications &amp; Engagement</h2>
+                <p class="text-[11px] text-slate-400">Control learner portal alerts, grading updates, inactivity nudges, and Q&amp;A threads.</p>
+            </div>
+        </div>
+
+        @php
+            $toggles = [
+                ['name' => 'notify_enrolled', 'id' => 'swEnrol', 'title' => 'Enrolment welcome message', 'desc' => 'Sent immediately when a student is enrolled.'],
+                ['name' => 'notify_drip', 'id' => 'swDrip', 'title' => 'Section drip unlock alert', 'desc' => 'Notifies learners when scheduled chapters unlock.'],
+                ['name' => 'notify_graded', 'id' => 'swGraded', 'title' => 'Grading & feedback notification', 'desc' => 'Sent once instructors evaluate assignment hand-ins.'],
+                ['name' => 'notify_certificate', 'id' => 'swCert', 'title' => 'Certificate download link', 'desc' => 'Delivered automatically upon course completion.'],
+                ['name' => 'notify_nudge', 'id' => 'swNudge', 'title' => 'Inactivity nudges', 'desc' => 'Gently re-engages behind or quiet learners.'],
+                ['name' => 'qa_enabled', 'id' => 'swQA', 'title' => 'Learner Q&A discussions', 'desc' => 'Enable lesson discussion threads for students & staff.'],
+            ];
+        @endphp
+
+        <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            @foreach($toggles as $tg)
+                <label class="flex items-start justify-between gap-3 p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-slate-50 cursor-pointer transition">
+                    <div>
+                        <div class="font-bold text-slate-800">{{ $tg['title'] }}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">{{ $tg['desc'] }}</div>
+                    </div>
+                    <div class="shrink-0 mt-0.5">
+                        <input type="checkbox" name="{{ $tg['name'] }}" id="{{ $tg['id'] }}" value="1" {{ ($settings[$tg['name']] ?? '1') == '1' ? 'checked' : '' }} class="sr-only peer">
+                        <div class="w-10 h-5 bg-slate-200 peer-checked:bg-indigo-600 rounded-full relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+                    </div>
+                </label>
+            @endforeach
+        </div>
+
+        <div class="px-6 py-4 bg-slate-50/70 border-t border-slate-100 flex justify-end">
+            <button type="submit"
+                    class="px-5 py-2.5 rounded-xl text-xs font-bold text-white transition cursor-pointer hover:brightness-110"
+                    style="background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);">
+                <i class="fa-solid fa-floppy-disk mr-1.5"></i> Save Notification Preferences
+            </button>
+        </div>
+    </form>
 </div>
 @endsection
-

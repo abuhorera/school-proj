@@ -47,6 +47,10 @@ return [
         'TEACHER' => [
             'cbc.view', 'cbc.manage',
             'idcards.view', 'idcards.manage',
+            'certificates.view', 'certificates.manage',
+            'students.documents.view', 'students.documents.manage',
+            'compliance.view',
+            'hr.view', 'hr.manage',
         ],
 
         // Students and parents access only their own portal views (no admin/finance/staff routes).
@@ -77,6 +81,9 @@ return [
         // ── Audit log (admins only) ───────────────────────────────────────
         'audit.view' => ['AuditLogController@*'],
 
+        // ── System & AI settings (admins only) ────────────────────────────
+        'settings.manage' => ['SettingsController@*', 'SystemUpdateController@*'],
+
         // ── Public website content (admins only edit; anyone signed in can view) ──
         'website.manage' => ['POST|PUT|PATCH|DELETE SchoolWebsiteController@*'],
 
@@ -97,7 +104,7 @@ return [
             'FeeController@storePayment', 'FeeController@sendWhatsAppReceipt', 'CreditController@advance',
             'FeeController@openShift', 'FeeController@closeShift',
         ],
-        'fees.configure' => ['POST|PUT|PATCH|DELETE FeeController@*', 'POST|PUT|PATCH|DELETE ExternalPaymentController@*', 'POST|PUT|PATCH|DELETE BankDepositController@*', 'POST|PUT|PATCH|DELETE YearEndController@*', 'POST|PUT|PATCH|DELETE WriteOffController@*', 'POST|PUT|PATCH|DELETE CreditController@*', 'POST|PUT|PATCH|DELETE RefundController@*', 'POST|PUT|PATCH|DELETE ImportController@*', 'POST|PUT|PATCH|DELETE DataReviewController@*'],
+        'fees.configure' => ['POST|PUT|PATCH|DELETE FeeController@*', 'POST|PUT|PATCH|DELETE ExternalPaymentController@*', 'POST|PUT|PATCH|DELETE BankDepositController@*', 'POST|PUT|PATCH|DELETE YearEndController@*', 'POST|PUT|PATCH|DELETE WriteOffController@*', 'POST|PUT|PATCH|DELETE CreditController@*', 'POST|PUT|PATCH|DELETE RefundController@*', 'POST|PUT|PATCH|DELETE ImportController@*', 'POST|PUT|PATCH|DELETE DataReviewController@*', 'TransportController@feeSettings*'],
         'fees.view' => ['FeeController@*', 'ExternalPaymentController@*', 'BankDepositController@*', 'YearEndController@*', 'WriteOffController@*', 'CreditController@*', 'RefundController@*', 'ImportController@*', 'DataReviewController@*'],
 
         // ── Accounts ──────────────────────────────────────────────────────
@@ -115,12 +122,12 @@ return [
             'CanteenController@pos', 'CanteenController@posIdentify', 'CanteenController@posSearch',
             'CanteenController@posHolder', 'CanteenController@posSale', 'CanteenController@posRecent',
             'CanteenController@posSoldOut', 'CanteenController@posTopup', 'CanteenController@posReceipt',
-            'CanteenController@walletTopup',
+            'CanteenController@walletTopup', 'CanteenController@confirmTopup', 'CanteenController@rejectTopup',
         ],
         'canteen.manage' => ['POST|PUT|PATCH|DELETE CanteenController@*'],
-        'canteen.view' => ['CanteenController@*', 'ModulesController@canteen'],
+        'canteen.view' => ['CanteenController@*'],
 
-        // ── Payroll (HR) ──────────────────────────────────────────────────
+        // ── Payroll & HR (payroll rules sit above hr.* so accountants keep payroll) ─
         'payroll.manage' => [
             'StaffController@generatePayroll', 'StaffController@togglePayrollStatus',
             'StaffController@updateStaffSalary', 'StaffController@storeSalaryTemplate',
@@ -129,6 +136,17 @@ return [
         'payroll.view' => [
             'StaffController@payroll', 'StaffController@staffSalary',
             'StaffController@salaryTemplates', 'StaffController@loans',
+        ],
+        'hr.manage' => ['POST|PUT|PATCH|DELETE StaffController@*'],
+        'hr.view' => ['StaffController@*'],
+
+        // ── Student & Parent login credentials (admins only) ─────────────
+        'students.credentials' => [
+            'StudentController@provisionPortalAccount',
+            'StudentController@bulkProvisionPortalAccounts',
+            'StudentController@provisionParentAccount',
+            'StudentController@bulkProvisionParentAccounts',
+            'StudentController@toggleParentAccountStatus',
         ],
 
         // ── Inventory ─────────────────────────────────────────────────────
@@ -156,6 +174,30 @@ return [
             'POST|PUT|PATCH|DELETE ModulesController@deleteIdCardTemplate',
         ],
         'idcards.view' => ['ModulesController@idCards*'],
+
+        // ── Certificates & Documents ──────────────────────────────────────
+        'certificates.manage' => [
+            'POST|PUT|PATCH|DELETE ModulesController@*Certificate*',
+            'POST|PUT|PATCH|DELETE ModulesController@generateCertificates',
+            'POST|PUT|PATCH|DELETE ModulesController@revokeIssuedCertificate',
+            'POST|PUT|PATCH|DELETE ModulesController@handleCertificateRequest',
+            'POST|PUT|PATCH|DELETE StudentController@storeExit',
+        ],
+        'certificates.view' => [
+            'ModulesController@certificates*',
+            'ModulesController@*Certificate*',
+            'ModulesController@exportIssuedCertificates',
+            'StudentController@exits',
+            'StudentController@printExitTc',
+        ],
+
+        // ── Student Verification Documents ────────────────────────────────
+        'students.documents.manage' => ['DELETE StudentController@deleteDocument'],
+        'students.documents.view' => ['StudentController@downloadDocument'],
+
+        // ── Compliance Document Vault ─────────────────────────────────────
+        'compliance.manage' => ['POST|PUT|PATCH|DELETE ComplianceController@*'],
+        'compliance.view' => ['ComplianceController@*'],
 
         // ── Competency-Based Curriculum ───────────────────────────────────
         // No rule covered CbcAcademicsController at all, and abilityForRoute

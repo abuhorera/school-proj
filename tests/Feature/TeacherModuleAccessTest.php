@@ -63,9 +63,9 @@ class TeacherModuleAccessTest extends TestCase
             }
             if (Modules::moduleForRoute($route) === null) {
                 $action = Modules::shortAction($route) ?: 'closure:' . $route->uri();
-                // The access screens themselves are admin-only by their own
-                // ability, so they are not module-gated.
-                if (!str_starts_with($action, 'TeacherAccessController@')) {
+                // Admin-only governance screens are gated by their own permission
+                // ability and unrestricted-role check, so they are not modules.
+                if (!str_starts_with($action, 'TeacherAccessController@') && !str_starts_with($action, 'SettingsController@') && !str_starts_with($action, 'SystemUpdateController@')) {
                     $open[] = $action;
                 }
             }

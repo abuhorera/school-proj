@@ -13,7 +13,11 @@ use App\Models\Student;
 use App\Models\AcademicSession;
 use App\Models\School;
 use App\Models\SchoolComplianceProfile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use App\Services\Ai\AiUsageTracker;
+use App\Services\Ai\GeminiClient;
+use App\Services\Ai\PiiSanitizer;
 
 class HpcController extends Controller
 {
@@ -529,6 +533,89 @@ class HpcController extends Controller
 
         return redirect()->route('hpc.cards.show', ['id' => $card->id, 'part' => $request->query('part', $section)])
             ->with('success', "Card Section {$section} saved successfully.");
+    }
+
+    /**
+     * Draft anonymized Part C holistic narrative & areas of growth using Gemini 3.5 Flash-Lite.
+     *
+     * Student name, admission number, and personal identifiers are NEVER sent externally.
+     */
+    public function aiDraftSummary(Request $request, $id)
+    {
+        $card = HpcCard::with(['schoolClass', 'framework'])->findOrFail($id);
+
+        $gemini = app(GeminiClient::class);
+        if (!$gemini->isAvailable()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gemini AI is not enabled yet. Configure it in Admin Panel > Settings > AI Settings.',
+            ], 503);
+        }
+
+        $user = auth()->user();
+        $tracker = app(AiUsageTracker::class);
+        if (!$tracker->hasRemainingQuota($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Daily AI token limit reached for your account.',
+            ], 429);
+        }
+
+        $attendance = $this->cardAttendance($card);
+        $anonymized = [
+            'class_level' => $card->schoolClass?->name ?? 'School Learner',
+            'framework' => $card->framework?->title ?? 'Holistic Progress Card',
+            'attendance_percentage' => $attendance['percentage'] ?? null,
+            'domain_scores' => $card->domain_scores_json ?? [],
+            'self_assessment' => PiiSanitizer::scrub(json_encode($card->self_assessment_json ?? []) ?: '{}'),
+            'peer_assessment' => PiiSanitizer::scrub(json_encode($card->peer_assessment_json ?? []) ?: '{}'),
+            'parent_feedback' => PiiSanitizer::scrub(json_encode($card->parent_feedback_json ?? []) ?: '{}'),
+        ];
+
+        $prompt = implode("\n", [
+            'Draft Part C of an NEP-style Holistic Progress Card for one anonymized learner using ONLY the data below.',
+            'Refer to the learner neutrally ("The learner demonstrates...") without inventing names, scores, or activities not present in the data.',
+            'Return two fields: holistic_remarks (2-3 warm, constructive sentences) and areas_of_growth (2-3 actionable next steps).',
+            'Anonymized Card Data: ' . json_encode($anonymized),
+        ]);
+
+        $schema = [
+            'type' => 'OBJECT',
+            'properties' => [
+                'holistic_remarks' => ['type' => 'STRING'],
+                'areas_of_growth' => ['type' => 'STRING'],
+            ],
+            'required' => ['holistic_remarks', 'areas_of_growth'],
+        ];
+
+        $startedAt = microtime(true);
+        try {
+            $result = $gemini->generateJson($prompt, $schema, [
+                'system_instruction' => 'You are an experienced school educator drafting Holistic Progress Card narratives. Return only valid JSON.',
+                'thinking_level' => 'LOW',
+                'max_output_tokens' => 800,
+            ]);
+
+            $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+            $tracker->record($user, 'hpc', 'ai_summary_drafter', $result['model'], $result['usage'], $latencyMs, 'success');
+
+            return response()->json([
+                'success' => true,
+                'model' => $result['model'],
+                'holistic_remarks' => trim((string) ($result['data']['holistic_remarks'] ?? '')),
+                'areas_of_growth' => trim((string) ($result['data']['areas_of_growth'] ?? '')),
+                'usage' => $tracker->summaryFor($user),
+            ]);
+        } catch (\Throwable $e) {
+            $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+            $tracker->record($user, 'hpc', 'ai_summary_drafter', $gemini->model(), [], $latencyMs, 'error', $e->getMessage());
+            Log::warning('HPC AI summary drafter failed', ['error' => $e->getMessage()]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not draft holistic summary right now. Please try again.',
+            ], 502);
+        }
     }
 
     /**

@@ -137,10 +137,11 @@ class FeeReportService
         $totals = [];
         $counts = [];
 
-        $splitIds = $payments->where('payment_method', FeeCollectionService::SPLIT_MODE)->pluck('id');
+        $splitModes = [FeeCollectionService::SPLIT_MODE, 'Split Tender'];
+        $splitIds = $payments->whereIn('payment_method', $splitModes)->pluck('id');
         $splits = $splitIds->isEmpty() ? collect() : DB::table('fee_payment_splits')->whereIn('fee_payment_id', $splitIds)->get(['fee_payment_id', 'tender_mode', 'amount']);
 
-        foreach ($payments->where('payment_method', '!=', FeeCollectionService::SPLIT_MODE) as $p) {
+        foreach ($payments->whereNotIn('payment_method', $splitModes) as $p) {
             $totals[$p->payment_method] = ($totals[$p->payment_method] ?? 0) + (float) $p->amount_paid;
             $counts[$p->payment_method] = ($counts[$p->payment_method] ?? 0) + 1;
         }

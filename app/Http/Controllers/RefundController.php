@@ -25,6 +25,7 @@ class RefundController extends Controller
         }
 
         $refunds = FeeRefund::with(['student', 'requester', 'decider'])->orderByDesc('id')->take(100)->get();
+        $pending = FeeRefund::with(['student', 'requester', 'decider'])->where('status', FeeRefund::PENDING)->orderByDesc('id')->get();
 
         // Students holding credit: the usual reason to be here.
         $holders = \Illuminate\Support\Facades\DB::table('fee_credit_entries')->groupBy('student_id')->havingRaw('SUM(amount) > 0.009')
@@ -33,7 +34,7 @@ class RefundController extends Controller
 
         return view('fees.refunds', [
             'school' => School::first(), 'student' => $student, 'balance' => $balance, 'refunds' => $refunds,
-            'pending' => $refunds->where('status', FeeRefund::PENDING), 'holders' => $holderStudents, 'searched' => $request->filled('admission_no'),
+            'pending' => $pending, 'holders' => $holderStudents, 'searched' => $request->filled('admission_no'),
         ]);
     }
 

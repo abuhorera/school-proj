@@ -26,7 +26,7 @@
             <div class="slip bg-white rounded-xl border-2 border-dashed border-slate-300 p-5 space-y-3">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-200">
                     <div>
-                        <h4 class="font-bold text-xs uppercase tracking-wider text-slate-800">{{ $school->name }}</h4>
+                        <h4 class="font-bold text-xs uppercase tracking-wider text-slate-800">{{ $school?->name ?? config('app.name') }}</h4>
                         <span class="text-[10px] text-amber-600 font-bold uppercase">Fee Due Slip · {{ $slip->month }}</span>
                     </div>
                     <div class="text-right">

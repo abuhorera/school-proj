@@ -16,8 +16,8 @@
                 <span class="text-blue-600 font-semibold">Notice Board</span>
             </div>
             <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-lg shadow-sm">
-                    <i class="fa-solid fa-clipboard-list"></i>
+                <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                    <i class="fa-solid fa-clipboard-list" style="color: #ffffff;"></i>
                 </div>
                 <div>
                     <h1 class="text-xl font-bold text-slate-900 tracking-tight">Notice Board</h1>
@@ -96,15 +96,15 @@
                             </div>
                             <div class="flex items-center space-x-2 mt-1">
                                 @if($notice->priority === 'urgent')
-                                    <span class="bg-rose-100 text-rose-700 font-bold px-1.5 py-0.2 rounded text-[10px]"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Urgent</span>
+                                    <span class="bg-rose-100 text-rose-700 font-bold px-1.5 py-0.5 rounded text-[10px]"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Urgent</span>
                                 @elseif($notice->priority === 'high')
-                                    <span class="bg-amber-100 text-amber-700 font-bold px-1.5 py-0.2 rounded text-[10px]"><i class="fa-solid fa-bell mr-1"></i>High</span>
+                                    <span class="bg-amber-100 text-amber-700 font-bold px-1.5 py-0.5 rounded text-[10px]"><i class="fa-solid fa-bell mr-1"></i>High</span>
                                 @else
-                                    <span class="bg-slate-100 text-slate-600 font-medium px-1.5 py-0.2 rounded text-[10px]">Normal</span>
+                                    <span class="bg-slate-100 text-slate-600 font-medium px-1.5 py-0.5 rounded text-[10px]">Normal</span>
                                 @endif
 
                                 @if($notice->is_popup)
-                                    <span class="bg-indigo-100 text-indigo-700 font-bold px-1.5 py-0.2 rounded text-[10px]"><i class="fa-solid fa-mobile-screen mr-1"></i>App Popup Alert</span>
+                                    <span class="bg-indigo-100 text-indigo-700 font-bold px-1.5 py-0.5 rounded text-[10px]"><i class="fa-solid fa-mobile-screen mr-1"></i>App Popup Alert</span>
                                 @endif
 
                                 @if($notice->attachment)

@@ -13,13 +13,15 @@
 @endphp
 <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-            <div class="text-xs font-semibold text-purple-600 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
-                <i class="fa-solid fa-tag"></i>
-                <span>Waivers, Concessions & Scholarships</span>
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-purple-700 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); color: #ffffff;">
+                <i class="fa-solid fa-tag" style="color: #ffffff;"></i>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Discounts & Concessions</h1>
-            <p class="text-xs text-slate-500 mt-1">Discount types are given to a student on <a href="{{ route('fees.collect') }}" class="underline">Collect Fees</a>. Types marked "needs approval" — and any concession above the school's limit — wait for an approver, who cannot be the person who asked.</p>
+            <div>
+                <div class="text-[11px] font-bold text-purple-700 uppercase tracking-wider">Waivers, Concessions &amp; Scholarships</div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Discounts &amp; Concessions</h1>
+                <p class="text-xs text-slate-600 mt-0.5">Discount types are given to a student on <a href="{{ route('fees.collect') }}" class="underline font-semibold text-purple-700">Collect Fees</a>. Types marked "needs approval" — and any concession above the school's limit — wait for an approver, who cannot be the person who asked.</p>
+            </div>
         </div>
     </div>
 
@@ -65,7 +67,7 @@
                                 <form method="POST" action="{{ route('fees.concessions.approve', $r->id) }}" class="flex gap-1">
                                     @csrf
                                     <input name="decision_note" maxlength="500" placeholder="Note (optional)" class="border border-slate-300 rounded px-2 py-1 w-40">
-                                    <button class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1 rounded">Approve</button>
+                                    <button class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3 py-1 rounded">Approve</button>
                                 </form>
                                 <form method="POST" action="{{ route('fees.concessions.reject', $r->id) }}" class="flex gap-1">
                                     @csrf
@@ -94,11 +96,12 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {{-- Add / edit discount type --}}
         @can('fees.configure')
-        <form id="discountForm" method="POST" action="{{ route('fees.discounts.store') }}" data-store="{{ route('fees.discounts.store') }}" class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3 text-xs h-max">
+        <form id="discountForm" method="POST" action="{{ old('editing_url') ?: route('fees.discounts.store') }}" data-store="{{ route('fees.discounts.store') }}" class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3 text-xs h-max">
             @csrf
+            <input type="hidden" name="editing_url" id="d_editing_url" value="{{ old('editing_url') }}">
             <div class="flex items-center justify-between">
-                <h3 id="discountFormTitle" class="font-bold text-sm text-slate-800"><i class="fa-solid fa-plus text-purple-600 mr-1"></i> Add discount type</h3>
-                <button type="button" id="discountFormReset" class="hidden text-slate-500 underline">Cancel edit</button>
+                <h3 id="discountFormTitle" class="font-bold text-sm text-slate-800"><i class="fa-solid fa-plus text-purple-600 mr-1"></i> {{ old('editing_url') ? 'Edit discount type' : 'Add discount type' }}</h3>
+                <button type="button" id="discountFormReset" class="{{ old('editing_url') ? '' : 'hidden' }} text-slate-500 underline">Cancel edit</button>
             </div>
             <div>
                 <label for="d_name" class="block font-bold text-slate-700 mb-1">Name *</label>
@@ -190,7 +193,7 @@
                             </td>
                             <td class="py-3 px-4">
                                 @if($d->needs_approval)<span class="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded text-[10px]">Needs approval</span>
-                                @else<span class="text-slate-400 text-[10px]">Direct</span>@endif
+                                @else<span class="text-slate-500 text-[10px]">Direct</span>@endif
                             </td>
                             @can('fees.configure')
                             <td class="py-3 px-4 text-right whitespace-nowrap">
@@ -268,7 +271,7 @@
                 </tbody>
             </table>
         </div>
-        @if($register->hasPages())<div class="px-5 py-3 border-t border-slate-200">{{ $register->links() }}</div>@endif
+        @if($register->hasPages())<div class="px-5 py-3 border-t border-slate-200">{{ $register->fragment('register')->links() }}</div>@endif
     </div>
 </div>
 @endsection
@@ -287,6 +290,7 @@
         btn.addEventListener('click', function () {
             var d = JSON.parse(btn.getAttribute('data-discount'));
             form.action = d.url;
+            $('d_editing_url').value = d.url;
             $('d_name').value = d.name; $('d_code').value = d.code; $('d_type').value = d.type;
             $('d_amount').value = d.amount; $('d_desc').value = d.description || '';
             $('d_from').value = d.from || ''; $('d_to').value = d.to || '';
@@ -302,6 +306,7 @@
         form.reset();
         Array.from($('d_heads').options).forEach(function (o) { o.selected = false; });
         form.action = form.getAttribute('data-store');
+        $('d_editing_url').value = '';
         title.innerHTML = '<i class="fa-solid fa-plus text-purple-600 mr-1"></i> Add discount type';
         submit.textContent = 'Add discount type';
         reset.classList.add('hidden');

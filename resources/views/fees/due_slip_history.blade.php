@@ -6,15 +6,19 @@
 <div class="space-y-6">
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-            <div class="text-xs font-semibold text-amber-600 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
-                <i class="fa-solid fa-clock-rotate-left"></i>
-                <span>Historical Due Records</span>
+        <div class="flex items-start gap-3.5">
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-sm shrink-0" style="background: linear-gradient(135deg, #b45309 0%, #d97706 100%);">
+                <i class="fa-solid fa-clock-rotate-left text-lg"></i>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Due Slip History &amp; Archive</h1>
-            <p class="text-xs text-slate-500 mt-1">Every generated due slip. Reprint shows the amounts as they were when the slip was made.</p>
+            <div>
+                <div class="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
+                    <span>Historical Due Records</span>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-800">Due Slip History &amp; Archive</h1>
+                <p class="text-xs text-slate-500 mt-1">Every generated due slip. Reprint shows the amounts as they were when the slip was made.</p>
+            </div>
         </div>
-        <a href="{{ route('fees.due-slips') }}" class="bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center space-x-1.5">
+        <a href="{{ route('fees.due-slips') }}" class="bg-amber-700 hover:bg-amber-800 text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center space-x-1.5">
             <i class="fa-solid fa-plus"></i>
             <span>Generate New Slips</span>
         </a>
@@ -50,7 +54,7 @@
                     @forelse($history as $h)
                     <tr class="hover:bg-slate-50 transition">
                         <td class="py-3 px-4 font-mono font-bold text-amber-700">{{ $h->slip_code }}</td>
-                        <td class="py-3 px-4 font-bold text-slate-800">{{ $h->student?->first_name }} {{ $h->student?->last_name }} <span class="font-mono font-normal text-slate-400">{{ $h->student?->admission_no }}</span></td>
+                        <td class="py-3 px-4 font-bold text-slate-800">{{ $h->student?->first_name }} {{ $h->student?->last_name }} <span class="font-mono font-normal text-slate-500">{{ $h->student?->admission_no }}</span></td>
                         <td class="py-3 px-4 text-slate-700">{{ $h->student?->latestEnrollment?->schoolClass?->name ?? '—' }} {{ $h->student?->latestEnrollment?->section?->name }}</td>
                         <td class="py-3 px-4"><span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-semibold">{{ $h->month }}</span></td>
                         <td class="py-3 px-4 text-slate-600">{{ $h->basis }}</td>
@@ -60,16 +64,18 @@
                         <td class="py-3 px-4 text-slate-500 font-mono">{{ $h->generated_on?->format('Y-m-d') }}</td>
                         <td class="py-3 px-4 text-right whitespace-nowrap">
                             <a href="{{ route('fees.due-slips.print', ['ids' => $h->id]) }}" class="text-blue-600 hover:text-blue-800 font-semibold mr-2">Reprint</a>
+                            @can('fees.configure')
                             <form action="{{ route('fees.reminders') }}" method="POST" class="inline">
                                 @csrf
                                 <input type="hidden" name="student_ids[]" value="{{ $h->student_id }}">
-                                <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold" title="Queues a reminder; sent once a WhatsApp provider is connected">Remind</button>
+                                <button type="submit" class="text-emerald-700 hover:text-emerald-800 font-semibold" title="Queues a reminder; sent once a WhatsApp provider is connected">Remind</button>
                             </form>
+                            @endcan
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="10" class="text-center py-6 text-slate-400">No due slips have been generated yet.</td>
+                        <td colspan="10" class="text-center py-6 text-slate-500">No due slips have been generated yet.</td>
                     </tr>
                     @endforelse
                 </tbody>

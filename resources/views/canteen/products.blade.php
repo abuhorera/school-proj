@@ -1,273 +1,373 @@
 @extends('layouts.app')
 
+@section('title', 'Menu & Products - Canteen')
+
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/canteen.css') }}">
 
-<div class="content-wrapper p-4">
-    <div class="container-fluid">
-        @include('canteen._header', ['title' => 'Menu & Products', 'subtitle' => 'Food items, packaged goods, and stationery sold at campus counters'])
+<div class="px-4 py-3 space-y-6">
+    @include('canteen._header', ['title' => 'Menu & Products', 'subtitle' => 'Food items, packaged goods, and stationery sold at campus counters'])
 
-        <!-- Top Action Bar -->
-        <div class="card shadow-sm border-0 rounded-xl my-4">
-            <div class="card-body p-3">
-                <div class="row g-2 align-items-center">
-                    <div class="col-md-5">
-                        <form method="GET" action="{{ route('canteen.products') }}" class="input-group">
-                            <span class="input-group-text bg-white border-end-0"><i class="fas fa-search text-muted"></i></span>
-                            <input type="text" name="q" value="{{ request('q') }}" class="form-control border-start-0" placeholder="Search menu items or barcode...">
-                            <button type="submit" class="btn btn-outline-secondary">Search</button>
-                        </form>
-                    </div>
-                    <div class="col-md-3">
-                        <select onchange="location = this.value;" class="form-select">
-                            <option value="{{ route('canteen.products') }}">All Categories ({{ $categories->count() }})</option>
-                            @foreach($categories as $cat)
-                                <option value="{{ route('canteen.products', ['category_id' => $cat->id]) }}" {{ request('category_id') == $cat->id ? 'selected' : '' }}>
-                                    {{ $cat->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-4 text-end flex justify-end gap-2">
-                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#ctAddCat">
-                            <i class="fas fa-folder-plus mr-1"></i> New Category
-                        </button>
-                        <button type="button" class="btn btn-solid btn-sm" data-bs-toggle="modal" data-bs-target="#ctAddProduct">
-                            <i class="fas fa-plus mr-1"></i> Add Product
-                        </button>
-                    </div>
+    <!-- Top Filter & Action Toolbar -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5">
+        <form method="GET" action="{{ route('canteen.products') }}" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end text-xs">
+            <div class="md:col-span-4 space-y-1">
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Search Menu</label>
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass text-slate-400 text-[11px] pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Search menu items or barcode..."
+                           class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 outline-none transition">
                 </div>
             </div>
+
+            <div class="md:col-span-3 space-y-1">
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Category</label>
+                <select name="category_id" onchange="this.form.submit()"
+                        class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-400 outline-none transition">
+                    <option value="">All Categories ({{ $categories->count() }})</option>
+                    @foreach($categories as $cat)
+                        <option value="{{ $cat->id }}" {{ request('category_id') == $cat->id ? 'selected' : '' }}>
+                            {{ $cat->name }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="md:col-span-2 space-y-1">
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Dietary</label>
+                <select name="dietary_mark" onchange="this.form.submit()"
+                        class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-400 outline-none transition">
+                    <option value="">All Marks</option>
+                    <option value="veg" {{ request('dietary_mark') == 'veg' ? 'selected' : '' }}>Veg</option>
+                    <option value="egg" {{ request('dietary_mark') == 'egg' ? 'selected' : '' }}>Egg</option>
+                    <option value="non-veg" {{ request('dietary_mark') == 'non-veg' ? 'selected' : '' }}>Non-Veg</option>
+                    <option value="na" {{ request('dietary_mark') == 'na' ? 'selected' : '' }}>Packaged / N/A</option>
+                </select>
+            </div>
+
+            <div class="md:col-span-3 flex items-center justify-end gap-2">
+                <button type="submit"
+                        class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition inline-flex items-center space-x-1 cursor-pointer">
+                    <i class="fa-solid fa-magnifying-glass text-[11px]"></i>
+                    <span>Search</span>
+                </button>
+                <button type="button" onclick="openProdModal('ctAddCat')"
+                        class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold transition inline-flex items-center space-x-1.5 whitespace-nowrap cursor-pointer">
+                    <i class="fa-solid fa-folder-plus text-[11px] text-indigo-600"></i>
+                    <span>Category</span>
+                </button>
+                <button type="button" onclick="openProdModal('ctAddProduct')"
+                        class="px-4 py-2.5 rounded-xl font-bold text-white transition inline-flex items-center space-x-1.5 whitespace-nowrap hover:brightness-110 cursor-pointer"
+                        style="background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%); box-shadow: 0 4px 12px -2px rgba(234, 88, 12, 0.35);">
+                    <i class="fa-solid fa-plus text-[11px]"></i>
+                    <span>Add Product</span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Products Table -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-utensils text-amber-600 text-sm"></i>
+                <h2 class="text-sm font-black text-slate-800">Menu &amp; Product Catalog</h2>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 font-bold text-[11px]">{{ $products->total() }} items</span>
         </div>
 
-        <!-- Products Table -->
-        <div class="card shadow-sm border-0 rounded-xl">
-            <div class="table-responsive">
-                <table class="table tpl-table cr-table mb-0">
-                    <thead>
-                        <tr>
-                            <th>Item Name</th>
-                            <th>Category</th>
-                            <th>Mark</th>
-                            <th>Barcode</th>
-                            <th class="text-end">Selling Price</th>
-                            <th class="text-end">Cost</th>
-                            <th>Stock</th>
-                            <th>Status</th>
-                            <th class="text-end">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($products as $p)
-                            <tr>
-                                <td>
-                                    <div class="font-bold text-slate-800 text-sm">{{ $p->name }}</div>
-                                    @if($p->allergens)
-                                        @php $allergens = is_array($p->allergens) ? $p->allergens : json_decode($p->allergens, true); @endphp
-                                        @if(!empty($allergens))
-                                            <div class="text-xs text-rose-500">
-                                                <i class="fas fa-allergies mr-1"></i> {{ implode(', ', $allergens) }}
-                                            </div>
-                                        @endif
-                                    @endif
-                                </td>
-                                <td>
-                                    <span class="badge bg-slate-100 text-slate-700 px-2.5 py-1 text-xs border">
-                                        {{ $p->category->name ?? 'General' }}
-                                    </span>
-                                </td>
-                                <td>
-                                    @if($p->dietary_mark === 'veg')
-                                        <span class="text-emerald-600 font-bold text-xs"><i class="fas fa-dot-circle mr-1"></i> VEG</span>
-                                    @elseif($p->dietary_mark === 'egg')
-                                        <span class="text-amber-600 font-bold text-xs"><i class="fas fa-dot-circle mr-1"></i> EGG</span>
-                                    @elseif($p->dietary_mark === 'non-veg')
-                                        <span class="text-rose-600 font-bold text-xs"><i class="fas fa-dot-circle mr-1"></i> NON-VEG</span>
-                                    @else
-                                        <span class="text-slate-400 text-xs">—</span>
-                                    @endif
-                                </td>
-                                <td class="font-mono text-xs text-slate-500">
-                                    {{ $p->barcode ?? '—' }}
-                                </td>
-                                <td class="text-end font-bold text-slate-900 ct-money">
-                                    ₹{{ number_format($p->selling_price, 2) }}
-                                </td>
-                                <td class="text-end text-xs text-slate-500">
-                                    ₹{{ number_format($p->cost_price ?? 0, 2) }}
-                                </td>
-                                <td>
-                                    @if($p->track_stock)
-                                        <span class="badge {{ $p->stock_quantity <= $p->reorder_level ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-800' }} rounded-pill px-2 py-0.5 text-xs font-mono font-bold">
-                                            {{ $p->stock_quantity }} {{ $p->unit ?? 'pcs' }}
-                                        </span>
-                                    @else
-                                        <span class="text-xs text-slate-400">Untracked</span>
-                                    @endif
-                                </td>
-                                <td>
-                                    <form method="POST" action="{{ route('canteen.products.toggle', $p->id) }}">
-                                        @csrf
-                                        @if($p->is_sold_out)
-                                            <button type="submit" class="badge bg-rose-100 text-rose-800 rounded-pill px-2.5 py-1 text-xs border-0 cursor-pointer" title="Click to mark available">
-                                                Sold Out
-                                            </button>
-                                        @else
-                                            <button type="submit" class="badge bg-emerald-100 text-emerald-800 rounded-pill px-2.5 py-1 text-xs border-0 cursor-pointer" title="Click to mark sold out">
-                                                Available
-                                            </button>
-                                        @endif
-                                    </form>
-                                </td>
-                                <td class="text-end">
-                                    <div class="btn-group btn-group-sm">
-                                        <form method="POST" action="{{ route('canteen.products.destroy', $p->id) }}" onsubmit="return confirm('Delete this menu product?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-outline-danger btn-sm">
-                                                <i class="fas fa-trash"></i>
-                                            </button>
-                                        </form>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] border-b border-slate-100">
+                    <tr>
+                        <th class="py-3 px-4">Item Name</th>
+                        <th class="py-3 px-4">Category</th>
+                        <th class="py-3 px-4">Mark</th>
+                        <th class="py-3 px-4">Barcode</th>
+                        <th class="py-3 px-4 text-right">Selling Price</th>
+                        <th class="py-3 px-4 text-right">Cost</th>
+                        <th class="py-3 px-4">Stock</th>
+                        <th class="py-3 px-4">Status</th>
+                        <th class="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                    @forelse($products as $p)
+                        @php
+                            $mark = $p->food_mark ?? $p->dietary_mark ?? 'na';
+                            $sellPrice = (float) ($p->price ?? $p->selling_price ?? 0);
+                            $stockQty = (float) ($p->stock_qty ?? $p->stock_quantity ?? 0);
+                            $minStock = (float) ($p->min_stock ?? $p->reorder_level ?? 0);
+                            $allergens = $p->allergens ? (is_array($p->allergens) ? $p->allergens : json_decode($p->allergens, true)) : [];
+                        @endphp
+                        <tr class="hover:bg-slate-50/60 transition">
+                            <td class="py-3.5 px-4">
+                                <div class="font-bold text-slate-900 text-xs sm:text-sm">{{ $p->name }}</div>
+                                @if(!empty($allergens))
+                                    <div class="text-[11px] text-rose-500 mt-0.5 inline-flex items-center space-x-1">
+                                        <i class="fa-solid fa-wheat-awn-circle-exclamation text-[10px]"></i>
+                                        <span>{{ implode(', ', $allergens) }}</span>
                                     </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="9" class="text-center py-4 text-slate-500">
-                                    No products found in this category.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-4 whitespace-nowrap">
+                                <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[11px]">
+                                    {{ $p->category->name ?? 'General' }}
+                                </span>
+                            </td>
+                            <td class="py-3.5 px-4 whitespace-nowrap">
+                                @if($mark === 'veg')
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-extrabold text-[10px] border border-emerald-200">VEG</span>
+                                @elseif($mark === 'egg')
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-extrabold text-[10px] border border-amber-200">EGG</span>
+                                @elseif($mark === 'non-veg' || $mark === 'nonveg')
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-extrabold text-[10px] border border-rose-200">NON-VEG</span>
+                                @else
+                                    <span class="text-slate-400">&mdash;</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-4 font-mono text-[11px] text-slate-500">
+                                {{ $p->barcode ?? '—' }}
+                            </td>
+                            <td class="py-3.5 px-4 text-right font-mono font-black text-slate-900 whitespace-nowrap">
+                                &#8377;{{ number_format($sellPrice, 2) }}
+                            </td>
+                            <td class="py-3.5 px-4 text-right font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                                &#8377;{{ number_format($p->cost_price ?? 0, 2) }}
+                            </td>
+                            <td class="py-3.5 px-4 whitespace-nowrap">
+                                @if($p->track_stock)
+                                    <span class="px-2.5 py-0.5 rounded-full font-mono font-bold text-[11px] {{ $stockQty <= $minStock ? 'bg-rose-100 text-rose-800 border border-rose-200' : 'bg-slate-100 text-slate-800 border border-slate-200' }}">
+                                        {{ $stockQty }} {{ $p->unit ?? 'pcs' }}
+                                    </span>
+                                @else
+                                    <span class="text-slate-400 italic">Untracked</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-4 whitespace-nowrap">
+                                <form method="POST" action="{{ route('canteen.products.toggle', $p->id) }}">
+                                    @csrf
+                                    @if($p->is_sold_out)
+                                        <button type="submit" class="px-2.5 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-[10px] transition cursor-pointer" title="Click to mark available">
+                                            Sold Out
+                                        </button>
+                                    @else
+                                        <button type="submit" class="px-2.5 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-[10px] transition cursor-pointer" title="Click to mark sold out">
+                                            Available
+                                        </button>
+                                    @endif
+                                </form>
+                            </td>
+                            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                <form method="POST" action="{{ route('canteen.products.destroy', $p->id) }}" class="inline" onsubmit="return confirm('Delete this menu product?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition cursor-pointer" title="Delete Product">
+                                        <i class="fa-solid fa-trash-can text-[11px]"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="9" class="py-12 text-center text-slate-400">
+                                <i class="fa-solid fa-utensils text-3xl mb-2 block text-slate-300"></i>
+                                <p class="text-xs font-medium">No products found in this category.</p>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @if($products->hasPages())
+            <div class="px-5 py-3 bg-slate-50/60 border-t border-slate-100">
+                {{ $products->links() }}
             </div>
-            @if($products->hasPages())
-                <div class="p-3 border-top">
-                    {{ $products->links() }}
-                </div>
-            @endif
-        </div>
+        @endif
     </div>
 </div>
 
-<!-- Modal: Add Product -->
-<div class="modal fade" id="ctAddProduct" tabindex="-1" aria-labelledby="ctAddProductTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <form method="POST" action="{{ route('canteen.products.store') }}">
-                @csrf
-                <div class="modal-header">
-                    <h5 class="modal-title font-bold text-slate-800" id="ctAddProductTitle">Add New Menu Product</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body space-y-3">
-                    <div class="row">
-                        <div class="col-md-7">
-                            <label class="form-label font-semibold text-xs text-slate-600 uppercase">Product Name</label>
-                            <input type="text" name="name" required class="form-control" placeholder="e.g. Masala Dosa, Orange Juice...">
-                        </div>
-                        <div class="col-md-5">
-                            <label class="form-label font-semibold text-xs text-slate-600 uppercase">Category</label>
-                            <select name="category_id" required class="form-select">
-                                @foreach($categories as $cat)
-                                    <option value="{{ $cat->id }}">{{ $cat->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-4">
-                            <label class="form-label font-semibold text-xs text-slate-600 uppercase">Selling Price (₹)</label>
-                            <input type="number" step="0.5" name="selling_price" required class="form-control font-bold">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label font-semibold text-xs text-slate-600 uppercase">Cost Price (₹)</label>
-                            <input type="number" step="0.5" name="cost_price" value="0.00" class="form-control">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label font-semibold text-xs text-slate-600 uppercase">Dietary Mark</label>
-                            <select name="dietary_mark" class="form-select">
-                                <option value="veg">Veg</option>
-                                <option value="egg">Egg</option>
-                                <option value="non-veg">Non-Veg</option>
-                                <option value="na">N/A (Packaged / Non-food)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-4">
-                            <label class="form-label font-semibold text-xs text-slate-600 uppercase">Barcode (EAN/UPC)</label>
-                            <input type="text" name="barcode" class="form-control font-mono" placeholder="Scan or enter...">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label font-semibold text-xs text-slate-600 uppercase">Unit</label>
-                            <input type="text" name="unit" value="pc" class="form-control" placeholder="pc, plate, glass, pkt...">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label font-semibold text-xs text-slate-600 uppercase">Tax Rate (%)</label>
-                            <input type="number" step="0.5" name="tax_rate" value="5.0" class="form-control">
-                        </div>
-                    </div>
-
-                    <div class="p-3 bg-slate-50 border rounded-lg">
-                        <div class="form-check form-switch mb-2">
-                            <input class="form-check-input" type="checkbox" name="track_stock" value="1" id="trackStockCheck" checked>
-                            <label class="form-check-label font-semibold text-sm text-slate-800" for="trackStockCheck">Track Inventory / Stock for this item</label>
-                        </div>
-                        <div class="row g-2">
-                            <div class="col-6">
-                                <label class="text-xs text-slate-500 font-semibold uppercase">Initial Stock Quantity</label>
-                                <input type="number" name="stock_quantity" value="50" class="form-control form-control-sm">
-                            </div>
-                            <div class="col-6">
-                                <label class="text-xs text-slate-500 font-semibold uppercase">Low Stock Alert Level</label>
-                                <input type="number" name="reorder_level" value="10" class="form-control form-control-sm">
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-check mr-1"></i> Save Product</button>
-                </div>
-            </form>
+<!-- Tailwind Modal: Add Product -->
+<div id="ctAddProduct" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4" onclick="if(event.target===this) closeProdModal('ctAddProduct')">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden max-h-[90vh] flex flex-col">
+        <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+            <h3 class="text-sm font-black flex items-center space-x-2">
+                <i class="fa-solid fa-utensils text-amber-400"></i>
+                <span>Add New Menu Product</span>
+            </h3>
+            <button type="button" onclick="closeProdModal('ctAddProduct')" class="text-slate-400 hover:text-white cursor-pointer" aria-label="Close">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
         </div>
+
+        <form method="POST" action="{{ route('canteen.products.store') }}" class="p-6 space-y-4 text-xs overflow-y-auto">
+            @csrf
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                <div class="sm:col-span-7 space-y-1.5">
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Product Name <span class="text-rose-500">*</span></label>
+                    <input type="text" name="name" required placeholder="e.g. Masala Dosa, Orange Juice..."
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-400 outline-none font-semibold text-slate-800">
+                </div>
+                <div class="sm:col-span-5 space-y-1.5">
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Category <span class="text-rose-500">*</span></label>
+                    <select name="category_id" required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-400 outline-none text-slate-800">
+                        @foreach($categories as $cat)
+                            <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="space-y-1.5">
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Selling Price (&#8377;) <span class="text-rose-500">*</span></label>
+                    <input type="number" step="0.5" min="0" name="selling_price" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-400 outline-none font-bold text-slate-900">
+                </div>
+                <div class="space-y-1.5">
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Cost Price (&#8377;)</label>
+                    <input type="number" step="0.5" min="0" name="cost_price" value="0.00"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-400 outline-none text-slate-800">
+                </div>
+                <div class="space-y-1.5">
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Dietary Mark</label>
+                    <select name="dietary_mark"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-400 outline-none text-slate-800">
+                        <option value="veg">Veg</option>
+                        <option value="egg">Egg</option>
+                        <option value="non-veg">Non-Veg</option>
+                        <option value="na">N/A (Packaged / Non-food)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="space-y-1.5">
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Barcode (EAN/UPC)</label>
+                    <input type="text" name="barcode" placeholder="Scan or enter..."
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-400 outline-none font-mono text-slate-800">
+                </div>
+                <div class="space-y-1.5">
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Unit</label>
+                    <input type="text" name="unit" value="pc" placeholder="pc, plate, glass, pkt..."
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-400 outline-none text-slate-800">
+                </div>
+                <div class="space-y-1.5">
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Tax Rate (%)</label>
+                    <input type="number" step="0.5" min="0" name="tax_rate" value="5.0"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-400 outline-none text-slate-800">
+                </div>
+            </div>
+
+            <div class="p-4 bg-slate-50 border border-slate-200/80 rounded-xl space-y-3">
+                <label for="trackStockCheck" class="flex items-center gap-2.5 cursor-pointer">
+                    <input type="checkbox" name="track_stock" value="1" id="trackStockCheck" checked class="rounded text-indigo-600 focus:ring-indigo-500 border-slate-300">
+                    <span class="font-bold text-slate-800">Track Inventory / Stock for this item</span>
+                </label>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="block text-[10px] text-slate-500 font-bold uppercase">Initial Stock Quantity</label>
+                        <input type="number" name="stock_quantity" value="50"
+                               class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white focus:border-indigo-400 outline-none font-bold text-slate-800">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-[10px] text-slate-500 font-bold uppercase">Low Stock Alert Level</label>
+                        <input type="number" name="reorder_level" value="10"
+                               class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white focus:border-indigo-400 outline-none font-bold text-slate-800">
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-end space-x-2">
+                <button type="button" onclick="closeProdModal('ctAddProduct')"
+                        class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-bold cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 rounded-xl font-bold text-white transition flex items-center space-x-1.5 hover:brightness-110 cursor-pointer"
+                        style="background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);">
+                    <i class="fa-solid fa-check text-[11px]"></i>
+                    <span>Save Product</span>
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
-<!-- Modal: Add Category -->
-<div class="modal fade" id="ctAddCat" tabindex="-1" aria-labelledby="ctAddCatTitle" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form method="POST" action="{{ route('canteen.categories.store') }}">
-                @csrf
-                <div class="modal-header">
-                    <h5 class="modal-title font-bold text-slate-800" id="ctAddCatTitle">Create Category</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body space-y-3">
-                    <div>
-                        <label class="form-label font-semibold text-xs text-slate-600 uppercase">Category Name</label>
-                        <input type="text" name="name" required class="form-control" placeholder="e.g. Desserts, Sandwiches...">
-                    </div>
-                    <div>
-                        <label class="form-label font-semibold text-xs text-slate-600 uppercase">Display Color</label>
-                        <input type="color" name="color" value="#ff8c00" class="form-control form-control-color w-100">
-                    </div>
-                    <div>
-                        <label class="form-label font-semibold text-xs text-slate-600 uppercase">Sort Order</label>
-                        <input type="number" name="sort_order" value="10" class="form-control">
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Save Category</button>
-                </div>
-            </form>
+<!-- Tailwind Modal: Add Category -->
+<div id="ctAddCat" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4" onclick="if(event.target===this) closeProdModal('ctAddCat')">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+        <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+            <h3 class="text-sm font-black flex items-center space-x-2">
+                <i class="fa-solid fa-folder-plus text-amber-400"></i>
+                <span>Create Category</span>
+            </h3>
+            <button type="button" onclick="closeProdModal('ctAddCat')" class="text-slate-400 hover:text-white cursor-pointer" aria-label="Close">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
         </div>
+
+        <form method="POST" action="{{ route('canteen.categories.store') }}" class="p-5 space-y-4 text-xs">
+            @csrf
+
+            <div class="space-y-1.5">
+                <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Category Name <span class="text-rose-500">*</span></label>
+                <input type="text" name="name" required placeholder="e.g. Desserts, Sandwiches..."
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-400 outline-none font-semibold text-slate-800">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="space-y-1.5">
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Display Color</label>
+                    <input type="color" name="color" value="#ff8c00"
+                           class="w-full h-10 p-1 rounded-xl border border-slate-200 bg-white cursor-pointer">
+                </div>
+                <div class="space-y-1.5">
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Sort Order</label>
+                    <input type="number" name="sort_order" value="10"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-400 outline-none font-bold text-slate-800">
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-end space-x-2">
+                <button type="button" onclick="closeProdModal('ctAddCat')"
+                        class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-bold cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 rounded-xl font-bold text-white transition flex items-center space-x-1.5 hover:brightness-110 cursor-pointer"
+                        style="background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);">
+                    <i class="fa-solid fa-check text-[11px]"></i>
+                    <span>Save Category</span>
+                </button>
+            </div>
+        </form>
     </div>
 </div>
+
+<script>
+function openProdModal(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('hidden');
+    el.classList.add('flex');
+}
+
+function closeProdModal(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add('hidden');
+    el.classList.remove('flex');
+}
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        closeProdModal('ctAddProduct');
+        closeProdModal('ctAddCat');
+    }
+});
+</script>
 @endsection
-

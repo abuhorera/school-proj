@@ -5,28 +5,28 @@
 @section('content')
 <div class="space-y-6">
     <!-- Header Banner -->
-    <div class="bg-gradient-to-r from-slate-900 via-purple-950 to-slate-900 rounded-2xl p-5 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-purple-500/20 text-purple-200 border border-purple-400/30">
-                {{ $user->isParent() ? 'Parent / Guardian Portal' : 'Student Portal' }}
-            </span>
-            <h1 class="text-xl font-black tracking-tight mt-1.5">Published Progress Reports &amp; Marksheets</h1>
-            <p class="text-xs text-slate-300 mt-0.5">View, print, or download official PDF report cards for published examinations.</p>
-        </div>
-
-        @if($students->count() > 1)
-        <form method="GET" action="{{ route('portal.progress-reports.index') }}" class="flex items-center space-x-2 text-xs">
-            <label class="font-semibold text-purple-200">Select Child:</label>
-            <select name="student_id" onchange="this.form.submit()" class="px-3 py-1.5 bg-slate-800 border border-slate-700 text-white rounded-lg font-semibold">
-                @foreach($students as $st)
-                    <option value="{{ $st->id }}" {{ $selectedStudent && $selectedStudent->id === $st->id ? 'selected' : '' }}>
-                        {{ $st->full_name }} ({{ $st->admission_number }})
-                    </option>
-                @endforeach
-            </select>
-        </form>
-        @endif
-    </div>
+    <x-glass-banner
+        theme="purple"
+        :eyebrow="$user->isParent() ? 'Parent / Guardian Portal' : 'Student Portal'"
+        title="Published Progress Reports & Marksheets"
+        subtitle="View, print, or download official PDF report cards for published examinations."
+        icon="fa-solid fa-file-invoice"
+    >
+        <x-slot:actions>
+            @if($students->count() > 1)
+            <form method="GET" action="{{ route('portal.progress-reports.index') }}" class="flex items-center space-x-2 text-xs">
+                <label class="font-semibold text-purple-700">Select Child:</label>
+                <select name="student_id" onchange="this.form.submit()" class="px-3 py-1.5 bg-white border border-purple-200 text-slate-800 rounded-full font-semibold text-xs">
+                    @foreach($students as $st)
+                        <option value="{{ $st->id }}" {{ $selectedStudent && $selectedStudent->id === $st->id ? 'selected' : '' }}>
+                            {{ $st->full_name }} ({{ $st->admission_number }})
+                        </option>
+                    @endforeach
+                </select>
+            </form>
+            @endif
+        </x-slot:actions>
+    </x-glass-banner>
 
     @if(!$selectedStudent)
         <div class="bg-white p-10 rounded-2xl border border-amber-200 bg-amber-50/40 text-center space-y-2 text-xs">
@@ -164,4 +164,93 @@
         @endif
     @endif
 </div>
+
+@if($selectedStudent)
+<div class="max-w-5xl mx-auto mt-6">
+    <div class="bg-white rounded-2xl border border-indigo-200/80 shadow-xs overflow-hidden">
+        <div class="p-4 border-b border-indigo-100 bg-gradient-to-r from-indigo-50/70 to-blue-50/50 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </span>
+                <div>
+                    <h3 class="font-bold text-slate-800 text-sm">Portal AI Study &amp; Progress Helper</h3>
+                    <p class="text-[11px] text-slate-500">Read-only assistant scoped to {{ $selectedStudent->first_name }}'s published results, attendance &amp; notices</p>
+                </div>
+            </div>
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Privacy Scoped</span>
+        </div>
+        <div class="p-4 space-y-3">
+            <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="askPortalAi('Summarize my published exam performance and suggest subjects to focus on.')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 font-semibold transition">
+                    Exam Summary &amp; Study Tips
+                </button>
+                <button type="button" onclick="askPortalAi('What is my attendance record so far?')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 font-semibold transition">
+                    My Attendance Record
+                </button>
+                <button type="button" onclick="askPortalAi('Are there any important school notices for students or parents?')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 font-semibold transition">
+                    Recent Notices
+                </button>
+            </div>
+            <form id="portalAiForm" class="flex items-center gap-2">
+                <input type="text" id="portalAiInput" placeholder="Ask about published marks, attendance, or study tips..." maxlength="1000"
+                       class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <button type="submit" id="portalAiSendBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs transition">
+                    Ask AI
+                </button>
+            </form>
+            <div id="portalAiOutput" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 whitespace-pre-line leading-relaxed"></div>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('portalAiForm');
+    const input = document.getElementById('portalAiInput');
+    const btn = document.getElementById('portalAiSendBtn');
+    const out = document.getElementById('portalAiOutput');
+    if (!form || !input || !btn || !out) return;
+
+    window.askPortalAi = async function (preset) {
+        input.value = preset;
+        form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    };
+
+    form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const message = (input.value || '').trim();
+        if (!message) return;
+
+        btn.disabled = true;
+        out.classList.remove('hidden');
+        out.textContent = 'Checking your published records...';
+
+        try {
+            const resp = await fetch('{{ route("portal.ai-helper") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    message: message,
+                    student_id: {{ (int) $selectedStudent->id }}
+                })
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.ok) {
+                out.textContent = data.message || 'Unable to answer right now.';
+                return;
+            }
+            out.textContent = data.reply || '';
+        } catch (err) {
+            out.textContent = 'Network error while contacting AI Helper.';
+        } finally {
+            btn.disabled = false;
+        }
+    });
+});
+</script>
+@endif
 @endsection

@@ -65,29 +65,40 @@ class GatewayWebhookController extends Controller
         $rupees = round(((int) ($p['amount'] ?? 0)) / 100, 2);
         $orderId = (string) ($p['order_id'] ?? '') ?: 'RZP-' . $paymentId;
 
-        $op = OnlinePayment::where('transaction_ref', $paymentId)->first()
-            ?? OnlinePayment::where('order_id', $orderId)->first();
+        $op = DB::transaction(function () use ($paymentId, $orderId, $rupees, $p) {
+            $op = OnlinePayment::where('transaction_ref', $paymentId)->lockForUpdate()->first()
+                ?? OnlinePayment::where('order_id', $orderId)->lockForUpdate()->first();
 
-        if ($op) {
-            if ($op->status !== 'Success') {
-                $op->forceFill(['status' => 'Success', 'transaction_ref' => $op->transaction_ref ?: $paymentId])->save();
+            if ($op) {
+                if (abs((float) $op->amount - $rupees) > 0.009) {
+                    return ['mismatch' => $op];
+                }
+                if ($op->status !== 'Success') {
+                    $op->forceFill(['status' => 'Success', 'transaction_ref' => $op->transaction_ref ?: $paymentId])->save();
+                }
+                return ['op' => $op];
             }
-        } else {
+
             $notes = (array) ($p['notes'] ?? []);
             $student = !empty($notes['admission_no']) ? Student::where('admission_no', $notes['admission_no'])->first() : null;
             if (!$student) {
-                return 'unmatched: payment ' . $paymentId . ' (Rs. ' . number_format($rupees, 2) . ') has no known student; record it by hand';
+                return ['unmatched' => true];
             }
             $op = OnlinePayment::create([
                 'school_id' => $student->school_id ?? 1, 'student_id' => $student->id, 'order_id' => $orderId, 'transaction_ref' => $paymentId,
                 'amount' => $rupees, 'gateway' => 'Razorpay', 'payment_mode' => ucfirst((string) ($p['method'] ?? 'online')),
                 'status' => 'Success', 'payment_date' => now(),
             ]);
-        }
+            return ['op' => $op];
+        });
 
-        if (abs((float) $op->amount - $rupees) > 0.009) {
-            return "received but amount differs (order Rs. {$op->amount}, paid Rs. " . number_format($rupees, 2) . '); needs a person';
+        if (!empty($op['unmatched'])) {
+            return 'unmatched: payment ' . $paymentId . ' (Rs. ' . number_format($rupees, 2) . ') has no known student; record it by hand';
         }
+        if (!empty($op['mismatch'])) {
+            return "received but amount differs (order Rs. {$op['mismatch']->amount}, paid Rs. " . number_format($rupees, 2) . '); needs a person';
+        }
+        $op = $op['op'];
 
         if (!config('fees.gateway.auto_post') || !$op->needsPosting()) {
             return $op->fee_payment_id ? 'already posted' : 'received; waiting for a person to post it';

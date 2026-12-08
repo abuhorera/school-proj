@@ -7,23 +7,26 @@
     @include('academics.partials.subnav')
 
     <!-- Wizard Header Banner -->
-    <div class="bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 rounded-xl p-5 text-white shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-            <div class="flex items-center space-x-2 text-emerald-300 text-xs font-semibold uppercase tracking-wider mb-1">
-                <i class="fa-solid fa-user-graduate"></i>
-                <span>Year-End Rollover Wizard</span>
-            </div>
-            <h3 class="text-base font-bold text-white leading-tight">Batch Student Promotion & Progression</h3>
-            <p class="text-xs text-emerald-100 mt-1 max-w-2xl">
-                Roll forward student cohorts from current academic grade to the next academic session without losing historical fee ledgers, exam transcripts, or attendance logs.
-            </p>
-        </div>
-        <div>
-            <span class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-xs font-bold">
+    <x-glass-banner
+        theme="emerald"
+        eyebrow="Year-End Rollover Wizard"
+        title="Batch Student Promotion & Progression"
+        subtitle="Roll forward student cohorts from current academic grade to the next academic session without losing historical fee ledgers, exam transcripts, or attendance logs."
+        icon="fa-solid fa-user-graduate"
+    >
+        <x-slot:meta>
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
                 ✓ Non-Destructive Progression
             </span>
-        </div>
-    </div>
+        </x-slot:meta>
+        <x-slot:actions>
+            <a href="{{ route('academics.sessions') }}" class="inline-flex items-center space-x-1.5 px-5 py-2.5 rounded-full text-xs font-bold hover:brightness-110 transition whitespace-nowrap" style="background: linear-gradient(135deg, #059669 0%, #0d9488 100%); color: #ffffff; box-shadow: 0 8px 20px -4px rgba(16, 185, 129, 0.45);">
+                <i class="fa-regular fa-calendar-check text-[11px]"></i>
+                <span>Manage Sessions</span>
+                <i class="fa-solid fa-chevron-right text-[10px] opacity-90"></i>
+            </a>
+        </x-slot:actions>
+    </x-glass-banner>
 
     <!-- Step 1 & 2: Promotion Criteria Matrix -->
     <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">

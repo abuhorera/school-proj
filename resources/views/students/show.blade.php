@@ -150,8 +150,21 @@
                         <span class="text-slate-800 font-mono font-semibold">{{ $student->student_phone ?? '—' }}</span>
                     </div>
                     <div class="col-span-2">
-                        <span class="text-slate-400 block text-[10px] uppercase font-semibold">Student Portal Email</span>
-                        <span class="text-slate-800 font-semibold">{{ $student->student_email ?? '—' }}</span>
+                        <span class="text-slate-400 block text-[10px] uppercase font-semibold">Student Portal Login</span>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mt-1">
+                            <div>
+                                <span class="text-slate-800 font-semibold">{{ $student->portalUser?->email ?? $student->student_email ?? 'Not provisioned' }}</span>
+                                @if($student->user_id)
+                                    <span class="ml-1.5 px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">Active Login</span>
+                                @endif
+                            </div>
+                            <form method="POST" action="{{ route('students.portal-account.provision', $student->id) }}">
+                                @csrf
+                                <button type="submit" class="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[10px] font-bold transition">
+                                    {{ $student->user_id ? 'Reset Portal Password' : 'Create Portal Login' }}
+                                </button>
+                            </form>
+                        </div>
                     </div>
                     @if($student->previous_school_details)
                     <div class="col-span-2 pt-1 border-t border-slate-100">
@@ -255,13 +268,65 @@
                     </div>
                     @endif
 
-                    <!-- Parent Portal Email -->
-                    @if($student->guardian->parent_email)
-                    <div>
-                        <span class="text-slate-400 block text-[10px] uppercase font-semibold">Parent Portal Login Email</span>
-                        <span class="text-slate-800 font-semibold">{{ $student->guardian->parent_email }}</span>
+                    <!-- Parent Portal Login Controls -->
+                    <div class="p-3 bg-amber-50/50 rounded-xl border border-amber-200/70 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <span class="text-slate-500 block text-[10px] uppercase font-semibold">Parent Portal Login</span>
+                                <span class="text-slate-800 font-semibold font-mono">
+                                    {{ $student->guardian->parentAccount?->email ?? $student->guardian->parent_email ?? 'Not provisioned' }}
+                                </span>
+                                @if($student->guardian->parentAccount)
+                                    @if($student->guardian->parentAccount->is_active === false)
+                                        <span class="ml-1.5 px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Suspended</span>
+                                    @else
+                                        <span class="ml-1.5 px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">Active Login</span>
+                                    @endif
+                                @endif
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="document.getElementById('show-parent-cred-form').classList.toggle('hidden')" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[10px] font-bold transition">
+                                    {{ $student->guardian->parentAccount ? 'Edit Credentials' : 'Create Parent Login' }}
+                                </button>
+                                @if($student->guardian->parentAccount)
+                                    <form method="POST" action="{{ route('students.parent-account.toggle-status', $student->guardian->id) }}">
+                                        @csrf
+                                        <button type="submit" class="px-2.5 py-1 rounded-lg {{ $student->guardian->parentAccount->is_active === false ? 'bg-emerald-600 text-white' : 'bg-rose-100 text-rose-700 hover:bg-rose-200' }} text-[10px] font-bold transition">
+                                            {{ $student->guardian->parentAccount->is_active === false ? 'Activate' : 'Suspend' }}
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+
+                        <form id="show-parent-cred-form" method="POST" action="{{ route('students.parent-account.provision', $student->guardian->id) }}" class="hidden pt-2 border-t border-amber-200/60 space-y-2">
+                            @csrf
+                            <input type="hidden" name="manage_form" value="1">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Login Email</label>
+                                    <input type="email" name="email" required value="{{ $student->guardian->parentAccount?->email ?? $student->guardian->parent_email }}" placeholder="parent@example.com" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">New Password {{ $student->guardian->parentAccount ? '(optional)' : '' }}</label>
+                                    <input type="text" name="password" minlength="6" {{ $student->guardian->parentAccount ? '' : 'required' }} placeholder="Min 6 chars" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs">
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-3 text-[11px] text-slate-600">
+                                    <label class="flex items-center gap-1 cursor-pointer">
+                                        <input type="checkbox" name="must_change_password" value="1" {{ ($student->guardian->parentAccount?->must_change_password ?? true) ? 'checked' : '' }}>
+                                        <span>Force change on login</span>
+                                    </label>
+                                    <label class="flex items-center gap-1 cursor-pointer">
+                                        <input type="checkbox" name="is_active" value="1" {{ ($student->guardian->parentAccount?->is_active ?? true) !== false ? 'checked' : '' }}>
+                                        <span>Active</span>
+                                    </label>
+                                </div>
+                                <button type="submit" class="px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[10px] font-bold">Save Parent Login</button>
+                            </div>
+                        </form>
                     </div>
-                    @endif
 
                     <!-- Emergency Contact -->
                     @if($student->guardian->emergency_contact_name || $student->guardian->emergency_contact_phone)

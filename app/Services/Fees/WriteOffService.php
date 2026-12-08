@@ -38,22 +38,27 @@ class WriteOffService
         if ($items->isEmpty()) {
             throw ValidationException::withMessages(['allocation_ids' => 'This student has no unpaid fees to write off.']);
         }
+        $this->assertUnlocked($items);
 
         $fee = round($items->sum(fn ($a) => $a->balance), 2);
         $fine = round($items->sum(fn ($a) => $this->fines->due($a)), 2);
 
         if (!Gate::forUser($user)->allows('fees.concession.approve')) {
-            if (FeeWriteOff::where('student_id', $student->id)->where('status', FeeWriteOff::PENDING)->exists()) {
-                throw ValidationException::withMessages(['student' => 'A write-off for this student is already waiting for approval.']);
-            }
             if (mb_strlen(trim((string) $note)) < 3) {
                 throw ValidationException::withMessages(['note' => 'Write why this is being written off — it goes to an approver.']);
             }
 
-            return ['status' => 'pending', 'writeoff' => FeeWriteOff::create([
-                'student_id' => $student->id, 'status' => FeeWriteOff::PENDING, 'reason_code' => $reasonCode, 'note' => trim((string) $note) ?: null,
-                'amount' => $fee, 'fine_amount' => $fine, 'allocation_ids' => $items->pluck('id')->all(), 'requested_by' => $user->id,
-            ])];
+            return DB::transaction(function () use ($student, $items, $reasonCode, $note, $fee, $fine, $user) {
+                Student::lockForUpdate()->find($student->id);
+                if (FeeWriteOff::where('student_id', $student->id)->where('status', FeeWriteOff::PENDING)->exists()) {
+                    throw ValidationException::withMessages(['student' => 'A write-off for this student is already waiting for approval.']);
+                }
+
+                return ['status' => 'pending', 'writeoff' => FeeWriteOff::create([
+                    'student_id' => $student->id, 'status' => FeeWriteOff::PENDING, 'reason_code' => $reasonCode, 'note' => trim((string) $note) ?: null,
+                    'amount' => $fee, 'fine_amount' => $fine, 'allocation_ids' => $items->pluck('id')->all(), 'requested_by' => $user->id,
+                ])];
+            });
         }
 
         return DB::transaction(function () use ($student, $items, $reasonCode, $note, $user) {
@@ -115,12 +120,13 @@ class WriteOffService
     /** Writes the items down to what was paid and waives the fine still due. Inside the caller's transaction. */
     private function apply(FeeWriteOff $w, User $by, ?string $decisionNote): void
     {
-        $items = StudentFeeAllocation::whereIn('id', (array) $w->allocation_ids)->where('student_id', $w->student_id)->lockForUpdate()->get()
+        $items = StudentFeeAllocation::with('feeMaster.feeType')->whereIn('id', (array) $w->allocation_ids)->where('student_id', $w->student_id)->lockForUpdate()->get()
             ->filter(fn ($a) => in_array($a->status, StudentFeeAllocation::OUTSTANDING, true) && $a->balance > 0);
 
         if ($items->isEmpty()) {
             throw ValidationException::withMessages(['writeoff' => 'Nothing is unpaid on these fees any more (they may have been paid since the request).']);
         }
+        $this->assertUnlocked($items);
 
         $fee = $fineTotal = 0.0;
         foreach ($items as $a) {
@@ -149,8 +155,20 @@ class WriteOffService
     {
         return StudentFeeAllocation::with('feeMaster.feeType')->where('student_id', $student->id)
             ->whereIn('status', StudentFeeAllocation::OUTSTANDING)
-            ->when($allocationIds, fn ($q) => $q->whereIn('id', $allocationIds))
-            ->get()->filter(fn ($a) => $a->balance > 0)->values();
+            ->when($allocationIds !== null, fn ($q) => $q->whereIn('id', $allocationIds))
+            ->get()
+            ->filter(fn ($a) => $a->balance > 0 && ($allocationIds !== null || !\App\Models\AcademicSession::feesLocked($a->feeMaster?->session_id)))
+            ->values();
+    }
+
+    private function assertUnlocked($items): void
+    {
+        foreach ($items as $a) {
+            if (\App\Models\AcademicSession::feesLocked($a->feeMaster?->session_id)) {
+                $name = $a->feeMaster?->feeType?->name ?? "Fee item #{$a->id}";
+                throw ValidationException::withMessages(['allocation_ids' => "{$name}: fees for this session are closed (year-end done), so it cannot be written off."]);
+            }
+        }
     }
 
     private function assertPending(FeeWriteOff $w): void

@@ -22,23 +22,21 @@
     </div>
 
     <!-- Upload AI Face Search Terminal Banner -->
-    <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 rounded-2xl text-white shadow-xs border border-slate-800 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-        <div class="space-y-1.5 max-w-xl">
-            <span class="text-xs uppercase tracking-wider font-extrabold text-indigo-400 flex items-center space-x-1.5">
-                <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
-                <span>Biometric / Visual AI Photo Match</span>
-            </span>
-            <h2 class="text-xl font-black text-white">Upload Face Photo to Identify Student</h2>
-            <p class="text-xs text-slate-300">Drop an image from campus CCTV, ID card photo, or mobile snapshot to instantly locate the enrolled candidate profile.</p>
-        </div>
-        <div class="flex items-center space-x-3">
-            <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-md transition flex items-center space-x-2">
+    <x-glass-banner
+        theme="indigo"
+        eyebrow="Biometric / Visual AI Photo Match"
+        title="Upload Face Photo to Identify Student"
+        subtitle="Drop an image from campus CCTV, ID card photo, or mobile snapshot to instantly locate the enrolled candidate profile."
+        icon="fa-solid fa-wand-magic-sparkles"
+    >
+        <x-slot:actions>
+            <label class="cursor-pointer font-bold text-xs px-5 py-2.5 rounded-full hover:brightness-110 transition inline-flex items-center space-x-2 whitespace-nowrap" style="background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%); color: #ffffff; box-shadow: 0 8px 20px -4px rgba(79, 70, 229, 0.45);">
                 <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
                 <span>Choose Photo File</span>
                 <input type="file" class="hidden" accept="image/*" onchange="alert('Photo selected. Comparing against registered student photo gallery...');">
             </label>
-        </div>
-    </div>
+        </x-slot:actions>
+    </x-glass-banner>
 
     <!-- Filter Bar -->
     <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">

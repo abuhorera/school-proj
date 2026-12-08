@@ -7,22 +7,30 @@
 <div class="space-y-6">
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-            <div class="text-xs font-semibold text-rose-600 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
-                <i class="fa-solid fa-shield-halved"></i>
-                <span>Fee Records Check</span>
+        <div class="flex items-start gap-3.5">
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-sm shrink-0" style="background: linear-gradient(135deg, #be123c 0%, #e11d48 100%);">
+                <i class="fa-solid fa-shield-halved text-lg"></i>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Fee Data Audit Trail</h1>
-            <p class="text-xs text-slate-500 mt-1">Audit payment counter collections against bank deposits, detect cash discrepancies, and verify receipt sequence integrity.</p>
+            <div>
+                <div class="text-xs font-semibold text-rose-700 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
+                    <span>Fee Records Check</span>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-800">Fee Data Audit Trail</h1>
+                <p class="text-xs text-slate-500 mt-1">Audit payment counter collections against bank deposits, detect cash discrepancies, and verify receipt sequence integrity.</p>
+            </div>
         </div>
-        <button type="button" disabled aria-disabled="true" data-planned="U5" title="Not available yet: automatic reconciliation against bank deposits. Planned in upgrade step U5 (docs/FEES_UPGRADE_PLAN.md)." class="bg-slate-200 text-slate-500 font-medium text-xs px-3.5 py-2 rounded-lg cursor-not-allowed flex items-center space-x-2"><i class="fa-solid fa-arrows-rotate"></i><span>Run Integrity Audit</span></button>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('fees.deposits') }}" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-xs px-3 py-2 rounded-lg">Bank Deposits</a>
+            <a href="{{ route('fees.shifts') }}" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-xs px-3 py-2 rounded-lg">Shift Register</a>
+            <button type="button" disabled aria-disabled="true" data-planned="U5" title="Not available yet: automatic reconciliation against bank deposits. Planned in upgrade step U5 (docs/FEES_UPGRADE_PLAN.md)." class="bg-slate-200 text-slate-500 font-medium text-xs px-3.5 py-2 rounded-lg cursor-not-allowed flex items-center space-x-2"><i class="fa-solid fa-arrows-rotate"></i><span>Run Integrity Audit</span></button>
+        </div>
     </div>
 
     <!-- Audit Status Cards -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
             <div>
-                <span class="text-[10px] text-slate-400 font-bold uppercase">Active Receipts</span>
+                <span class="text-[10px] text-slate-600 font-bold uppercase">Active Receipts</span>
                 <h4 class="text-xl font-bold text-slate-800 mt-0.5">{{ $receiptCount }}</h4>
                 <span class="text-slate-500 font-semibold text-[10px]">{{ $voidedCount }} reverted (kept on record)</span>
             </div>
@@ -33,8 +41,8 @@
 
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
             <div>
-                <span class="text-[10px] text-slate-400 font-bold uppercase">Bank Deposit Match</span>
-                <h4 class="text-xl font-bold text-slate-400 mt-0.5">Not tracked</h4>
+                <span class="text-[10px] text-slate-600 font-bold uppercase">Bank Deposit Match</span>
+                <h4 class="text-xl font-bold text-slate-600 mt-0.5">Not tracked</h4>
                 <span class="text-slate-500 font-semibold text-[10px]">Bank deposits are not recorded yet (U5)</span>
             </div>
             <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg">
@@ -44,7 +52,7 @@
 
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
             <div>
-                <span class="text-[10px] text-slate-400 font-bold uppercase">Cash in Open Drawers</span>
+                <span class="text-[10px] text-slate-600 font-bold uppercase">Cash in Open Drawers</span>
                 <h4 class="text-xl font-bold text-slate-800 mt-0.5">₹{{ number_format($cashInDrawers, 2) }}</h4>
                 <span class="text-amber-600 font-semibold text-[10px]">Opening float + cash taken, open shifts</span>
             </div>
@@ -55,12 +63,12 @@
 
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
             <div>
-                <span class="text-[10px] text-slate-400 font-bold uppercase">Needs Review</span>
+                <span class="text-[10px] text-slate-600 font-bold uppercase">Needs Review</span>
                 <h4 class="text-xl font-bold {{ ($needsReview + $unlinkedReceipts) ? 'text-amber-600' : 'text-emerald-600' }} mt-0.5">{{ $needsReview + $unlinkedReceipts }}</h4>
                 <span class="text-slate-500 font-semibold text-[10px]">{{ $needsReview }} fee items flagged · {{ $unlinkedReceipts }} receipts not linked to a fee · <a href="{{ route('fees.data-review') }}" class="text-indigo-600 underline">Open Data Review</a></span>
             </div>
             <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-lg">
-                <i class="fa-solid fa-shield-check"></i>
+                <i class="fa-solid fa-shield-halved text-emerald-700"></i>
             </div>
         </div>
     </div>
@@ -81,7 +89,7 @@
                         <span class="font-semibold text-slate-700">
                             <i class="fa-solid {{ $found ? 'fa-triangle-exclamation text-rose-500' : 'fa-circle-check text-emerald-500' }} mr-1.5"></i>{{ $label }}
                         </span>
-                        <span class="font-mono {{ $found ? 'text-rose-600 font-bold' : 'text-slate-400' }}">{{ count($found) }}</span>
+                        <span class="font-mono {{ $found ? 'text-rose-700 font-bold' : 'text-slate-500' }}">{{ count($found) }}</span>
                     </div>
                     @foreach(array_slice($found, 0, 5) as $row)
                         <div class="mt-1 ml-5 text-slate-600">
@@ -123,7 +131,7 @@
                         <td class="py-3 px-4">
                             @if($p->isVoided())<span class="bg-red-100 text-red-800 font-bold px-2 py-0.5 rounded-full text-[10px]">Reverted</span>@else<span class="bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded-full text-[10px]">Active</span>@endif
                         </td>
-                        <td class="py-3 px-4 font-mono font-bold text-slate-800">{{ $p->invoice_no }}</td>
+                        <td class="py-3 px-4 font-mono font-bold text-blue-700"><a href="{{ route('fees.receipt', $p->id) }}" class="hover:underline">{{ $p->invoice_no }}</a></td>
                         <td class="py-3 px-4 font-mono text-slate-600">{{ $p->payment_date }}</td>
                         <td class="py-3 px-4 text-right font-bold text-slate-800">₹{{ number_format($p->amount_paid, 2) }}</td>
                         <td class="py-3 px-4">

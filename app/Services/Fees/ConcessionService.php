@@ -168,10 +168,19 @@ class ConcessionService
         // Same check the discount itself makes, so a request that could never be applied is refused up front.
         $errors = [];
         foreach ($eligible as $a) {
+            $name = $a->feeMaster?->feeType?->name ?? "Fee item #{$a->id}";
+            if ($a->isAdjustedAway()) {
+                $errors[] = "{$name} has already been {$a->status} and cannot take a concession.";
+                continue;
+            }
+            if (\App\Models\AcademicSession::feesLocked($a->feeMaster?->session_id)) {
+                $errors[] = "{$name}: fees for this session are closed (year-end done).";
+                continue;
+            }
             $newFinal = round($a->gross_amount - $discount->amountFor($a->gross_amount), 2);
             if ($newFinal + 0.009 < (float) $a->paid_amount) {
                 $errors[] = sprintf('%s: ₹%s is already paid, more than the ₹%s left after this discount. Revert a payment first, or choose only unpaid items.',
-                    $a->feeMaster?->feeType?->name ?? "Fee item #{$a->id}", number_format((float) $a->paid_amount, 2), number_format($newFinal, 2));
+                    $name, number_format((float) $a->paid_amount, 2), number_format($newFinal, 2));
             }
         }
         if ($errors) {

@@ -19,6 +19,9 @@
                 </div>
             </div>
             <div class="d-flex align-items-center gap-2">
+                <button type="button" id="aiSummarizeSurveyBtn" class="btn btn-outline-primary btn-sm font-weight-bold mr-1">
+                    <i class="fas fa-magic mr-1"></i> AI Sentiment Summary
+                </button>
                 <a href="{{ route('survey.report.export', $survey->id) }}" class="btn btn-outline-secondary btn-sm">
                     <i class="fas fa-file-csv mr-1 text-success"></i> Export CSV
                 </a>
@@ -66,6 +69,50 @@
                     <div class="h2 font-weight-bold text-success my-1">{{ $survey->response_rate }}%</div>
                     <div class="progress mt-2" style="height: 6px;">
                         <div class="progress-bar bg-success" style="width: {{ min(100, $survey->response_rate) }}%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Sentiment Summary Panel -->
+        <div id="aiSurveySummaryCard" class="card border-0 shadow-sm mb-4 d-none" style="border-radius: 10px; border-left: 4px solid #2563eb !important;">
+            <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-sparkles text-primary mr-2"></i>
+                    <h6 class="font-weight-bold m-0 text-dark">AI Sentiment &amp; Theme Summary (PII-Scrubbed)</h6>
+                </div>
+                <div id="aiSummaryBadgeWrap"></div>
+            </div>
+            <div class="card-body">
+                <div id="aiSummaryLoading" class="text-muted small py-2 d-none">
+                    <i class="fas fa-spinner fa-spin mr-1"></i> Analyzing survey scores &amp; open-ended feedback...
+                </div>
+                <div id="aiSummaryError" class="alert alert-danger small mb-0 d-none"></div>
+                <div id="aiSummaryContent" class="d-none">
+                    <p id="aiExecutiveSummary" class="text-dark mb-3"></p>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <div class="p-3 bg-light rounded border h-100">
+                                <div class="small font-weight-bold text-success text-uppercase mb-2">Praise &amp; Strengths</div>
+                                <ul id="aiPraiseList" class="small mb-0 pl-3"></ul>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="p-3 bg-light rounded border h-100">
+                                <div class="small font-weight-bold text-danger text-uppercase mb-2">Concerns &amp; Friction</div>
+                                <ul id="aiConcernList" class="small mb-0 pl-3"></ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-2">
+                            <div class="small font-weight-bold text-muted text-uppercase mb-2">Detected Themes</div>
+                            <div id="aiThemesList" class="small"></div>
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <div class="small font-weight-bold text-primary text-uppercase mb-2">Recommended Actions</div>
+                            <ul id="aiActionsList" class="small mb-0 pl-3"></ul>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -162,5 +209,78 @@
         @endforeach
     </section>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const btn = document.getElementById('aiSummarizeSurveyBtn');
+    const card = document.getElementById('aiSurveySummaryCard');
+    const loading = document.getElementById('aiSummaryLoading');
+    const errBox = document.getElementById('aiSummaryError');
+    const content = document.getElementById('aiSummaryContent');
+    if (!btn || !card) return;
+
+    const escapeHtml = (str) => String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const renderList = (elId, items, emptyMsg) => {
+        const ul = document.getElementById(elId);
+        if (!ul) return;
+        const arr = Array.isArray(items) && items.length ? items : [emptyMsg];
+        ul.innerHTML = arr.map(t => `<li class="mb-1">${escapeHtml(t)}</li>`).join('');
+    };
+
+    btn.addEventListener('click', async function () {
+        card.classList.remove('d-none');
+        loading.classList.remove('d-none');
+        errBox.classList.add('d-none');
+        content.classList.add('d-none');
+        btn.disabled = true;
+
+        try {
+            const resp = await fetch('{{ route("survey.report.ai-summarize", $survey->id) }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({})
+            });
+            const data = await resp.json();
+            loading.classList.add('d-none');
+
+            if (!resp.ok || !data.ok || !data.summary) {
+                errBox.textContent = data.message || 'Unable to generate AI summary.';
+                errBox.classList.remove('d-none');
+                return;
+            }
+
+            const s = data.summary;
+            const sentiment = (s.overall_sentiment || 'neutral').toLowerCase();
+            const badgeCls = sentiment === 'positive' ? 'badge-success'
+                : (sentiment === 'negative' ? 'badge-danger'
+                : (sentiment === 'mixed' ? 'badge-warning' : 'badge-secondary'));
+            document.getElementById('aiSummaryBadgeWrap').innerHTML =
+                `<span class="badge ${badgeCls} px-2 py-1 text-uppercase">${escapeHtml(sentiment)} (${Number(s.sentiment_score ?? 0)}/100)</span>`;
+            document.getElementById('aiExecutiveSummary').textContent = s.executive_summary || '';
+            renderList('aiPraiseList', s.praise_highlights, 'No specific highlights recorded.');
+            renderList('aiConcernList', s.concern_areas, 'No major concern areas identified.');
+            renderList('aiActionsList', s.action_items, 'Continue monitoring survey feedback.');
+
+            const themes = Array.isArray(s.key_themes) ? s.key_themes : [];
+            document.getElementById('aiThemesList').innerHTML = themes.length
+                ? themes.map(t => `<div class="mb-1"><strong>${escapeHtml(t.theme)}</strong> <span class="badge badge-light border">${escapeHtml(t.sentiment)}</span> — ${escapeHtml(t.note)}</div>`).join('')
+                : '<span class="text-muted">No recurring themes detected.</span>';
+
+            content.classList.remove('d-none');
+        } catch (e) {
+            loading.classList.add('d-none');
+            errBox.textContent = 'Network error while generating summary.';
+            errBox.classList.remove('d-none');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+});
+</script>
 @endsection
 

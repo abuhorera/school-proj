@@ -151,10 +151,11 @@ class FeeReconciler
     private function splitTotals(array &$issues): void
     {
         $rows = DB::table('fee_payments as p')
-            ->join('fee_payment_splits as s', 's.fee_payment_id', '=', 'p.id')
+            ->leftJoin('fee_payment_splits as s', 's.fee_payment_id', '=', 'p.id')
             ->where('p.status', '!=', FeePayment::STATUS_VOIDED)
-            ->groupBy('p.id', 'p.invoice_no', 'p.amount_paid')
-            ->selectRaw('p.id, p.invoice_no, p.amount_paid, SUM(s.amount) as parts')
+            ->groupBy('p.id', 'p.invoice_no', 'p.payment_method', 'p.amount_paid')
+            ->havingRaw("p.payment_method IN ('Split (Mixed)', 'Split Tender') OR COUNT(s.id) > 0")
+            ->selectRaw('p.id, p.invoice_no, p.amount_paid, COALESCE(SUM(s.amount), 0) as parts')
             ->get();
 
         foreach ($rows as $r) {

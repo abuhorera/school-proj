@@ -222,4 +222,73 @@ final class IdCard
 
         return ['bars' => $bars, 'units' => $total, 'text' => $text];
     }
+
+    /**
+     * Pick '#0f172a' or '#ffffff' for legible text on top of a template band colour.
+     */
+    public static function contrastText(?string $hex, string $fallbackBg = '#1e40af'): string
+    {
+        [$r, $g, $b] = self::parseHexRgb($hex, $fallbackBg);
+        $lum = self::relativeLuminance($r, $g, $b);
+
+        return $lum > 0.25 ? '#0f172a' : '#ffffff';
+    }
+
+    /**
+     * Ensure an accent colour used for text on a white card body meets >= 4.5:1 contrast.
+     * Darkens bright colours proportionally while keeping the hue intact.
+     */
+    public static function readableOnWhite(?string $hex, string $fallback = '#1e40af'): string
+    {
+        [$r, $g, $b] = self::parseHexRgb($hex, $fallback);
+        if (self::relativeLuminance($r, $g, $b) <= 0.183) {
+            return sprintf('#%02x%02x%02x', $r, $g, $b);
+        }
+
+        // Binary-search a scale factor k in [0, 1] that darkens RGB until L <= 0.18.
+        $lo = 0.0;
+        $hi = 1.0;
+        for ($i = 0; $i < 16; $i++) {
+            $mid = ($lo + $hi) / 2;
+            $lum = self::relativeLuminance((int) round($r * $mid), (int) round($g * $mid), (int) round($b * $mid));
+            if ($lum <= 0.18) {
+                $lo = $mid;
+            } else {
+                $hi = $mid;
+            }
+        }
+
+        return sprintf('#%02x%02x%02x', (int) round($r * $lo), (int) round($g * $lo), (int) round($b * $lo));
+    }
+
+    /**
+     * @return array{0: int, 1: int, 2: int}
+     */
+    private static function parseHexRgb(?string $hex, string $fallback = '#1e40af'): array
+    {
+        $raw = ltrim(trim((string) ($hex ?: $fallback)), '#');
+        if (strlen($raw) === 3 && ctype_xdigit($raw)) {
+            $raw = $raw[0] . $raw[0] . $raw[1] . $raw[1] . $raw[2] . $raw[2];
+        }
+        if (strlen($raw) !== 6 || !ctype_xdigit($raw)) {
+            $raw = ltrim($fallback, '#');
+        }
+
+        return [
+            hexdec(substr($raw, 0, 2)),
+            hexdec(substr($raw, 2, 2)),
+            hexdec(substr($raw, 4, 2)),
+        ];
+    }
+
+    private static function relativeLuminance(int $r, int $g, int $b): float
+    {
+        $lin = static function (int $v): float {
+            $c = $v / 255;
+
+            return $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
+        };
+
+        return 0.2126 * $lin($r) + 0.7152 * $lin($g) + 0.0722 * $lin($b);
+    }
 }

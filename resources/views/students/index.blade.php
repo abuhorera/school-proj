@@ -14,7 +14,17 @@
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">Enrolled student master directory across grades with quick access to 360 profiles</p>
         </div>
-        <div class="flex items-center space-x-2">
+        <div class="flex flex-wrap items-center gap-2">
+            <form method="POST" action="{{ route('students.portal-account.bulk') }}">
+                @csrf
+                @if(request('class_id'))
+                    <input type="hidden" name="class_id" value="{{ request('class_id') }}">
+                @endif
+                <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-key text-xs"></i>
+                    <span>Provision Portal Logins</span>
+                </button>
+            </form>
             <a href="{{ route('students.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs transition flex items-center space-x-1.5">
                 <i class="fa-solid fa-user-plus text-xs text-white"></i>
                 <span class="text-white font-bold">Admit Student</span>

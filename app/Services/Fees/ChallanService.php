@@ -34,7 +34,8 @@ class ChallanService
             $items = StudentFeeAllocation::with('feeMaster.feeType.feeGroup')->where('student_id', $student->id)
                 ->whereIn('status', StudentFeeAllocation::OUTSTANDING)
                 ->when($allocationIds, fn ($q) => $q->whereIn('id', $allocationIds))
-                ->lockForUpdate()->get()->filter(fn ($a) => $a->balance > 0);
+                ->lockForUpdate()->get()
+                ->filter(fn ($a) => $a->balance > 0 && !\App\Models\AcademicSession::feesLocked($a->feeMaster?->session_id));
 
             if ($items->isEmpty()) {
                 throw ValidationException::withMessages(['items' => 'This student has nothing unpaid to make a challan for.']);
@@ -72,6 +73,12 @@ class ChallanService
     {
         if ($challan->status === FeeChallan::CANCELLED) {
             throw ValidationException::withMessages(['payment' => 'A cancelled challan cannot be marked paid.']);
+        }
+        if ($challan->reconciled_at) {
+            throw ValidationException::withMessages(['payment' => 'This challan was already settled outside the system.']);
+        }
+        if ($challan->fee_payment_id) {
+            return $this->external->post($challan, $userId);
         }
         $challan->forceFill(['status' => FeeChallan::PAID, 'bank_reference' => $bankReference ?: $challan->bank_reference, 'paid_date' => ($paidOn ?? now())->toDateString()])->save();
 

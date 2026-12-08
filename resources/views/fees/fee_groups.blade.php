@@ -70,68 +70,72 @@
 
     <!-- Header & Action Bar -->
     <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div class="min-w-0 flex-1" style="min-width: 260px;">
-            <div class="text-xs font-semibold text-emerald-600 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
-                <i class="fa-solid fa-layer-group"></i>
-                <span>Fee Structure</span>
+        <div class="min-w-0 flex-1 flex items-center space-x-3" style="min-width: 260px;">
+            <div class="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #047857 0%, #059669 100%); color: #ffffff;">
+                <i class="fa-solid fa-layer-group" style="color: #ffffff;"></i>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Fee Groups</h1>
-            <p class="text-xs text-slate-500 mt-1">A group holds fee heads with a price and due date — one price for all classes, or a different price per class. Assign a group to give its fees to students.</p>
+            <div>
+                <div class="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Fee Structure</div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Fee Groups</h1>
+                <p class="text-xs text-slate-600 mt-0.5">A group holds fee heads with a price and due date — one price for all classes, or a different price per class. Assign a group to give its fees to students.</p>
+            </div>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
             <form method="GET" action="{{ route('fees.groups') }}" class="flex items-center gap-1.5">
-                <label for="sessionFilter" class="text-[11px] font-bold text-slate-500">Session</label>
-                <select id="sessionFilter" name="session_id" onchange="this.form.submit()" class="text-xs border border-slate-300 rounded-lg px-2 py-2 bg-white font-semibold">
+                <label for="sessionFilter" class="text-[11px] font-bold text-slate-600">Session</label>
+                <select id="sessionFilter" name="session_id" onchange="this.form.submit()" class="text-xs border border-slate-300 rounded-lg px-2 py-2 bg-white font-semibold text-slate-800">
                     <option value="all" @selected($sessionId === 'all')>All sessions</option>
                     @foreach($sessions as $s)
                         <option value="{{ $s->id }}" @selected((string) $sessionId === (string) $s->id)>{{ $s->name }}{{ $s->id === $currentSessionId ? ' (current)' : '' }}</option>
                     @endforeach
                 </select>
             </form>
-            <a href="{{ route('fees.assign') }}" class="bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-xs transition flex items-center space-x-1.5">
-                <i class="fa-solid fa-user-check text-purple-600"></i>
+            <a href="{{ route('fees.assign') }}" class="bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 shadow-xs transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-user-check text-purple-700"></i>
                 <span>Assign Fees</span>
             </a>
-            <button type="button" data-toggle="modal" data-target="#addFeeGroupModal" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm transition flex items-center space-x-2">
-                <i class="fa-solid fa-plus"></i>
+            @can('fees.configure')
+            <button type="button" data-toggle="modal" data-target="#addFeeGroupModal" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm transition flex items-center space-x-2 cursor-pointer" style="background: linear-gradient(135deg, #047857 0%, #059669 100%); color: #ffffff;">
+                <i class="fa-solid fa-plus" style="color: #ffffff;"></i>
                 <span>Add Fee Group</span>
             </button>
+            @endcan
         </div>
     </div>
 
     <!-- Overview Stats Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1">
-            <div class="flex items-center justify-between text-slate-400">
+            <div class="flex items-center justify-between text-slate-600">
                 <span class="text-[10px] font-bold uppercase tracking-wider">Groups</span>
-                <i class="fa-solid fa-layer-group text-emerald-500"></i>
+                <i class="fa-solid fa-layer-group text-emerald-700"></i>
             </div>
-            <div class="text-xl font-black text-slate-800 font-mono">{{ $groups->count() }}</div>
-            <p class="text-[11px] text-slate-500">{{ $sessionId === 'all' ? 'All sessions' : 'Session ' . $sessionName($sessionId) }}</p>
+            <div class="text-xl font-black text-slate-900 font-mono">{{ $groups->count() }}</div>
+            <p class="text-[11px] text-slate-600">{{ $sessionId === 'all' ? 'All sessions' : 'Session ' . $sessionName($sessionId) }}</p>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1">
-            <div class="flex items-center justify-between text-slate-400">
+            <div class="flex items-center justify-between text-slate-600">
                 <span class="text-[10px] font-bold uppercase tracking-wider">Fee Heads Used</span>
-                <i class="fa-solid fa-tags text-blue-500"></i>
+                <i class="fa-solid fa-tags text-blue-600"></i>
             </div>
             <div class="text-xl font-black text-blue-700 font-mono">{{ $groups->flatMap->feeTypes->pluck('fee_head_id')->filter()->unique()->count() }}</div>
-            <p class="text-[11px] text-slate-500">Distinct heads across these groups</p>
+            <p class="text-[11px] text-slate-600">Distinct heads across these groups</p>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1">
-            <div class="flex items-center justify-between text-slate-400">
+            <div class="flex items-center justify-between text-slate-600">
                 <span class="text-[10px] font-bold uppercase tracking-wider">Students With These Fees</span>
-                <i class="fa-solid fa-user-graduate text-purple-500"></i>
+                <i class="fa-solid fa-user-graduate text-purple-600"></i>
             </div>
             <div class="text-xl font-black text-purple-700 font-mono">{{ $groups->sum(fn($g) => $g->assigned_students_count) }}</div>
-            <p class="text-[11px] text-slate-500">Counted once per group</p>
+            <p class="text-[11px] text-slate-600">Counted once per group</p>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1">
-            <div class="flex items-center justify-between text-slate-400">
+            <div class="flex items-center justify-between text-slate-600">
                 <span class="text-[10px] font-bold uppercase tracking-wider">Groups With Class Prices</span>
-                <i class="fa-solid fa-school text-amber-500"></i>
+                <i class="fa-solid fa-school text-amber-600"></i>
             </div>
             <div class="text-xl font-black text-slate-900 font-mono">{{ $groups->filter(fn ($g) => $g->has_class_prices)->count() }}</div>
-            <p class="text-[11px] text-slate-500">Different price for some classes</p>
+            <p class="text-[11px] text-slate-600">Different price for some classes</p>
         </div>
     </div>
 
@@ -161,7 +165,7 @@
                             $assignedCount = $fg->assigned_students_count;
                         @endphp
                         <tr class="hover:bg-slate-50 transition fee-group-row align-top">
-                            <td class="py-3.5 px-4 font-semibold text-slate-400">{{ $idx + 1 }}</td>
+                            <td class="py-3.5 px-4 font-semibold text-slate-500">{{ $idx + 1 }}</td>
                             <td class="py-3.5 px-4">
                                 <div class="text-sm font-bold text-slate-900 group-name-cell">{{ $fg->name }}</div>
                                 @if($fg->description)
@@ -189,11 +193,11 @@
                                             @endforeach
                                             @php $firstDue = $ft->feeMasters->pluck('due_date')->filter()->min(); @endphp
                                             @if($firstDue)
-                                                <div class="text-[9.5px] text-slate-400 mt-0.5">Due {{ \Carbon\Carbon::parse($firstDue)->format('d M Y') }}</div>
+                                                <div class="text-[9.5px] text-slate-500 mt-0.5">Due {{ \Carbon\Carbon::parse($firstDue)->format('d M Y') }}</div>
                                             @endif
                                         </div>
                                     @empty
-                                        <span class="text-slate-400 italic text-xs">No fee heads</span>
+                                        <span class="text-slate-500 italic text-xs">No fee heads</span>
                                     @endforelse
                                 </div>
                             </td>
@@ -203,10 +207,11 @@
                                     ₹{{ number_format($maxTotal, 2) }}
                                 @else
                                     ₹{{ number_format($minTotal, 0) }}–{{ number_format($maxTotal, 0) }}
-                                    <div class="text-[9.5px] font-semibold text-slate-400">depends on class</div>
+                                    <div class="text-[9.5px] font-semibold text-slate-500">depends on class</div>
                                 @endif
                             </td>
                             <td class="py-3.5 px-4 text-right">
+                                @can('fees.configure')
                                 <div class="flex items-center justify-end gap-1.5 flex-wrap">
                                     <button type="button" onclick="openQuickAssignModal({{ $fg->id }}, @js($fg->name))" class="inline-flex items-center gap-1 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs px-2.5 py-1.5 rounded-lg border border-purple-200 transition" title="Give these fees to students">
                                         <i class="fa-solid fa-user-plus text-[10px]"></i><span>Assign</span>
@@ -226,6 +231,7 @@
                                         <button type="submit" class="inline-flex items-center bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs p-1.5 rounded-lg border border-rose-200 transition" title="Delete (only when not assigned)"><i class="fa-solid fa-trash-can text-[11px]"></i></button>
                                     </form>
                                 </div>
+                                @endcan
                             </td>
                         </tr>
                     @empty
@@ -249,9 +255,9 @@
         <div class="modal-content border-0 shadow-lg rounded-2xl overflow-hidden">
             <div class="modal-header bg-slate-900 text-white px-5 py-4 border-0">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-{{ $cfg['colour'] }}-500 text-white flex items-center justify-center font-bold text-sm"><i class="fa-solid fa-layer-group"></i></div>
+                    <div class="w-8 h-8 rounded-lg bg-{{ $cfg['colour'] }}-700 text-white flex items-center justify-center font-bold text-sm"><i class="fa-solid fa-layer-group"></i></div>
                     <div>
-                        <h5 class="modal-title font-bold text-base leading-tight">{{ $cfg['title'] }}</h5>
+                        <h5 class="modal-title font-bold text-base leading-tight text-white">{{ $cfg['title'] }}</h5>
                         <p class="text-[11px] text-slate-300 font-normal">To price a head differently for some classes, add another row with the same head and choose the class.</p>
                     </div>
                 </div>
@@ -387,9 +393,9 @@
         <div class="modal-content border-0 shadow-lg rounded-2xl overflow-hidden">
             <div class="modal-header bg-slate-900 text-white px-5 py-4 border-0">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center font-bold text-sm"><i class="fa-solid fa-user-plus"></i></div>
+                    <div class="w-8 h-8 rounded-lg bg-purple-700 text-white flex items-center justify-center font-bold text-sm"><i class="fa-solid fa-user-plus"></i></div>
                     <div>
-                        <h5 class="modal-title font-bold text-base leading-tight">Assign <span id="assign_group_name">—</span></h5>
+                        <h5 class="modal-title font-bold text-base leading-tight text-white">Assign <span id="assign_group_name">—</span></h5>
                         <p class="text-[11px] text-slate-300 font-normal">Each student gets the price for their class. Students who already have a fee are not charged twice.</p>
                     </div>
                 </div>
@@ -430,13 +436,13 @@
                         </div>
                         <div class="border border-slate-200 rounded-xl p-2 max-h-52 overflow-y-auto bg-slate-50 space-y-1">
                             @foreach($students as $st)
-                                <label class="flex items-center justify-between p-1.5 hover:bg-white rounded-lg cursor-pointer text-xs quick-student-item" data-class="{{ $st->latestEnrollment->class_id ?? '' }}" data-sec="{{ $st->latestEnrollment->section_id ?? '' }}">
+                                <label class="flex items-center justify-between p-1.5 hover:bg-white rounded-lg cursor-pointer text-xs quick-student-item" data-class="{{ $st->latestEnrollment?->class_id ?? '' }}" data-sec="{{ $st->latestEnrollment?->section_id ?? '' }}">
                                     <span class="flex items-center gap-2">
                                         <input type="checkbox" name="student_ids[]" value="{{ $st->id }}" checked class="quick-st-check rounded text-purple-600" onchange="schedulePreview()">
                                         <span class="font-bold text-slate-800">{{ $st->first_name }} {{ $st->last_name }}</span>
                                         <span class="text-[10px] text-slate-400 font-mono">({{ $st->admission_no }})</span>
                                     </span>
-                                    <span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded">{{ $st->latestEnrollment->schoolClass->name ?? '—' }} {{ $st->latestEnrollment->section->name ?? '' }}</span>
+                                    <span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded">{{ $st->latestEnrollment?->schoolClass?->name ?? '—' }} {{ $st->latestEnrollment?->section?->name ?? '' }}</span>
                                 </label>
                             @endforeach
                         </div>
@@ -578,6 +584,8 @@
         document.getElementById('full_assign_matrix_link').href = '/school/assign-fees?fee_group_id=' + groupId;
         document.getElementById('assign_class_id').value = 'all';
         document.getElementById('assign_section_id').value = 'all';
+        var skipDue = document.getElementById('assign_skip_past_due');
+        if (skipDue) skipDue.checked = false;
         filterQuickAssignStudents();
         toggleAllAssignCheckboxes(true);
         $('#quickAssignModal').modal('show');

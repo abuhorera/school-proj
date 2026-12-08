@@ -90,32 +90,50 @@
     </div>
 
     <!-- Quick Guide Banner: How CBT Online Exams Work -->
-    <div class="bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-800 rounded-2xl p-6 text-white shadow-md">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div class="max-w-2xl">
-                <div class="flex items-center space-x-2 mb-2">
-                    <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-white font-black text-[10px] uppercase tracking-wider">
-                        Automated CBT Assessment System
-                    </span>
-                    <span class="text-xs text-blue-200">• MultiSchool CBT Engine</span>
-                </div>
-                <h2 class="text-xl font-black">Computer-Based Online Testing & Instant Evaluation</h2>
-                <p class="text-xs text-blue-100 mt-1 leading-relaxed">
-                    Create online exams, quizzes, or practice tests with negative marking, randomized questions, and time limits. Students take tests in a distraction-free CBT interface with instant automatic score generation.
-                </p>
-            </div>
-            <div class="flex items-center space-x-3 shrink-0">
-                <a href="{{ route('online-exams.question-bank.create') }}" class="px-4 py-2.5 bg-white text-blue-800 hover:bg-blue-50 font-bold rounded-xl text-xs transition shadow-sm flex items-center space-x-1.5">
-                    <i class="fa-solid fa-plus text-xs"></i>
-                    <span>Add Question</span>
-                </a>
-                <a href="{{ route('online-exams.manage') }}?new=1" class="px-4 py-2.5 bg-blue-500/40 hover:bg-blue-500/60 border border-white/20 text-white font-bold rounded-xl text-xs transition flex items-center space-x-1.5">
-                    <i class="fa-solid fa-file-circle-plus text-xs"></i>
-                    <span>Create Paper</span>
-                </a>
-            </div>
-        </div>
-    </div>
+    <x-glass-banner
+        theme="indigo"
+        eyebrow="Automated CBT Assessment System"
+        title="Computer-Based Online Testing & Instant Evaluation"
+        subtitle="Create online exams, quizzes, or practice tests with negative marking, randomized questions, and time limits. Students take tests in a distraction-free CBT interface with instant automatic score generation."
+        :badge="$activeExams > 0 ? $activeExams : null"
+    >
+        <x-slot:iconSvg>
+            <svg class="w-8 h-8" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    <linearGradient id="cbtScreenGrad" x1="4" y1="6" x2="32" y2="28" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#4f46e5"/>
+                        <stop offset="100%" stop-color="#2563eb"/>
+                    </linearGradient>
+                </defs>
+                <rect x="4" y="6" width="28" height="20" rx="4" fill="url(#cbtScreenGrad)" fill-opacity="0.14" stroke="url(#cbtScreenGrad)" stroke-width="2"/>
+                <path d="M12 30H24M18 26V30" stroke="#4f46e5" stroke-width="2" stroke-linecap="round"/>
+                <path d="M11 13.5H16M11 18.5H14" stroke="#4f46e5" stroke-width="2" stroke-linecap="round"/>
+                <path d="M22.5 11.5L19.5 16.5H23L20.5 21.5L25.5 15.5H22L22.5 11.5Z" fill="#2563eb"/>
+            </svg>
+        </x-slot:iconSvg>
+
+        <x-slot:meta>
+            <span class="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-slate-600 border border-indigo-100">
+                <i class="fa-solid fa-microchip text-[10px] text-indigo-500"></i>
+                <span>MultiSchool CBT Engine</span>
+            </span>
+        </x-slot:meta>
+
+        <x-slot:actions>
+            <a href="{{ route('online-exams.question-bank.create') }}"
+               class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full bg-white hover:bg-indigo-50 text-indigo-700 font-bold text-xs border border-indigo-200/90 shadow-2xs transition whitespace-nowrap">
+                <i class="fa-solid fa-plus text-[11px] text-indigo-600"></i>
+                <span>Add Question</span>
+            </a>
+            <a href="{{ route('online-exams.manage') }}?new=1"
+               class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full font-bold text-xs hover:brightness-110 transition whitespace-nowrap"
+               style="background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%); color: #ffffff; box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.45);">
+                <i class="fa-solid fa-file-circle-plus text-[11px]"></i>
+                <span>Create Paper</span>
+                <i class="fa-solid fa-chevron-right text-[10px] opacity-90"></i>
+            </a>
+        </x-slot:actions>
+    </x-glass-banner>
 
     <!-- Recent Online Exams Performance Table (Exact match to Live Demo) -->
     <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">

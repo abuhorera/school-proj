@@ -1,199 +1,127 @@
 @extends('layouts.app')
 
-@section('title', 'Hostel — Module Guide')
+@section('title', 'Hostel Module Guide')
 
 @section('content')
-<div class="container-fluid px-4 py-3">
-    @include('hostel.nav')
+<div class="px-4 py-3 space-y-6">
+    @include('hostel.nav', [
+        'title' => 'Hostel Operational Guide',
+        'subtitle' => 'Step-by-step hierarchy, room setup rules, and live capacity calculation manual.'
+    ])
 
-    <style>
-        .g-card {
-            background: #ffffff;
-            border: 1px solid var(--hst-border);
-            border-radius: 12px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-            margin-bottom: 24px;
-            overflow: hidden;
-        }
-        .g-head {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 1.15rem;
-            font-weight: 700;
-            color: var(--hst-primary);
-            padding: 16px 20px;
-            border-bottom: 1px solid var(--hst-border);
-            display: flex;
-            align-items: center;
-        }
-        .g-body {
-            padding: 24px;
-            font-size: 0.92rem;
-            color: #334155;
-            line-height: 1.6;
-        }
-        .flow-step {
-            text-align: center;
-            padding: 16px;
-            border-radius: 12px;
-            background: #f8fafc;
-            border: 1px solid var(--hst-border);
-            height: 100%;
-        }
-        .flow-num {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            background: var(--hst-primary);
-            color: #fff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-            margin: 0 auto 10px;
-            font-size: 0.85rem;
-        }
-    </style>
+    <!-- Hero Glass Banner -->
+    <x-glass-banner
+        theme="indigo"
+        eyebrow="Boarding &amp; Residential SOP"
+        title="How the Campus Hostel &amp; Bed Allocation Architecture Works"
+        subtitle="Manage residential buildings, accommodation tiers with monthly fares, room capacities, and student bed assignments in real time."
+        version="SOP">
+        <x-slot:iconSvg>
+            <svg class="w-8 h-8 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Z" />
+            </svg>
+        </x-slot:iconSvg>
+        <x-slot:meta>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                <i class="fa-solid fa-sitemap text-[10px] text-amber-600"></i> Building &rarr; Room Type &rarr; Room &rarr; Bed
+            </span>
+        </x-slot:meta>
+        <x-slot:actions>
+            <a href="{{ route('school.hostel.hostels') }}"
+               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-indigo-50 text-indigo-700 font-bold text-xs border border-indigo-200/90 shadow-2xs transition whitespace-nowrap">
+                <i class="fa-solid fa-building text-[11px] text-indigo-600"></i> Manage Hostels
+            </a>
+            <a href="{{ route('school.hostel.allocations') }}"
+               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-white text-xs font-bold transition whitespace-nowrap hover:brightness-110"
+               style="background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%); box-shadow: 0 6px 16px -4px rgba(234, 88, 12, 0.4);">
+                <i class="fa-solid fa-user-plus text-[11px]"></i> Allocate Student
+            </a>
+        </x-slot:actions>
+    </x-glass-banner>
 
-    <!-- Guide Hero Card -->
-    <div class="g-card">
-        <div class="g-head">
-            <i class="fas fa-book-open text-amber-500 mr-2"></i>
-            How the Hostel Module Works
-        </div>
-        <div class="g-body">
-            <p class="mb-3">
-                This module manages campus residential inventory and tracks <strong>who sleeps where</strong>. The architecture is a clean three-level hierarchy — <strong>Hostel &rarr; Room Type &rarr; Room &rarr; Student Allocation</strong>.
+    <!-- Setup Order Tip -->
+    <div class="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-4 flex items-start gap-3 text-xs text-amber-950">
+        <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-lightbulb"></i>
+        </span>
+        <div>
+            <div class="font-black">Recommended Setup Sequence</div>
+            <p class="mt-0.5 text-amber-900/90 leading-relaxed">
+                Always configure in logical order: create a <strong>Hostel Building</strong> and <strong>Room Types</strong> first, then add <strong>Rooms</strong> with bed capacities, and finally assign residents under <strong>Student Allocation</strong>.
             </p>
-            <div class="p-3 bg-amber-50 rounded-lg border border-amber-200 text-amber-900 text-sm mb-0">
-                <i class="fas fa-lightbulb text-amber-600 mr-2"></i>
-                <strong>Setup Rule:</strong> Always configure in logical order — a room requires both a hostel block and a room type before it can exist, and a student needs an available room bed before allocation can take place.
-            </div>
         </div>
     </div>
 
-    <!-- The Big Picture Flow -->
-    <div class="g-card">
-        <div class="g-head">
-            <i class="fas fa-sitemap text-indigo-500 mr-2"></i>
-            The Big Picture & Hierarchy
-        </div>
-        <div class="g-body">
-            <div class="row">
-                <div class="col-md-3 col-sm-6 mb-3">
-                    <div class="flow-step">
-                        <div class="flow-num">1</div>
-                        <h6 class="font-weight-bold text-dark mb-1">Hostels</h6>
-                        <small class="text-muted">The physical buildings (e.g. Boys Hostel, Gargi Hall) with block classifications.</small>
-                    </div>
+    <!-- 4-Step Hierarchy Grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        @foreach([
+            ['num' => '1', 'title' => 'Hostels', 'desc' => 'Register residential buildings (Boys, Girls, Mixed, Staff) with campus block notes.', 'color' => 'bg-indigo-600', 'route' => route('school.hostel.hostels')],
+            ['num' => '2', 'title' => 'Room Types', 'desc' => 'Define tiers (AC, Non-AC, Dormitory) along with monthly fares and amenities.', 'color' => 'bg-blue-600', 'route' => route('school.hostel.room-types')],
+            ['num' => '3', 'title' => 'Rooms', 'desc' => 'Add numbered dorm units (e.g. 101, 204) linked to a hostel, type, and bed capacity.', 'color' => 'bg-amber-600', 'route' => route('school.hostel.rooms')],
+            ['num' => '4', 'title' => 'Student Allocation', 'desc' => 'Assign active students to vacant beds with instant occupancy recalculation.', 'color' => 'bg-emerald-600', 'route' => route('school.hostel.allocations')],
+        ] as $step)
+            <a href="{{ $step['route'] }}" class="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs hover:shadow-md hover:border-indigo-200 transition flex flex-col justify-between gap-3">
+                <div class="space-y-2.5">
+                    <span class="w-8 h-8 rounded-xl {{ $step['color'] }} text-white font-black text-xs flex items-center justify-center">{{ $step['num'] }}</span>
+                    <h2 class="text-sm font-black text-slate-900">{{ $step['title'] }}</h2>
+                    <p class="text-xs text-slate-500 leading-relaxed">{{ $step['desc'] }}</p>
                 </div>
-                <div class="col-md-3 col-sm-6 mb-3">
-                    <div class="flow-step">
-                        <div class="flow-num">2</div>
-                        <h6 class="font-weight-bold text-dark mb-1">Room Types</h6>
-                        <small class="text-muted">Accommodation tiers (AC, Non-AC, Dormitory) with designated monthly/term fares.</small>
-                    </div>
+                <span class="text-[11px] font-bold text-indigo-600">Open Section &rarr;</span>
+            </a>
+        @endforeach
+    </div>
+
+    <!-- 2-Col Metrics & Tabs Reference -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center gap-2">
+                <i class="fa-solid fa-gauge-high text-emerald-600 text-sm"></i>
+                <h2 class="text-sm font-black text-slate-800">Reading the Live Dashboard</h2>
+            </div>
+            <div class="divide-y divide-slate-100 text-xs">
+                <div class="px-6 py-3.5 flex flex-col sm:flex-row sm:justify-between gap-1">
+                    <strong class="text-slate-900">Total Hostels &amp; Rooms</strong>
+                    <span class="text-slate-500 sm:text-right">Live count of registered boarding blocks &amp; dorm units</span>
                 </div>
-                <div class="col-md-3 col-sm-6 mb-3">
-                    <div class="flow-step">
-                        <div class="flow-num">3</div>
-                        <h6 class="font-weight-bold text-dark mb-1">Rooms</h6>
-                        <small class="text-muted">Numbered units (e.g. Room 101) with defined bed capacities (e.g. 2, 4, or 6 beds).</small>
-                    </div>
+                <div class="px-6 py-3.5 flex flex-col sm:flex-row sm:justify-between gap-1">
+                    <strong class="text-slate-900">Occupied Beds</strong>
+                    <span class="text-slate-500 sm:text-right">Active student allocations currently assigned</span>
                 </div>
-                <div class="col-md-3 col-sm-6 mb-3">
-                    <div class="flow-step">
-                        <div class="flow-num">4</div>
-                        <h6 class="font-weight-bold text-dark mb-1">Student Allocation</h6>
-                        <small class="text-muted">Assigning an active student to an available bed in a room with instant occupancy recalculation.</small>
-                    </div>
+                <div class="px-6 py-3.5 flex flex-col sm:flex-row sm:justify-between gap-1">
+                    <strong class="text-slate-900">Available Beds</strong>
+                    <span class="text-slate-500 sm:text-right font-mono text-[11px]">Total Capacity &minus; Occupied Beds</span>
+                </div>
+                <div class="px-6 py-3.5 flex flex-col sm:flex-row sm:justify-between gap-1">
+                    <strong class="text-slate-900">Occupancy Progress</strong>
+                    <span class="text-slate-500 sm:text-right">Per-hostel bed utilization percentage bars</span>
                 </div>
             </div>
         </div>
-    </div>
 
-    <!-- Reading the Dashboard -->
-    <div class="g-card">
-        <div class="g-head">
-            <i class="fas fa-tachometer-alt text-emerald-500 mr-2"></i>
-            Reading the Live Dashboard
-        </div>
-        <div class="g-body p-0">
-            <div class="table-responsive">
-                <table class="table tpl-table mb-0">
-                    <thead>
-                        <tr>
-                            <th style="width: 250px;">Figure / Metric</th>
-                            <th>How It Is Derived</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td class="font-weight-bold text-slate-800">Total Hostels & Rooms</td>
-                            <td class="text-muted">Straight counts of all registered residential buildings and active rooms.</td>
-                        </tr>
-                        <tr>
-                            <td class="font-weight-bold text-slate-800">Total Capacity & Beds</td>
-                            <td class="text-muted">The sum total of capacity numbers across every room configured in all hostels.</td>
-                        </tr>
-                        <tr>
-                            <td class="font-weight-bold text-slate-800">Occupied Beds</td>
-                            <td class="text-muted">Live count of all active student allocations currently residing on campus.</td>
-                        </tr>
-                        <tr>
-                            <td class="font-weight-bold text-slate-800">Available Beds</td>
-                            <td class="text-muted">Vacant spots calculated as <code>Total Capacity &minus; Occupied Beds</code>.</td>
-                        </tr>
-                        <tr>
-                            <td class="font-weight-bold text-slate-800">Occupancy Percentage</td>
-                            <td class="text-muted">Visualized per-hostel progress bars tracking capacity utilization.</td>
-                        </tr>
-                    </tbody>
-                </table>
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center gap-2">
+                <i class="fa-solid fa-layer-group text-indigo-600 text-sm"></i>
+                <h2 class="text-sm font-black text-slate-800">Modules at a Glance</h2>
             </div>
-        </div>
-    </div>
-
-    <!-- Tabs at a Glance -->
-    <div class="g-card">
-        <div class="g-head">
-            <i class="fas fa-layer-group text-blue-500 mr-2"></i>
-            Tabs & Modules at a Glance
-        </div>
-        <div class="g-body p-0">
-            <div class="table-responsive">
-                <table class="table tpl-table mb-0">
-                    <thead>
-                        <tr>
-                            <th style="width: 220px;">Tab Name</th>
-                            <th>Primary Actions & Responsibilities</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td class="font-weight-bold text-slate-800">Dashboard</td>
-                            <td class="text-muted">Live summary stats, occupancy bars per hostel, and room availability table.</td>
-                        </tr>
-                        <tr>
-                            <td class="font-weight-bold text-slate-800">Student Allocation</td>
-                            <td class="text-muted">Interactive room cards showing bed occupancy, resident student badges, and 1-click allocation/removal.</td>
-                        </tr>
-                        <tr>
-                            <td class="font-weight-bold text-slate-800">Manage Rooms</td>
-                            <td class="text-muted">Rooms inventory table, modal room creator, capacity editor, and room type associations.</td>
-                        </tr>
-                        <tr>
-                            <td class="font-weight-bold text-slate-800">Room Types</td>
-                            <td class="text-muted">AC, Non-AC, and Dormitory tiers with monthly fee rates and description tags.</td>
-                        </tr>
-                        <tr>
-                            <td class="font-weight-bold text-slate-800">Manage Hostels</td>
-                            <td class="text-muted">Add, edit and monitor physical residential buildings (Boys/Girls/Mixed).</td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="divide-y divide-slate-100 text-xs">
+                <div class="px-6 py-3.5">
+                    <div class="font-bold text-slate-900">Student Allocation</div>
+                    <div class="text-slate-500 mt-0.5">Interactive room cards showing resident students and 1-click bed assignment/removal.</div>
+                </div>
+                <div class="px-6 py-3.5">
+                    <div class="font-bold text-slate-900">Manage Rooms</div>
+                    <div class="text-slate-500 mt-0.5">Add rooms, adjust bed capacity, or re-link rooms to hostel blocks and tiers.</div>
+                </div>
+                <div class="px-6 py-3.5">
+                    <div class="font-bold text-slate-900">Room Types</div>
+                    <div class="text-slate-500 mt-0.5">Maintain AC, Non-AC, and Dormitory rate cards with descriptions.</div>
+                </div>
+                <div class="px-6 py-3.5">
+                    <div class="font-bold text-slate-900">Manage Hostels</div>
+                    <div class="text-slate-500 mt-0.5">Create and update Boys/Girls/Mixed boarding halls and warden notes.</div>
+                </div>
             </div>
         </div>
     </div>
 </div>
 @endsection
-

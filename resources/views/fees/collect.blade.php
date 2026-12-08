@@ -26,7 +26,7 @@
         <div class="pos-notifications alert alert-danger alert-dismissible fade show d-flex align-items-start mb-0 shadow-xs" role="alert" style="border-radius: 10px; padding: 14px 18px;">
             <i class="fas fa-exclamation-triangle mr-2 text-danger mt-1" style="font-size: 1.15rem;"></i>
             <div class="flex-grow-1 font-weight-semibold">
-                <div>Payment was not saved:</div>
+                <div>Action could not be completed:</div>
                 <ul class="mb-0 pl-3 small">
                     @if(session('error'))<li>{{ session('error') }}</li>@endif
                     @foreach($errors->all() as $err)
@@ -97,7 +97,7 @@
                         <select class="form-control form-control-sm" id="class_id" name="class_id">
                             <option value="">-- All Classes --</option>
                             @foreach($classes as $c)
-                                <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
+                                <option value="{{ $c->id }}" {{ (int) ($found['class_id'] ?? request('class_id')) === (int) $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -289,6 +289,7 @@
             <div class="card-body pt-1 pb-3 px-4">
                 <p class="text-muted small mb-2">Money paid ahead or beyond the fees. Spend it on dues, or <a href="{{ route('fees.refunds', ['admission_no' => $selectedStudent->admission_no]) }}" class="font-weight-bold">refund it</a>.</p>
                 <div class="form-row">
+                    @can('fees.collect')
                     <div class="col-lg-6 mb-2">
                         <form action="{{ route('fees.credit.advance') }}" method="POST" class="form-inline">
                             @csrf
@@ -302,7 +303,9 @@
                             <button class="btn btn-sm btn-info font-weight-bold">Receive</button>
                         </form>
                     </div>
+                    @endcan
                     @if($creditBalance > 0)
+                    @can('fees.configure')
                     <div class="col-lg-6 mb-2">
                         <form action="{{ route('fees.credit.apply') }}" method="POST" class="form-inline" onsubmit="return confirm('Pay the oldest unpaid fees from this credit? No cash is taken.')">
                             @csrf
@@ -312,6 +315,7 @@
                             <button class="btn btn-sm btn-outline-info font-weight-bold" {{ $balanceDue > 0 ? '' : 'disabled' }}>Apply</button>
                         </form>
                     </div>
+                    @endcan
                     @endif
                 </div>
                 @if($creditEntries->count())
@@ -321,9 +325,11 @@
                                 {{ \Carbon\Carbon::parse($ce->created_at)->format('d M Y') }} — {{ \App\Services\Fees\FeeCredit::LABELS[$ce->entry_type] ?? $ce->entry_type }}
                                 <span class="font-mono {{ $ce->amount > 0 ? 'text-success' : 'text-danger' }}">{{ $ce->amount > 0 ? '+' : '−' }}₹{{ number_format(abs($ce->amount), 2) }}</span>
                                 @if($ce->batch)<span class="font-mono">{{ $ce->batch }}</span>@endif
+                                @can('fees.void')
                                 @if($ce->entry_type === 'applied' && $creditEntries->where('batch', $ce->batch)->where('entry_type', 'applied_reversed')->isEmpty() && $creditEntries->where('batch', $ce->batch)->first()->id === $ce->id)
                                     <form action="{{ route('fees.credit.reverse') }}" method="POST" class="d-inline" onsubmit="return confirm('Undo this use of credit? Those fees become unpaid again.')">@csrf<input type="hidden" name="batch" value="{{ $ce->batch }}"><button class="btn btn-link btn-xs p-0 ml-1">Undo</button></form>
                                 @endif
+                                @endcan
                             </div>
                         @endforeach
                     </div>
@@ -395,7 +401,7 @@
                                 <span class="group-due font-mono" title="Still to pay in this group, late fine included">₹{{ number_format($groupDue, 2) }} due</span>
                                 @can('fees.concession')
                                 <button type="button" class="btn btn-sm btn-outline-info apply-discount-btn font-weight-bold shadow-2xs px-3 py-1 ml-3"
-                                        onclick="event.stopPropagation(); openDiscountModal('{{ $groupName }}', {{ $items->first()->id }})">
+                                        onclick="event.stopPropagation(); openDiscountModal('{{ e($groupName) }}', {{ $items->first()->id }}, {{ $groupIdx }})">
                                     <i class="fas fa-percent mr-1"></i> Apply Discount
                                 </button>
                                 @endcan
@@ -440,7 +446,7 @@
                                             elseif ($alloc->status === 'partial') { $pill = 'partial'; $pillText = 'Partial'; $edge = ($days !== null && $days < 0) ? 'late' : 'partial'; }
                                             elseif ($rowOwes) { $pill = 'unpaid'; $pillText = 'Unpaid'; $edge = ($days !== null && $days < 0) ? 'late' : 'open'; }
                                             else { $pill = 'paid'; $pillText = 'Paid'; $edge = 'paid'; }
-                                            $canRemove = $mayRemove && $paidForThis == 0 && (float) $alloc->fine_paid == 0 && $alloc->payments->isEmpty();
+                                            $canRemove = $mayRemove && $paidForThis == 0 && (float) $alloc->fine_paid == 0 && (float) $alloc->fine_waived == 0 && $alloc->payments->isEmpty();
                                             $canWaive = $mayWaive && $rowFine > 0;
                                         @endphp
                                         <tr class="fee-row edge-{{ $edge }}">
@@ -512,7 +518,7 @@
                                         @foreach($alloc->payments as $dep)
                                             <tr class="deposit-history-row deposit-history-{{ $alloc->id }}" style="display: none;">
                                                 <td colspan="3" class="pl-4 text-muted">
-                                                    <i class="fas fa-level-up-alt fa-rotate-90 text-slate-400 mr-2"></i>
+                                                    <i class="fas fa-level-up-alt text-slate-500 mr-2" style="transform: rotate(90deg); display: inline-block;"></i>
                                                     <span class="font-mono text-primary font-weight-bold">Receipt {{ $dep->invoice_no }}</span>
                                                 </td>
                                                 <td colspan="2" class="text-muted small">
@@ -617,7 +623,7 @@
                             @empty
                                 <tr>
                                     <td colspan="6" class="text-center py-5 text-muted">
-                                        <i class="fas fa-inbox fa-2x mb-2 d-block text-slate-300"></i>
+                                        <i class="fas fa-inbox fa-2x mb-2 d-block text-slate-400"></i>
                                         No past payment receipts found for this student.
                                     </td>
                                 </tr>

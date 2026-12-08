@@ -1,172 +1,206 @@
 @extends('layouts.app')
 
+@section('title', 'Evaluate Script - ' . $session->title)
+
 @section('content')
-<div class="content-header py-2 bg-dark text-white border-bottom">
-    <div class="container-fluid">
-        <div class="d-flex flex-wrap justify-content-between align-items-center">
-            <div class="d-flex align-items-center mb-1 mb-md-0">
-                <a href="{{ route('osm.evaluate') }}" class="btn btn-sm btn-outline-light mr-3" title="Back to Evaluate Queue">
-                    <i class="fas fa-arrow-left"></i>
-                </a>
-                <div>
-                    <h5 class="font-weight-bold mb-0 text-white">
-                        {{ $session->title }}
-                    </h5>
-                    <div class="small text-muted" style="color: #cbd5e1 !important;">
-                        @if($session->anonymous_mode)
-                            <span class="badge badge-warning mr-1">ANONYMOUS</span>
-                            <strong>{{ $paper->anonymous_code }}</strong>
-                        @else
-                            <strong>{{ $paper->student?->first_name }} {{ $paper->student?->last_name }}</strong> &middot; Roll {{ $paper->student?->admission_number ?? '1' }}
-                        @endif
-                        &middot; <span class="badge badge-light text-dark">{{ $paper->page_count }} page(s)</span>
-                        &middot; <span class="badge badge-info">{{ $paper->status }}</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="d-flex align-items-center gap-3">
-                <!-- Evaluation Timer -->
-                <div class="mr-3 text-right">
-                    <div class="small text-muted" style="color: #94a3b8 !important;">Time</div>
-                    <div class="font-weight-bold text-warning font-monospace" id="timerDisplay">00:00:00</div>
-                </div>
-
-                <!-- Score Tally -->
-                <div class="mr-3 text-right">
-                    <div class="small text-muted" style="color: #94a3b8 !important;">Total Score</div>
-                    <div class="h5 font-weight-bold text-success mb-0">
-                        <span id="currentTotalScore">{{ $paper->total_score }}</span> / {{ (int)$session->total_marks }}
-                    </div>
-                </div>
-
-                <div class="btn-group btn-group-sm">
-                    <button type="button" class="btn btn-outline-danger" data-toggle="modal" data-target="#rejectModal">
-                        <i class="fas fa-ban mr-1"></i> Reject / UFM
-                    </button>
-                    <button type="button" class="btn btn-success font-weight-bold px-3" onclick="document.getElementById('finishPaperForm').submit();">
-                        <i class="fas fa-check-circle mr-1"></i> Finish Paper
-                    </button>
+<div class="rounded-2xl overflow-hidden border border-slate-800 shadow-lg bg-slate-950">
+    <!-- Top Dark Studio Bar -->
+    <div class="px-4 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4 text-white">
+        <div class="flex items-center gap-3 min-w-0">
+            <a href="{{ route('osm.evaluate') }}"
+               class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition shrink-0"
+               title="Back to Evaluate Queue">
+                <i class="fa-solid fa-arrow-left text-xs"></i>
+            </a>
+            <div class="min-w-0">
+                <h1 class="text-sm sm:text-base font-black text-white truncate">{{ $session->title }}</h1>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-300 mt-0.5">
+                    @if($session->anonymous_mode)
+                        <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-extrabold text-[10px] uppercase">ANONYMOUS</span>
+                        <strong class="text-white">{{ $paper->anonymous_code }}</strong>
+                    @else
+                        <strong class="text-white">{{ $paper->student?->first_name }} {{ $paper->student?->last_name }}</strong>
+                        <span>&middot; Roll {{ $paper->student?->admission_number ?? '1' }}</span>
+                    @endif
+                    <span>&middot;</span>
+                    <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-semibold text-[10px]">{{ $paper->page_count }} page(s)</span>
+                    <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold text-[10px]">{{ $paper->status }}</span>
                 </div>
             </div>
         </div>
-    </div>
-</div>
 
-<section class="content p-0" style="background-color: #0f172a; min-height: 85vh;">
-    <div class="container-fluid p-0">
-        <div class="row no-gutters">
-            <!-- Left & Center: Canvas & Annotations Workbench -->
-            <div class="col-lg-8 col-xl-9 border-right border-secondary d-flex flex-column" style="height: 85vh;">
-                <!-- Annotation Toolbar -->
-                <div class="osm-anno-toolbar d-flex flex-wrap justify-content-between align-items-center px-3 py-2 bg-secondary text-white">
-                    <!-- Page Nav -->
-                    <div class="btn-group btn-group-sm">
-                        <button type="button" class="btn btn-dark" onclick="prevPage()"><i class="fas fa-chevron-left"></i></button>
-                        <span class="btn btn-dark disabled font-weight-bold px-3">
-                            Page <span id="currentPageNum">1</span> / <span id="totalPagesNum">{{ $paper->page_count }}</span>
-                        </span>
-                        <button type="button" class="btn btn-dark" onclick="nextPage()"><i class="fas fa-chevron-right"></i></button>
-                    </div>
+        <div class="flex flex-wrap items-center gap-4">
+            <div class="text-right">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Time</div>
+                <div class="text-sm font-black text-amber-400 font-mono" id="timerDisplay">00:00:00</div>
+            </div>
 
-                    <!-- Tools -->
-                    <div class="btn-group btn-group-sm my-1">
-                        <button type="button" class="btn btn-light anno-tool active" data-tool="select" title="Select / Pan">
-                            <i class="fas fa-mouse-pointer"></i>
-                        </button>
-                        <button type="button" class="btn btn-light anno-tool text-success font-weight-bold" data-tool="tick" title="Stamp Green Tick (Correct)">
-                            <i class="fas fa-check"></i> &check;
-                        </button>
-                        <button type="button" class="btn btn-light anno-tool text-danger font-weight-bold" data-tool="cross" title="Stamp Red Cross (Incorrect)">
-                            <i class="fas fa-times"></i> &cross;
-                        </button>
-                        <button type="button" class="btn btn-light anno-tool text-primary" data-tool="pen" title="Red Pen Freehand">
-                            <i class="fas fa-pen"></i> Pen
-                        </button>
-                        <button type="button" class="btn btn-light anno-tool text-warning" data-tool="highlight" title="Highlighter">
-                            <i class="fas fa-highlighter"></i> Highlight
-                        </button>
-                        <button type="button" class="btn btn-light anno-tool text-info" data-tool="underline" title="Underline">
-                            <i class="fas fa-underline"></i>
-                        </button>
-                    </div>
+            <div class="h-8 w-px bg-slate-800 hidden sm:block"></div>
 
-                    <!-- Zoom & Reset -->
-                    <div class="btn-group btn-group-sm">
-                        <button type="button" class="btn btn-dark" onclick="zoomIn()"><i class="fas fa-search-plus"></i></button>
-                        <button type="button" class="btn btn-dark" onclick="zoomOut()"><i class="fas fa-search-minus"></i></button>
-                        <button type="button" class="btn btn-dark" onclick="clearCanvasAnnotations()"><i class="fas fa-eraser mr-1"></i> Clear</button>
-                    </div>
-                </div>
-
-                <!-- Canvas Workspace Container -->
-                <div class="osm-canvas-scroll flex-grow-1 overflow-auto p-4 d-flex justify-content-center align-items-start" style="background-color: #1e293b;">
-                    <div id="paperSheetContainer" style="position: relative; width: 680px; min-height: 900px; background: #ffffff; box-shadow: 0 10px 25px rgba(0,0,0,0.5); border-radius: 4px; padding: 40px; color: #1e293b;">
-                        <!-- Scanned Answer Sheet Simulation Mockup -->
-                        <div class="border-bottom pb-3 mb-3 d-flex justify-content-between text-muted small">
-                            <div>
-                                <strong>MultiSchool ERP &middot; On-Screen Marking System</strong><br>
-                                Subject: {{ $session->subject?->name ?? 'English Core' }}
-                            </div>
-                            <div class="text-right">
-                                Code: <strong>{{ $paper->anonymous_code }}</strong><br>
-                                Page <span class="page-indicator">1</span> of {{ $paper->page_count }}
-                            </div>
-                        </div>
-
-                        <!-- Handwritten / Printed Student Response Simulation -->
-                        <div class="answer-content font-serif" style="font-family: 'Georgia', serif; line-height: 1.8; font-size: 1.05rem;">
-                            <h6 class="font-weight-bold text-dark mb-2">Section A: Reading Comprehension</h6>
-                            <p class="text-justify mb-3">
-                                <em>Answer 1:</em> The author indicates that artificial intelligence and neural computing have shifted the paradigm of academic evaluations from mechanical assessments to conceptual mastery. By analyzing cognitive patterns, educational institutions can foster individual brilliance without bias.
-                            </p>
-                            <p class="text-justify mb-3">
-                                <em>Answer 2:</em> Two primary advantages highlighted in paragraph 3 include:
-                                <br>&nbsp;&nbsp;(a) Complete transparency and auditability of graded marks.
-                                <br>&nbsp;&nbsp;(b) Real-time feedback mechanisms enabling remedial pedagogy.
-                            </p>
-                            <div class="p-3 bg-light border rounded mb-3 font-mono text-dark" style="font-family: monospace; font-size: 0.9rem;">
-                                // Q2 Invitation Letter Draft:<br>
-                                The Principal, Staff and Students of Yug International School<br>
-                                cordially invite you to the Annual Inter-School Science Fair on Nov 25, 2026.<br>
-                                Venue: Main Auditorium &middot; Time: 10:00 AM &middot; RSVP: Admin Office
-                            </div>
-                        </div>
-
-                        <!-- Interactive Annotation Overlay Canvas -->
-                        <canvas id="markingCanvas" width="680" height="900" style="position: absolute; top: 0; left: 0; cursor: crosshair; z-index: 10;"></canvas>
-                    </div>
+            <div class="text-right">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Total Score</div>
+                <div class="text-base font-black text-emerald-400 font-mono">
+                    <span id="currentTotalScore">{{ $paper->total_score }}</span> / {{ (int)$session->total_marks }}
                 </div>
             </div>
 
-            <!-- Right Column: Question Palette & Scoring Drawer -->
-            <div class="col-lg-4 col-xl-3 bg-white d-flex flex-column" style="height: 85vh; border-left: 1px solid #e2e8f0;">
-                <div class="p-3 border-bottom bg-light">
-                    <h6 class="font-weight-bold text-dark mb-1">
-                        <i class="fas fa-th-list text-primary mr-1"></i> Question Palette
-                    </h6>
-                    <div class="small text-muted">Click any question to enter marks &amp; remarks.</div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="openOsmModal('rejectModal')"
+                        class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 font-bold text-xs transition flex items-center space-x-1.5 cursor-pointer">
+                    <i class="fa-solid fa-ban text-[11px]"></i>
+                    <span>Reject / UFM</span>
+                </button>
+                <button type="button" onclick="document.getElementById('finishPaperForm').submit();"
+                        class="px-4 py-2 rounded-xl font-bold text-xs text-white transition flex items-center space-x-1.5 hover:brightness-110 cursor-pointer"
+                        style="background: linear-gradient(135deg, #059669 0%, #10b981 100%); box-shadow: 0 4px 12px -2px rgba(16, 185, 129, 0.4);">
+                    <i class="fa-solid fa-circle-check text-[11px]"></i>
+                    <span>Finish Paper</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Split Workspace: Canvas Left + Question Drawer Right -->
+    <div class="grid grid-cols-1 lg:grid-cols-12" style="min-height: 80vh;">
+        <!-- Left & Center: Canvas & Annotations Workbench -->
+        <div class="lg:col-span-8 xl:col-span-9 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-800" style="height: 82vh;">
+            <!-- Annotation Toolbar -->
+            <div class="px-4 py-2.5 bg-slate-800/95 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <!-- Page Nav -->
+                <div class="inline-flex items-center rounded-xl bg-slate-900 border border-slate-700 overflow-hidden">
+                    <button type="button" onclick="prevPage()" class="px-3 py-1.5 text-slate-200 hover:bg-slate-800 transition cursor-pointer">
+                        <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                    </button>
+                    <span class="px-3 py-1.5 text-slate-200 font-bold border-x border-slate-700">
+                        Page <span id="currentPageNum">1</span> / <span id="totalPagesNum">{{ $paper->page_count }}</span>
+                    </span>
+                    <button type="button" onclick="nextPage()" class="px-3 py-1.5 text-slate-200 hover:bg-slate-800 transition cursor-pointer">
+                        <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                    </button>
                 </div>
 
-                <!-- Questions List Grid / Tabs -->
-                <div class="p-2 border-bottom bg-white overflow-auto" style="max-height: 160px;">
-                    <div class="d-flex flex-wrap gap-2">
+                <!-- Annotation Tools -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" data-tool="select" title="Select / Pan"
+                            class="anno-tool active px-3 py-1.5 rounded-lg bg-slate-900 text-slate-200 border border-slate-700 font-bold transition flex items-center space-x-1 cursor-pointer">
+                        <i class="fa-solid fa-arrow-pointer text-[11px]"></i>
+                        <span class="hidden sm:inline">Select</span>
+                    </button>
+                    <button type="button" data-tool="tick" title="Stamp Green Tick (Correct)"
+                            class="anno-tool px-3 py-1.5 rounded-lg bg-slate-900 text-emerald-400 border border-slate-700 font-bold transition flex items-center space-x-1 cursor-pointer">
+                        <i class="fa-solid fa-check text-[11px]"></i>
+                        <span>&check;</span>
+                    </button>
+                    <button type="button" data-tool="cross" title="Stamp Red Cross (Incorrect)"
+                            class="anno-tool px-3 py-1.5 rounded-lg bg-slate-900 text-rose-400 border border-slate-700 font-bold transition flex items-center space-x-1 cursor-pointer">
+                        <i class="fa-solid fa-xmark text-[11px]"></i>
+                        <span>&cross;</span>
+                    </button>
+                    <button type="button" data-tool="pen" title="Red Pen Freehand"
+                            class="anno-tool px-3 py-1.5 rounded-lg bg-slate-900 text-sky-400 border border-slate-700 font-bold transition flex items-center space-x-1 cursor-pointer">
+                        <i class="fa-solid fa-pen text-[11px]"></i>
+                        <span>Pen</span>
+                    </button>
+                    <button type="button" data-tool="highlight" title="Highlighter"
+                            class="anno-tool px-3 py-1.5 rounded-lg bg-slate-900 text-amber-400 border border-slate-700 font-bold transition flex items-center space-x-1 cursor-pointer">
+                        <i class="fa-solid fa-highlighter text-[11px]"></i>
+                        <span>Highlight</span>
+                    </button>
+                    <button type="button" data-tool="underline" title="Underline"
+                            class="anno-tool px-3 py-1.5 rounded-lg bg-slate-900 text-cyan-400 border border-slate-700 font-bold transition flex items-center space-x-1 cursor-pointer">
+                        <i class="fa-solid fa-underline text-[11px]"></i>
+                    </button>
+                </div>
+
+                <!-- Zoom & Clear -->
+                <div class="inline-flex items-center gap-1.5">
+                    <div class="inline-flex items-center rounded-xl bg-slate-900 border border-slate-700 overflow-hidden">
+                        <button type="button" onclick="zoomIn()" class="px-2.5 py-1.5 text-slate-200 hover:bg-slate-800 transition cursor-pointer" title="Zoom In">
+                            <i class="fa-solid fa-magnifying-glass-plus text-[11px]"></i>
+                        </button>
+                        <button type="button" onclick="zoomOut()" class="px-2.5 py-1.5 text-slate-200 hover:bg-slate-800 border-l border-slate-700 transition cursor-pointer" title="Zoom Out">
+                            <i class="fa-solid fa-magnifying-glass-minus text-[11px]"></i>
+                        </button>
+                    </div>
+                    <button type="button" onclick="clearCanvasAnnotations()"
+                            class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold transition flex items-center space-x-1 cursor-pointer">
+                        <i class="fa-solid fa-eraser text-[11px]"></i>
+                        <span>Clear</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Canvas Workspace Container -->
+            <div class="flex-1 overflow-auto p-6 flex justify-center items-start bg-slate-900">
+                <div id="paperSheetContainer" style="position: relative; width: 680px; min-height: 900px; background: #ffffff; box-shadow: 0 20px 40px rgba(0,0,0,0.45); border-radius: 6px; padding: 40px; color: #1e293b;">
+                    <!-- Scanned Answer Sheet Header -->
+                    <div class="border-b border-slate-200 pb-3 mb-4 flex justify-between text-slate-500 text-xs">
+                        <div>
+                            <strong class="text-slate-700">MultiSchool ERP &middot; On-Screen Marking System</strong><br>
+                            Subject: {{ $session->subject?->name ?? 'English Core' }}
+                        </div>
+                        <div class="text-right">
+                            Code: <strong class="text-slate-700">{{ $paper->anonymous_code }}</strong><br>
+                            Page <span class="page-indicator">1</span> of {{ $paper->page_count }}
+                        </div>
+                    </div>
+
+                    <!-- Handwritten / Printed Student Response Simulation -->
+                    <div class="font-serif space-y-4" style="font-family: 'Georgia', serif; line-height: 1.8; font-size: 1.02rem;">
+                        <h6 class="font-bold text-slate-900">Section A: Reading Comprehension</h6>
+                        <p class="text-justify">
+                            <em>Answer 1:</em> The author indicates that artificial intelligence and neural computing have shifted the paradigm of academic evaluations from mechanical assessments to conceptual mastery. By analyzing cognitive patterns, educational institutions can foster individual brilliance without bias.
+                        </p>
+                        <p class="text-justify">
+                            <em>Answer 2:</em> Two primary advantages highlighted in paragraph 3 include:
+                            <br>&nbsp;&nbsp;(a) Complete transparency and auditability of graded marks.
+                            <br>&nbsp;&nbsp;(b) Real-time feedback mechanisms enabling remedial pedagogy.
+                        </p>
+                        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-lg font-mono text-slate-800 text-sm">
+                            // Q2 Invitation Letter Draft:<br>
+                            The Principal, Staff and Students of Yug International School<br>
+                            cordially invite you to the Annual Inter-School Science Fair on Nov 25, 2026.<br>
+                            Venue: Main Auditorium &middot; Time: 10:00 AM &middot; RSVP: Admin Office
+                        </div>
+                    </div>
+
+                    <!-- Interactive Annotation Overlay Canvas -->
+                    <canvas id="markingCanvas" width="680" height="900" style="position: absolute; top: 0; left: 0; cursor: crosshair; z-index: 10;"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Question Palette & Scoring Drawer -->
+        <div class="lg:col-span-4 xl:col-span-3 bg-white flex flex-col justify-between" style="height: 82vh;">
+            <div class="flex flex-col flex-1 min-h-0">
+                <div class="px-4 py-3.5 bg-slate-50 border-b border-slate-100">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-table-cells text-blue-600 text-xs"></i>
+                        <h2 class="text-xs font-black text-slate-800 uppercase tracking-wider">Question Palette</h2>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Click any question to enter marks &amp; remarks.</p>
+                </div>
+
+                <!-- Questions Grid -->
+                <div class="p-3 border-b border-slate-100 bg-white overflow-y-auto" style="max-height: 170px;">
+                    <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
                         @foreach($session->questions as $q)
                             @php
                                 $score = $paper->scores->firstWhere('osm_question_id', $q->id);
                                 $isMarked = $score && $score->is_checked;
                             @endphp
-                            <button type="button" class="btn btn-sm m-1 {{ $isMarked ? 'btn-success' : 'btn-outline-secondary' }} question-btn"
-                                data-qid="{{ $q->id }}"
-                                data-label="{{ $q->question_label }}"
-                                data-max="{{ $q->max_marks }}"
-                                data-text="{{ $q->question_text }}"
-                                data-compulsory="{{ $q->is_compulsory ? '1' : '0' }}"
-                                data-awarded="{{ $score ? $score->marks_awarded : '0' }}"
-                                data-comment="{{ $score ? $score->comment : '' }}"
-                                onclick="selectQuestion(this)">
-                                <strong>{{ $q->question_label }}</strong>
-                                <span class="d-block small" style="font-size: 0.7rem;">
+                            <button type="button"
+                                    class="question-btn p-2 rounded-xl border text-center transition cursor-pointer {{ $isMarked ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-blue-300' }}"
+                                    data-qid="{{ $q->id }}"
+                                    data-label="{{ $q->question_label }}"
+                                    data-max="{{ $q->max_marks }}"
+                                    data-text="{{ $q->question_text }}"
+                                    data-compulsory="{{ $q->is_compulsory ? '1' : '0' }}"
+                                    data-awarded="{{ $score ? $score->marks_awarded : '0' }}"
+                                    data-comment="{{ $score ? $score->comment : '' }}"
+                                    onclick="selectQuestion(this)">
+                                <strong class="block text-xs font-black">{{ $q->question_label }}</strong>
+                                <span class="block text-[10px] font-bold opacity-80">
                                     {{ $isMarked ? $score->marks_awarded : '–' }}/{{ (int)$q->max_marks }}
                                 </span>
                             </button>
@@ -174,98 +208,126 @@
                     </div>
                 </div>
 
-                <!-- Active Question Scoring Form Box -->
-                <div class="p-3 flex-grow-1 overflow-auto">
-                    <form id="scoreForm" action="{{ route('osm.evaluate.score', $paper->id) }}" method="POST">
+                <!-- Active Question Scoring Form -->
+                <div class="p-4 flex-1 overflow-y-auto">
+                    <form id="scoreForm" action="{{ route('osm.evaluate.score', $paper->id) }}" method="POST" class="space-y-4 text-xs">
                         @csrf
                         <input type="hidden" name="question_id" id="formQuestionId" value="{{ $session->questions->first()?->id }}">
 
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="badge badge-primary px-2 py-1" id="activeQLabel" style="font-size: 0.9rem;">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-black text-xs" id="activeQLabel">
                                 {{ $session->questions->first()?->question_label ?? 'Q1' }}
                             </span>
-                            <span class="badge badge-light border" id="activeQCompulsory">Compulsory</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-600 font-bold text-[10px]" id="activeQCompulsory">Compulsory</span>
                         </div>
 
-                        <div class="small text-muted mb-3 p-2 bg-light rounded" id="activeQText">
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-slate-600 leading-relaxed" id="activeQText">
                             {{ $session->questions->first()?->question_text ?? 'Evaluate answer.' }}
                         </div>
 
-                        <div class="form-group mb-3">
-                            <label class="font-weight-bold small">Marks Awarded (Max <span id="activeQMax">{{ (int)($session->questions->first()?->max_marks ?? 10) }}</span>) <span class="text-danger">*</span></label>
-                            <div class="input-group">
-                                <input type="number" step="0.5" min="0" max="100" name="marks_awarded" id="formMarksAwarded" class="form-control font-weight-bold h5 text-primary mb-0" required value="{{ $paper->scores->first()?->marks_awarded ?? 0 }}">
-                                <div class="input-group-append">
-                                    <span class="input-group-text font-weight-bold">/ <span id="maxLabelSuffix">{{ (int)($session->questions->first()?->max_marks ?? 10) }}</span></span>
-                                </div>
+                        <div class="space-y-1.5">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                Marks Awarded (Max <span id="activeQMax">{{ (int)($session->questions->first()?->max_marks ?? 10) }}</span>) <span class="text-rose-500">*</span>
+                            </label>
+                            <div class="flex items-center rounded-xl border border-slate-200 overflow-hidden bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+                                <input type="number" step="0.5" min="0" max="100" name="marks_awarded" id="formMarksAwarded" required
+                                       value="{{ $paper->scores->first()?->marks_awarded ?? 0 }}"
+                                       class="w-full px-3.5 py-2.5 text-lg font-black text-blue-700 outline-none bg-transparent">
+                                <span class="px-3.5 py-2.5 bg-slate-50 border-l border-slate-200 font-bold text-slate-500 whitespace-nowrap">
+                                    / <span id="maxLabelSuffix">{{ (int)($session->questions->first()?->max_marks ?? 10) }}</span>
+                                </span>
                             </div>
                         </div>
 
-                        <div class="form-group mb-3">
-                            <label class="font-weight-bold small">Examiner Remarks (optional)</label>
-                            <textarea name="comment" id="formComment" rows="2" class="form-control form-control-sm" placeholder="Observation, rationale, or deductions...">{{ $paper->scores->first()?->comment ?? '' }}</textarea>
+                        <div class="space-y-1.5">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Examiner Remarks (optional)</label>
+                            <textarea name="comment" id="formComment" rows="2" placeholder="Observation, rationale, or deductions..."
+                                      class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 outline-none transition">{{ $paper->scores->first()?->comment ?? '' }}</textarea>
                         </div>
 
-                        <button type="submit" class="btn btn-osm-primary btn-block font-weight-bold mb-2">
-                            <i class="fas fa-save mr-1"></i> Save Marks &amp; Next
+                        <button type="submit"
+                                class="w-full py-2.5 px-4 rounded-xl font-bold text-white transition flex items-center justify-center space-x-1.5 hover:brightness-110 cursor-pointer"
+                                style="background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.35);">
+                            <i class="fa-solid fa-floppy-disk text-[11px]"></i>
+                            <span>Save Marks &amp; Next</span>
                         </button>
                     </form>
                 </div>
-
-                <div class="p-3 bg-light border-top">
-                    <small class="text-muted d-block mb-2">
-                        <i class="fas fa-info-circle mr-1"></i> Marks are tallied live. Finish paper once all questions are marked.
-                    </small>
-                </div>
             </div>
-        </div>
-    </div>
-</section>
 
-<!-- Finish Paper Form -->
-<form id="finishPaperForm" action="{{ route('osm.evaluate.finish', $paper->id) }}" method="POST" style="display: none;">
-    @csrf
-    <input type="hidden" name="elapsed_seconds" id="finishElapsedSeconds" value="180">
-</form>
-
-<!-- Reject Paper Modal -->
-<div class="modal fade" id="rejectModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title font-weight-bold"><i class="fas fa-ban mr-1"></i> Reject Paper / Flag UFM</h5>
-                <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-500 flex items-start gap-2">
+                <i class="fa-solid fa-circle-info text-blue-500 mt-0.5 shrink-0"></i>
+                <span>Marks are tallied live. Finish paper once all questions are marked.</span>
             </div>
-            <form action="{{ route('osm.evaluate.reject', $paper->id) }}" method="POST">
-                @csrf
-                <div class="modal-body">
-                    <p class="text-dark small mb-3">
-                        If this paper cannot be marked fairly, select the reason below. It will be escalated to the examination superintendent.
-                    </p>
-                    <div class="form-group">
-                        <label class="font-weight-bold">Reason *</label>
-                        <select name="reject_reason" class="form-control" required>
-                            <option value="Illegible / poor scan">Illegible / poor scan</option>
-                            <option value="Wrong / missing pages">Wrong / missing pages</option>
-                            <option value="Unfair means (UFM) suspected">Unfair means (UFM) suspected</option>
-                            <option value="Mismatched student">Mismatched student</option>
-                            <option value="Blank answer booklet">Blank answer booklet</option>
-                            <option value="Other">Other violation</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-danger font-weight-bold">
-                        <i class="fas fa-ban mr-1"></i> Reject Paper
-                    </button>
-                </div>
-            </form>
         </div>
     </div>
 </div>
 
+<!-- Finish Paper Form -->
+<form id="finishPaperForm" action="{{ route('osm.evaluate.finish', $paper->id) }}" method="POST" class="hidden">
+    @csrf
+    <input type="hidden" name="elapsed_seconds" id="finishElapsedSeconds" value="180">
+</form>
+
+<!-- Reject Paper Tailwind Modal -->
+<div id="rejectModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4" onclick="if(event.target===this) closeOsmModal('rejectModal')">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+        <div class="px-5 py-4 bg-rose-600 text-white flex items-center justify-between">
+            <h3 class="text-sm font-black flex items-center space-x-2">
+                <i class="fa-solid fa-ban"></i>
+                <span>Reject Paper / Flag UFM</span>
+            </h3>
+            <button type="button" onclick="closeOsmModal('rejectModal')" class="text-white/80 hover:text-white cursor-pointer">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <form action="{{ route('osm.evaluate.reject', $paper->id) }}" method="POST" class="p-5 space-y-4 text-xs">
+            @csrf
+            <p class="text-slate-600 leading-relaxed">
+                If this paper cannot be marked fairly, select the reason below. It will be escalated to the examination superintendent.
+            </p>
+            <div class="space-y-1.5">
+                <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Reason <span class="text-rose-500">*</span></label>
+                <select name="reject_reason" required
+                        class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-rose-400 focus:ring-2 focus:ring-rose-500/20 outline-none">
+                    <option value="Illegible / poor scan">Illegible / poor scan</option>
+                    <option value="Wrong / missing pages">Wrong / missing pages</option>
+                    <option value="Unfair means (UFM) suspected">Unfair means (UFM) suspected</option>
+                    <option value="Mismatched student">Mismatched student</option>
+                    <option value="Blank answer booklet">Blank answer booklet</option>
+                    <option value="Other">Other violation</option>
+                </select>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-end space-x-2">
+                <button type="button" onclick="closeOsmModal('rejectModal')" class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-bold cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition flex items-center space-x-1.5 cursor-pointer">
+                    <i class="fa-solid fa-ban text-[11px]"></i>
+                    <span>Reject Paper</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+    function openOsmModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+    }
+
+    function closeOsmModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+    }
+
     // Timer
     let secondsElapsed = {{ $paper->elapsed_seconds ?: 0 }};
     setInterval(function() {
@@ -279,8 +341,8 @@
 
     // Question Selection
     function selectQuestion(btn) {
-        document.querySelectorAll('.question-btn').forEach(b => b.classList.remove('border-primary', 'shadow-sm'));
-        btn.classList.add('border-primary', 'shadow-sm');
+        document.querySelectorAll('.question-btn').forEach(b => b.classList.remove('ring-2', 'ring-blue-500', 'shadow-sm'));
+        btn.classList.add('ring-2', 'ring-blue-500', 'shadow-sm');
 
         document.getElementById('formQuestionId').value = btn.dataset.qid;
         document.getElementById('activeQLabel').innerText = btn.dataset.label;
@@ -420,9 +482,9 @@
 
 <style>
     .anno-tool.active {
-        background-color: #0284c7 !important;
-        color: #fff !important;
+        background-color: #2563eb !important;
+        border-color: #3b82f6 !important;
+        color: #ffffff !important;
     }
 </style>
 @endsection
-

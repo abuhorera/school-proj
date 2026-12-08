@@ -180,9 +180,13 @@ class CanteenController extends Controller
             'products' => $menuProducts,
             'categories' => $menuCategories,
             'stop_at_zero' => CanteenSetting::get('stop_sales_at_zero_stock', '1') === '1',
+            'cash_enabled' => CanteenSetting::get('enable_cash_at_pos', '1') === '1',
+            'max_discount_pct' => (float) CanteenSetting::get('max_discount_pct', '100'),
         ];
 
-        return view('canteen.pos', compact('outlet', 'counter', 'shift', 'categories', 'products', 'menu'));
+        $shiftSummary = $this->shiftSummary($shift->id);
+
+        return view('canteen.pos', compact('outlet', 'counter', 'shift', 'categories', 'products', 'menu', 'shiftSummary'));
     }
 
     /**
@@ -287,6 +291,11 @@ class CanteenController extends Controller
         $effDailyLimit = $wallet->effective_daily_limit;
         $remDailyLimit = $effDailyLimit !== null ? max(0, round($effDailyLimit - $wallet->spentToday(), 2)) : null;
 
+        $allergies = $wallet->student ? $wallet->student->allergies : null;
+        $allergenKeys = $allergies
+            ? array_values(array_filter(array_map(fn ($x) => strtolower(trim($x)), preg_split('/[,;|]+/', (string) $allergies))))
+            : [];
+
         return [
             'type' => $wallet->holder_type,
             'id' => $wallet->holder_id,
@@ -294,7 +303,7 @@ class CanteenController extends Controller
             'wallet_number' => $wallet->wallet_no,
             'name' => $wallet->holder_name,
             'sub' => $wallet->holder_subtitle,
-            'photo_url' => $wallet->holder_photo ?? 'https://ui-avatars.com/api/?name=' . urlencode($wallet->holder_name) . '&background=0b1a3d&color=fff',
+            'photo_url' => $wallet->holder_photo,
             'balance' => (float)$wallet->balance,
             'usable' => ($wallet->status === 'active'),
             'blocked' => $wallet->status === 'active' ? null : ($wallet->status === 'frozen' ? ($wallet->frozen_reason ?? 'Wallet is frozen') : 'Wallet is ' . str_replace('_', ' ', $wallet->status)),
@@ -303,8 +312,13 @@ class CanteenController extends Controller
             'pin_mode' => $wallet->pin_mode ?? 'never',
             'pin_above' => (float)($wallet->pin_above_amount ?? 100),
             'method' => $method,
-            'allergies' => $wallet->student ? $wallet->student->allergies : null,
+            'allergies' => $allergies,
             'blocked_products' => [],
+            'blocks' => [
+                'products' => [],
+                'categories' => [],
+                'allergens' => $allergenKeys,
+            ],
             'needs_confirm' => false,
         ];
     }
@@ -322,6 +336,7 @@ class CanteenController extends Controller
             'discount_reason' => $request->input('discount_reason'),
             'buyer' => (array) $request->input('buyer', []),
             'wallet_id' => $request->input('wallet_id'),
+            'shift_id' => $request->input('shift_id'),
             'client_uuid' => $request->input('client_uuid'),
             'pin' => $request->input('pin'),
         ], $request->user()->id);
@@ -356,10 +371,11 @@ class CanteenController extends Controller
      */
     public function posRecent(Request $request)
     {
-        $orders = CanteenOrder::with(['items', 'wallet'])
-            ->orderByDesc('id')
-            ->limit(12)
-            ->get();
+        $query = CanteenOrder::with(['items', 'wallet'])->orderByDesc('id');
+        if ($shiftId = $request->integer('shift_id')) {
+            $query->where('shift_id', $shiftId);
+        }
+        $orders = $query->limit(15)->get();
 
         $results = $orders->map(function ($o) {
             return [
@@ -389,6 +405,7 @@ class CanteenController extends Controller
         return response()->json([
             'success' => true,
             'product_id' => $product->id,
+            'sold_out' => (bool)$product->is_sold_out,
             'is_sold_out' => (bool)$product->is_sold_out,
             'message' => $product->is_sold_out ? 'Item marked sold out' : 'Item marked available'
         ]);
@@ -672,19 +689,46 @@ class CanteenController extends Controller
         if ($method = $request->get('payment_method')) {
             $query->where('method', $method);
         }
+        if ($status = $request->get('status')) {
+            $query->where('status', $status);
+        }
         if ($search = $request->get('q')) {
             $query->where('topup_no', 'like', "%{$search}%");
         }
 
         $topups = $query->orderByDesc('id')->paginate(20);
 
+        $confirmedStatuses = ['success', 'completed'];
         $stats = [
-            'total_today' => CanteenTopup::whereDate('created_at', Carbon::today())->sum('amount'),
-            'total_month' => CanteenTopup::whereMonth('created_at', Carbon::today()->month)->sum('amount'),
-            'total_count' => CanteenTopup::count(),
+            'total_today' => CanteenTopup::whereIn('status', $confirmedStatuses)->whereDate('created_at', Carbon::today())->sum('amount'),
+            'total_month' => CanteenTopup::whereIn('status', $confirmedStatuses)->whereMonth('created_at', Carbon::today()->month)->sum('amount'),
+            'total_count' => CanteenTopup::whereIn('status', $confirmedStatuses)->count(),
+            'pending_count' => CanteenTopup::where('status', 'pending')->count(),
         ];
 
         return view('canteen.topups', compact('topups', 'stats'));
+    }
+
+    public function confirmTopup(Request $request, int $id, CanteenLedger $ledger)
+    {
+        $validated = $request->validate([
+            'gateway_ref' => 'nullable|string|max:100',
+        ]);
+
+        $res = $ledger->confirmPendingTopup($id, $request->user()?->id, $validated['gateway_ref'] ?? null);
+
+        return back()->with('success', "Top-up {$res['topup']->topup_no} (₹" . number_format((float) $res['topup']->amount, 2) . ") confirmed and credited.");
+    }
+
+    public function rejectTopup(Request $request, int $id, CanteenLedger $ledger)
+    {
+        $validated = $request->validate([
+            'reason' => 'nullable|string|max:255',
+        ]);
+
+        $topup = $ledger->rejectPendingTopup($id, $request->user()?->id, $validated['reason'] ?? null);
+
+        return back()->with('success', "Top-up {$topup->topup_no} marked as failed/rejected.");
     }
 
     /**
@@ -702,7 +746,10 @@ class CanteenController extends Controller
             $query->where('food_mark', $diet);
         }
         if ($search = $request->get('q')) {
-            $query->where('name', 'like', "%{$search}%");
+            $query->where(function ($sub) use ($search) {
+                $sub->where('name', 'like', "%{$search}%")
+                    ->orWhere('barcode', 'like', "%{$search}%");
+            });
         }
 
         $products = $query->orderBy('sort')->paginate(25);
@@ -795,8 +842,8 @@ class CanteenController extends Controller
     public function stockWaste(Request $request)
     {
         $productId = $request->input('product_id');
-        $qty = (int)($request->input('qty') ?? $request->input('quantity', 1));
-        $reason = $request->input('reason', 'Spoilage/Waste');
+        $qty = max(1, (int)($request->input('qty') ?? $request->input('quantity', 1)));
+        $reason = trim((string) $request->input('reason', 'Spoilage/Waste')) ?: 'Spoilage/Waste';
 
         $product = CanteenProduct::findOrFail($productId);
         $product->decrement('stock_qty', $qty);
@@ -818,9 +865,13 @@ class CanteenController extends Controller
     public function stockTransfer(Request $request)
     {
         $productId = $request->input('product_id');
-        $qty = (int)($request->input('qty') ?? $request->input('quantity', 1));
+        $qty = max(1, (int)($request->input('qty') ?? $request->input('quantity', 1)));
         $fromOutlet = $request->input('from_outlet_id');
         $toOutlet = $request->input('to_outlet_id');
+
+        if ($fromOutlet && $toOutlet && (string) $fromOutlet === (string) $toOutlet) {
+            return back()->with('error', 'Source and destination outlets must be different.');
+        }
 
         $product = CanteenProduct::findOrFail($productId);
 
@@ -1001,7 +1052,9 @@ class CanteenController extends Controller
             'total_unclaimed' => $leavers->sum('balance'),
         ];
 
-        return view('canteen.leavers', compact('leavers', 'stats'));
+        $activeWallets = CanteenWallet::where('status', 'active')->orderBy('wallet_no')->limit(100)->get();
+
+        return view('canteen.leavers', compact('leavers', 'stats', 'activeWallets'));
     }
 
     public function leaversCheck(Request $request)
@@ -1174,6 +1227,9 @@ class CanteenController extends Controller
     public function settingsSave(Request $request)
     {
         $data = $request->except(['_token', '_method']);
+        if (array_key_exists('stock_block_at_zero', $data) && !array_key_exists('stop_sales_at_zero_stock', $data)) {
+            $data['stop_sales_at_zero_stock'] = $data['stock_block_at_zero'];
+        }
         foreach ($data as $k => $val) {
             CanteenSetting::updateOrCreate(
                 ['key' => $k],
@@ -1197,10 +1253,87 @@ class CanteenController extends Controller
      */
     public function myWallet(Request $request)
     {
-        $wallet = CanteenWallet::with(['transactions' => function ($q) {
-            $q->orderByDesc('id')->limit(15);
-        }])->first();
+        $user = Auth::user();
+        $requestedId = $request->integer('wallet_id');
+        $walletOptions = collect();
+        $wallet = null;
 
-        return view('canteen.my_wallet', compact('wallet'));
+        if ($user && $user->isStudent()) {
+            $student = $user->studentProfile();
+            $walletOptions = $student
+                ? CanteenWallet::where('holder_type', 'student')->where('holder_id', $student->id)->get()
+                : collect();
+        } elseif ($user && $user->isParent()) {
+            $studentIds = $user->linkedStudents()->pluck('id')->all();
+            $walletOptions = !empty($studentIds)
+                ? CanteenWallet::where('holder_type', 'student')->whereIn('holder_id', $studentIds)->orderByDesc('id')->get()
+                : collect();
+        } else {
+            $staff = $user && method_exists($user, 'staffProfile') ? $user->staffProfile() : null;
+            $ownStaffWallet = $staff
+                ? CanteenWallet::where('holder_type', 'staff')->where('holder_id', $staff->id)->first()
+                : null;
+
+            $walletOptions = CanteenWallet::orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+                ->orderByDesc('id')
+                ->limit(50)
+                ->get();
+
+            if ($ownStaffWallet && !$requestedId) {
+                $wallet = $ownStaffWallet;
+            }
+        }
+
+        if (!$wallet && $requestedId && $walletOptions->isNotEmpty()) {
+            $wallet = $walletOptions->firstWhere('id', $requestedId);
+        }
+
+        if (!$wallet) {
+            $wallet = $walletOptions->first();
+        }
+
+        if ($wallet) {
+            $wallet->load(['transactions' => function ($q) {
+                $q->orderByDesc('id')->limit(20);
+            }]);
+        }
+
+        $spentToday = $wallet ? $wallet->spentToday() : 0.0;
+        $dailyLimit = $wallet ? $wallet->effective_daily_limit : null;
+        $remainingToday = ($wallet && $dailyLimit !== null) ? max(0.0, round($dailyLimit - $spentToday, 2)) : null;
+        $limitPct = ($wallet && $dailyLimit !== null && $dailyLimit > 0)
+            ? min(100, (int) round(($spentToday / $dailyLimit) * 100))
+            : 0;
+
+        $monthSpent = $wallet
+            ? (float) CanteenOrder::where('wallet_id', $wallet->id)
+                ->whereMonth('created_at', now()->month)
+                ->whereYear('created_at', now()->year)
+                ->where('status', '!=', 'voided')
+                ->sum(DB::raw('wallet_amount - wallet_refunded'))
+            : 0.0;
+
+        $totalTopups = $wallet
+            ? (float) CanteenTransaction::where('wallet_id', $wallet->id)
+                ->where('type', 'topup')
+                ->where('direction', 'credit')
+                ->sum('amount')
+            : 0.0;
+
+        $allergies = ($wallet && $wallet->holder_type === 'student' && $wallet->student)
+            ? $wallet->student->allergies
+            : null;
+
+        return view('canteen.my_wallet', compact(
+            'wallet',
+            'walletOptions',
+            'spentToday',
+            'dailyLimit',
+            'remainingToday',
+            'limitPct',
+            'monthSpent',
+            'totalTopups',
+            'allergies'
+        ));
     }
 }

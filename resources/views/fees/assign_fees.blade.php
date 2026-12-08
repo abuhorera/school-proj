@@ -24,11 +24,11 @@
         </div>
     @endif
 
-    @if(session('error'))
+    @if($errors->any() || session('error'))
         <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center justify-content-between p-3 rounded-xl border-0 shadow-sm" role="alert" style="background: #fef2f2; border-left: 5px solid #ef4444 !important; color: #991b1b;">
             <div class="d-flex align-items-center">
                 <i class="fas fa-exclamation-triangle mr-2 text-danger" style="font-size: 1.1rem;"></i>
-                <strong>{{ session('error') }}</strong>
+                <strong>{{ session('error') ?: $errors->first() }}</strong>
             </div>
             <button type="button" class="close p-3" data-dismiss="alert" aria-label="Close">
                 <span aria-hidden="true">&times;</span>
@@ -38,17 +38,19 @@
 
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-            <div class="text-xs font-semibold text-purple-600 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
-                <i class="fa-solid fa-user-check"></i>
-                <span>Fee Structure Allocation Matrix</span>
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-purple-700 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); color: #ffffff;">
+                <i class="fa-solid fa-user-check" style="color: #ffffff;"></i>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Assign Fees to Students</h1>
-            <p class="text-xs text-slate-500 mt-1">Select fee group, filter cohort by class, section or category, and bulk allocate fee structures to students.</p>
+            <div>
+                <div class="text-[11px] font-bold text-purple-700 uppercase tracking-wider">Fee Structure Allocation Matrix</div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Assign Fees to Students</h1>
+                <p class="text-xs text-slate-600 mt-0.5">Select fee group, filter cohort by class, section or category, and bulk allocate fee structures to students.</p>
+            </div>
         </div>
         <div>
-            <a href="{{ route('fees.groups') }}" class="bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs px-3.5 py-2 rounded-xl border border-slate-200 shadow-xs transition flex items-center space-x-1.5">
-                <i class="fa-solid fa-layer-group text-emerald-600"></i>
+            <a href="{{ route('fees.groups') }}" class="bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs px-3.5 py-2 rounded-xl border border-slate-300 shadow-xs transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-layer-group text-emerald-700"></i>
                 <span>Manage Fee Groups Master</span>
             </a>
         </div>
@@ -91,11 +93,12 @@
 
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">Section</label>
+                    @php $sectionNames = $classes->flatMap->sections->pluck('name')->filter()->unique()->sort()->values(); @endphp
                     <select name="section" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50 focus:ring-2 focus:ring-purple-500" onchange="this.form.submit()">
                         <option value="">All Sections</option>
-                        <option value="A" {{ request('section') === 'A' ? 'selected' : '' }}>Section A</option>
-                        <option value="B" {{ request('section') === 'B' ? 'selected' : '' }}>Section B</option>
-                        <option value="C" {{ request('section') === 'C' ? 'selected' : '' }}>Section C</option>
+                        @foreach($sectionNames as $secName)
+                            <option value="{{ $secName }}" {{ request('section') === $secName ? 'selected' : '' }}>Section {{ $secName }}</option>
+                        @endforeach
                     </select>
                 </div>
 
@@ -176,27 +179,35 @@
                         @forelse($students as $st)
                             @php
                                 $groupMasterIds = $selectedGroup ? $selectedGroup->feeTypes->pluck('feeMasters')->flatten()->pluck('id') : collect();
-                                $alreadyAllocated = $st->feeAllocations->whereIn('fee_master_id', $groupMasterIds)->count() > 0;
+                                $allocatedCount = $st->feeAllocations->whereIn('fee_master_id', $groupMasterIds)->count();
+                                $expectedHeadCount = $selectedGroup ? $selectedGroup->feeTypes->count() : 0;
+                                $fullyAllocated = $expectedHeadCount > 0 && $allocatedCount >= $expectedHeadCount;
+                                $partiallyAllocated = $allocatedCount > 0 && !$fullyAllocated;
                             @endphp
                             <tr class="hover:bg-slate-50 transition">
                                 <td class="py-3 px-4">
-                                    <input type="checkbox" name="student_ids[]" value="{{ $st->id }}" {{ $alreadyAllocated ? '' : 'checked' }} class="student-select-check rounded border-slate-300 text-purple-600 focus:ring-purple-500" onchange="updateSelectedCount()">
+                                    <input type="checkbox" name="student_ids[]" value="{{ $st->id }}" {{ $fullyAllocated ? '' : 'checked' }} class="student-select-check rounded border-slate-300 text-purple-600 focus:ring-purple-500" onchange="updateSelectedCount()">
                                 </td>
                                 <td class="py-3 px-4 font-mono font-bold text-slate-800">{{ $st->admission_no }}</td>
                                 <td class="py-3 px-4 font-bold text-slate-900">{{ $st->first_name }} {{ $st->last_name }}</td>
                                 <td class="py-3 px-4 text-slate-600 font-medium">
-                                    {{ $st->latestEnrollment->schoolClass->name ?? 'Class' }} - {{ $st->latestEnrollment->section->name ?? 'A' }}
+                                    {{ $st->latestEnrollment?->schoolClass?->name ?? '—' }}{{ $st->latestEnrollment?->section ? ' - ' . $st->latestEnrollment->section->name : '' }}
                                 </td>
-                                <td class="py-3 px-4 text-slate-600">{{ $st->gender ?? 'Male' }}</td>
+                                <td class="py-3 px-4 text-slate-600">{{ $st->gender ?? '—' }}</td>
                                 <td class="py-3 px-4 font-semibold text-slate-700">
                                     <span class="font-mono text-slate-800">{{ $st->feeAllocations->count() }} heads</span>
-                                    <span class="text-slate-400 text-[10px]"> (₹{{ number_format($st->feeAllocations->sum('final_amount'), 2) }})</span>
+                                    <span class="text-slate-500 text-[10px]"> (₹{{ number_format($st->feeAllocations->sum('final_amount'), 2) }})</span>
                                 </td>
                                 <td class="py-3 px-4 text-center">
-                                    @if($alreadyAllocated)
+                                    @if($fullyAllocated)
                                         <span class="bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded text-[10px] inline-flex items-center space-x-1">
                                             <i class="fa-solid fa-check text-[9px]"></i>
                                             <span>Already Allocated</span>
+                                        </span>
+                                    @elseif($partiallyAllocated)
+                                        <span class="bg-amber-50 text-amber-800 font-bold px-2 py-0.5 rounded text-[10px] inline-flex items-center space-x-1">
+                                            <i class="fa-solid fa-circle-half-stroke text-[9px]"></i>
+                                            <span>Partial ({{ $allocatedCount }}/{{ $expectedHeadCount }})</span>
                                         </span>
                                     @else
                                         <span class="bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded text-[10px] inline-flex items-center space-x-1">
@@ -208,8 +219,8 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center py-8 text-slate-400">
-                                    <i class="fa-solid fa-users-slash text-2xl mb-1 text-slate-300 block"></i>
+                                <td colspan="7" class="text-center py-8 text-slate-500">
+                                    <i class="fa-solid fa-users-slash text-2xl mb-1 text-slate-400 block"></i>
                                     No students found matching the selected cohort filters.
                                 </td>
                             </tr>
@@ -226,10 +237,12 @@
                         <span>Skip fees already past their due date (students joining mid-year)</span>
                     </label>
                 </div>
-                <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-sm transition flex items-center justify-center space-x-1.5">
-                    <i class="fa-solid fa-check-double"></i>
+                @can('fees.configure')
+                <button type="submit" class="bg-purple-700 hover:brightness-110 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-sm transition flex items-center justify-center space-x-1.5 cursor-pointer" style="background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); color: #ffffff;">
+                    <i class="fa-solid fa-check-double" style="color: #ffffff;"></i>
                     <span>Save &amp; Assign Fee Structure</span>
                 </button>
+                @endcan
             </div>
         </div>
     </form>

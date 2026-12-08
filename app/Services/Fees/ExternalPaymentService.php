@@ -7,6 +7,7 @@ use App\Models\FeePayment;
 use App\Models\OnlinePayment;
 use App\Models\Student;
 use App\Models\StudentFeeAllocation;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -32,24 +33,28 @@ class ExternalPaymentService
      */
     public function post(OnlinePayment|FeeChallan $source, ?int $userId = null, ?array $lines = null): FeePayment
     {
-        if ($source->fee_payment_id && $payment = FeePayment::withVoided()->find($source->fee_payment_id)) {
-            return $payment;
-        }
-        if ($source->reconciled_at) {
-            throw ValidationException::withMessages(['payment' => 'This payment was already settled outside the system.']);
-        }
-        if ($source instanceof OnlinePayment && $source->status !== 'Success') {
-            throw ValidationException::withMessages(['payment' => 'Only successful gateway payments can be posted.']);
-        }
-        if ($source instanceof FeeChallan && $source->status === FeeChallan::CANCELLED) {
-            throw ValidationException::withMessages(['payment' => 'A cancelled challan cannot be posted.']);
+        $fresh = DB::transaction(function () use ($source) {
+            $locked = $source::query()->lockForUpdate()->findOrFail($source->id);
+            if ($locked->fee_payment_id && $payment = FeePayment::withVoided()->find($locked->fee_payment_id)) {
+                if ($payment->isVoided()) {
+                    throw ValidationException::withMessages(['payment' => "Linked receipt {$payment->invoice_no} was reverted. Link a replacement receipt or settle outside the system."]);
+                }
+                return $payment;
+            }
+            $this->assertPostable($locked);
+
+            return $locked;
+        });
+
+        if ($fresh instanceof FeePayment) {
+            return $fresh;
         }
 
         try {
-            return $this->apply($source, $userId, $lines);
+            return $this->apply($fresh, $userId, $lines);
         } catch (ValidationException $e) {
             // Remember why, so the inbox can show it next to the payment.
-            $source->forceFill(['post_error' => (string) collect($e->errors())->flatten()->first()])->save();
+            $fresh->forceFill(['post_error' => (string) collect($e->errors())->flatten()->first()])->save();
 
             throw $e;
         }
@@ -57,16 +62,24 @@ class ExternalPaymentService
 
     public function creditAsAdvance(OnlinePayment|FeeChallan $source, ?int $userId = null): FeePayment
     {
-        if ($source->fee_payment_id && $payment = FeePayment::withVoided()->find($source->fee_payment_id)) {
-            return $payment;
-        }
-        if ($source->reconciled_at) {
-            throw ValidationException::withMessages(['payment' => 'This payment was already settled outside the system.']);
-        }
-        if ($source instanceof OnlinePayment && $source->status !== 'Success') {
-            throw ValidationException::withMessages(['payment' => 'Only successful gateway payments can be credited.']);
+        $locked = DB::transaction(function () use ($source) {
+            $row = $source::query()->lockForUpdate()->findOrFail($source->id);
+            if ($row->fee_payment_id && $payment = FeePayment::withVoided()->find($row->fee_payment_id)) {
+                if ($payment->isVoided()) {
+                    throw ValidationException::withMessages(['payment' => "Linked receipt {$payment->invoice_no} was reverted. Link a replacement receipt or settle outside the system."]);
+                }
+                return $payment;
+            }
+            $this->assertPostable($row);
+
+            return $row;
+        });
+
+        if ($locked instanceof FeePayment) {
+            return $locked;
         }
 
+        $source = $locked;
         $student = Student::findOrFail($source->student_id);
         $total = round((float) $source->amount, 2);
         $isOnline = $source instanceof OnlinePayment;
@@ -90,6 +103,19 @@ class ExternalPaymentService
         $source->forceFill($update)->save();
 
         return $payment;
+    }
+
+    private function assertPostable(OnlinePayment|FeeChallan $source): void
+    {
+        if ($source->reconciled_at) {
+            throw ValidationException::withMessages(['payment' => 'This payment was already settled outside the system.']);
+        }
+        if ($source instanceof OnlinePayment && $source->status !== 'Success') {
+            throw ValidationException::withMessages(['payment' => 'Only successful gateway payments can be posted.']);
+        }
+        if ($source instanceof FeeChallan && $source->status === FeeChallan::CANCELLED) {
+            throw ValidationException::withMessages(['payment' => 'A cancelled challan cannot be posted.']);
+        }
     }
 
     private function apply(OnlinePayment|FeeChallan $source, ?int $userId, ?array $lines): FeePayment
@@ -167,24 +193,33 @@ class ExternalPaymentService
     /** Link a payment to a receipt that already exists (same student, same amount, not used twice). */
     public function linkReceipt(OnlinePayment|FeeChallan $source, string $invoiceNo): FeePayment
     {
-        $payment = FeePayment::where('invoice_no', trim($invoiceNo))->orWhere('manual_receipt_no', trim($invoiceNo))->first();
-        if (!$payment) {
-            throw ValidationException::withMessages(['invoice_no' => "No active receipt {$invoiceNo}."]);
-        }
-        if ((int) $payment->student_id !== (int) $source->student_id) {
-            throw ValidationException::withMessages(['invoice_no' => 'That receipt belongs to a different student.']);
-        }
-        if (abs((float) $payment->amount_paid - (float) $source->amount) > 0.009) {
-            throw ValidationException::withMessages(['invoice_no' => sprintf('That receipt is ₹%s but this payment is ₹%s.', number_format((float) $payment->amount_paid, 2), number_format((float) $source->amount, 2))]);
-        }
-        $used = OnlinePayment::where('fee_payment_id', $payment->id)->exists() || FeeChallan::where('fee_payment_id', $payment->id)->exists();
-        if ($used) {
-            throw ValidationException::withMessages(['invoice_no' => 'That receipt is already linked to another payment.']);
-        }
+        return DB::transaction(function () use ($source, $invoiceNo) {
+            $source = $source::query()->lockForUpdate()->findOrFail($source->id);
+            $this->assertPostable($source);
+            if ($source->fee_payment_id) {
+                throw ValidationException::withMessages(['invoice_no' => 'This payment already has a receipt linked.']);
+            }
 
-        $source->forceFill(['fee_payment_id' => $payment->id, 'post_error' => null])->save();
+            $ref = trim($invoiceNo);
+            $payment = FeePayment::where(fn ($q) => $q->where('invoice_no', $ref)->orWhere('manual_receipt_no', $ref))->first();
+            if (!$payment) {
+                throw ValidationException::withMessages(['invoice_no' => "No active receipt {$invoiceNo}."]);
+            }
+            if ((int) $payment->student_id !== (int) $source->student_id) {
+                throw ValidationException::withMessages(['invoice_no' => 'That receipt belongs to a different student.']);
+            }
+            if (abs((float) $payment->amount_paid - (float) $source->amount) > 0.009) {
+                throw ValidationException::withMessages(['invoice_no' => sprintf('That receipt is ₹%s but this payment is ₹%s.', number_format((float) $payment->amount_paid, 2), number_format((float) $source->amount, 2))]);
+            }
+            $used = OnlinePayment::where('fee_payment_id', $payment->id)->exists() || FeeChallan::where('fee_payment_id', $payment->id)->exists();
+            if ($used) {
+                throw ValidationException::withMessages(['invoice_no' => 'That receipt is already linked to another payment.']);
+            }
 
-        return $payment;
+            $source->forceFill(['fee_payment_id' => $payment->id, 'post_error' => null])->save();
+
+            return $payment;
+        });
     }
 
     /** The money was dealt with some other way (refunded, entered by hand). Needs a written reason. */
@@ -194,10 +229,14 @@ class ExternalPaymentService
         if (mb_strlen($note) < 5) {
             throw ValidationException::withMessages(['note' => 'Write what happened to this money (at least a few words).']);
         }
-        if ($source->fee_payment_id) {
-            throw ValidationException::withMessages(['note' => 'This payment already has a receipt.']);
-        }
-        $source->forceFill(['reconciled_at' => now(), 'reconciled_by' => $userId, 'reconciled_note' => $note, 'post_error' => null])->save();
+        DB::transaction(function () use ($source, $note, $userId) {
+            $source = $source::query()->lockForUpdate()->findOrFail($source->id);
+            $this->assertPostable($source);
+            if ($source->fee_payment_id) {
+                throw ValidationException::withMessages(['note' => 'This payment already has a receipt.']);
+            }
+            $source->forceFill(['reconciled_at' => now(), 'reconciled_by' => $userId, 'reconciled_note' => $note, 'post_error' => null])->save();
+        });
     }
 
     public function onlineMode(?string $mode): string

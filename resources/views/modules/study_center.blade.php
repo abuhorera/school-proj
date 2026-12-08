@@ -17,39 +17,39 @@
                 <span class="text-blue-600 font-semibold">{{ ucfirst($tab) }}</span>
             </div>
             <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-600 text-white flex items-center justify-center text-lg shadow-sm">
-                    <i class="fa-solid fa-book-reader"></i>
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%); color: #ffffff;">
+                    <i class="fa-solid fa-book-reader" style="color: #ffffff;"></i>
                 </div>
                 <div>
                     <h1 class="text-xl font-bold text-slate-900 tracking-tight">Study Center</h1>
-                    <p class="text-xs text-slate-500">Manage syllabus, learning resources, classwork, homework, and live sessions.</p>
+                    <p class="text-xs text-slate-600">Manage syllabus, learning resources, classwork, homework, and live sessions.</p>
                 </div>
             </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             @if($tab === 'syllabus')
-                <button type="button" onclick="openModal('addSyllabusModal')" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm shadow-blue-500/20 transition cursor-pointer">
-                    <i class="fa-solid fa-plus"></i>
+                <button type="button" onclick="openModal('addSyllabusModal')" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:brightness-110 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm transition cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                    <i class="fa-solid fa-plus" style="color: #ffffff;"></i>
                     <span>Add Syllabus Unit</span>
                 </button>
             @elseif($tab === 'materials')
-                <button type="button" onclick="openModal('uploadResourceModal')" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm shadow-blue-500/20 transition cursor-pointer">
-                    <i class="fa-solid fa-upload"></i>
+                <button type="button" onclick="openModal('uploadResourceModal')" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:brightness-110 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm transition cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                    <i class="fa-solid fa-upload" style="color: #ffffff;"></i>
                     <span>Upload Material</span>
                 </button>
             @elseif($tab === 'homework')
-                <a href="{{ route('study-center.homework.create') }}" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm shadow-blue-500/20 transition cursor-pointer">
-                    <i class="fa-solid fa-plus"></i>
+                <a href="{{ route('study-center.homework.create') }}" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:brightness-110 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm transition cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                    <i class="fa-solid fa-plus" style="color: #ffffff;"></i>
                     <span>Create New Homework</span>
                 </a>
             @elseif($tab === 'classwork')
-                <a href="{{ route('study-center.classwork.create') }}" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm shadow-blue-500/20 transition cursor-pointer">
-                    <i class="fa-solid fa-plus"></i>
+                <a href="{{ route('study-center.classwork.create') }}" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:brightness-110 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm transition cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                    <i class="fa-solid fa-plus" style="color: #ffffff;"></i>
                     <span>Create New Entry</span>
                 </a>
             @else
-                <button type="button" onclick="openModal('uploadResourceModal')" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm shadow-blue-500/20 transition cursor-pointer">
-                    <i class="fa-solid fa-upload"></i>
+                <button type="button" onclick="openModal('uploadResourceModal')" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:brightness-110 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm transition cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                    <i class="fa-solid fa-upload" style="color: #ffffff;"></i>
                     <span>Upload Material</span>
                 </button>
                 <a href="{{ route('study-center.classwork.create') }}" class="inline-flex items-center space-x-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm transition cursor-pointer">
@@ -62,34 +62,34 @@
 
     <!-- Sub Navigation Pill Tabs matching Multi-School ERP exact tabs -->
     <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
-        <div class="flex flex-wrap items-center gap-1.5 bg-slate-100/80 p-1 rounded-lg text-xs font-semibold">
-            <a href="{{ route('study-center.dashboard') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'dashboard' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
+        <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-lg text-xs font-semibold">
+            <a href="{{ route('study-center.dashboard') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'dashboard' ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs' : 'text-slate-700 hover:text-slate-900 hover:bg-white/60' }}">
                 <i class="fa-solid fa-gauge-high"></i>
                 <span>Dashboard</span>
             </a>
-            <a href="{{ route('study-center.syllabus') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'syllabus' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
+            <a href="{{ route('study-center.syllabus') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'syllabus' ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs' : 'text-slate-700 hover:text-slate-900 hover:bg-white/60' }}">
                 <i class="fa-solid fa-sitemap"></i>
                 <span>Manage Syllabus</span>
             </a>
-            <a href="{{ route('study-center.classwork') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'classwork' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
+            <a href="{{ route('study-center.classwork') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'classwork' ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs' : 'text-slate-700 hover:text-slate-900 hover:bg-white/60' }}">
                 <i class="fa-solid fa-book-open"></i>
                 <span>Classwork &amp; Logbook</span>
             </a>
-            <a href="{{ route('study-center.materials') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'materials' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
+            <a href="{{ route('study-center.materials') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'materials' ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs' : 'text-slate-700 hover:text-slate-900 hover:bg-white/60' }}">
                 <i class="fa-solid fa-folder-open"></i>
                 <span>Manage Resources</span>
             </a>
-            <a href="{{ route('study-center.homework') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'homework' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
+            <a href="{{ route('study-center.homework') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'homework' ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs' : 'text-slate-700 hover:text-slate-900 hover:bg-white/60' }}">
                 <i class="fa-solid fa-pen-to-square"></i>
                 <span>Homework &amp; Assignments</span>
             </a>
-            <a href="{{ route('study-center.guide') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'guide' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
+            <a href="{{ route('study-center.guide') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'guide' ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs' : 'text-slate-700 hover:text-slate-900 hover:bg-white/60' }}">
                 <i class="fa-solid fa-circle-question"></i>
                 <span>Guide</span>
             </a>
         </div>
         <div class="flex items-center space-x-2 text-xs">
-            <a href="{{ route('study-center.live-classes') }}" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 transition">
+            <a href="{{ route('study-center.live-classes') }}" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 transition">
                 <i class="fa-solid fa-video"></i>
                 <span>Live Classes &rarr;</span>
             </a>
@@ -191,7 +191,7 @@
                 <div class="overflow-x-auto flex-1">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead>
-                            <tr class="bg-slate-50/75 border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                            <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
                                 <th class="py-3 px-4">Homework Title</th>
                                 <th class="py-3 px-4">Class &amp; Subject</th>
                                 <th class="py-3 px-4">Submission Rate</th>
@@ -289,7 +289,7 @@
                                         {{ $session->subject ?? 'General' }} &bull; {{ $session->class_name ?? 'Class 1-A' }}
                                     </div>
                                 </div>
-                                <a href="{{ route('modules.live-classes') }}" class="px-2.5 py-1 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm">
+                                <a href="{{ route('modules.live-classes') }}" class="px-2.5 py-1 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg shadow-sm">
                                     Start
                                 </a>
                             </div>
@@ -313,7 +313,7 @@
             <form method="GET" action="{{ route('study-center.classwork') }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 items-end">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Filter By Class:</label>
-                    <select name="school_class_id" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                    <select name="school_class_id" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         <option value="">All Classes</option>
                         @foreach($classes as $c)
                             <option value="{{ $c->id }}" {{ request('school_class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
@@ -322,7 +322,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Subject:</label>
-                    <select name="subject_id" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                    <select name="subject_id" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         <option value="">All Subjects</option>
                         @foreach($subjects as $s)
                             <option value="{{ $s->id }}" {{ request('subject_id') == $s->id ? 'selected' : '' }}>{{ $s->name }}</option>
@@ -331,7 +331,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Date:</label>
-                    <input type="date" name="date" value="{{ request('date') }}" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                    <input type="date" name="date" value="{{ request('date') }}" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                 </div>
                 <div>
                     <button type="submit" class="w-full inline-flex items-center justify-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2 px-4 rounded-lg transition">
@@ -438,15 +438,15 @@
             <form method="GET" action="{{ route('study-center.syllabus') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Class</label>
-                    <select name="school_class_id" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                    <select name="school_class_id" onchange="this.form.submit()" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         @foreach($classes as $c)
                             <option value="{{ $c->id }}" {{ $selectedClassId == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Subject</label>
-                    <select name="subject_id" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Subject</label>
+                    <select name="subject_id" onchange="this.form.submit()" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         @foreach($subjects as $s)
                             <option value="{{ $s->id }}" {{ $selectedSubjectId == $s->id ? 'selected' : '' }}>{{ $s->name }}</option>
                         @endforeach
@@ -477,7 +477,7 @@
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Parent Chapter (Optional)</label>
-                        <select name="parent_id" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                        <select name="parent_id" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                             <option value="">-- Main Unit / Chapter (Root Level) --</option>
                             @foreach($syllabusUnits as $u)
                                 <option value="{{ $u->id }}">{{ $u->title }}</option>
@@ -487,16 +487,16 @@
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Title <span class="text-rose-500">*</span></label>
-                        <input type="text" name="title" required placeholder="e.g., Unit 4: Fractions & Decimals" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                        <input type="text" name="title" required placeholder="e.g., Unit 4: Fractions & Decimals" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                     </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Description (Optional)</label>
-                        <textarea name="description" rows="3" placeholder="Topic overview, key concepts, or learning outcomes..." class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white"></textarea>
+                        <textarea name="description" rows="3" placeholder="Topic overview, key concepts, or learning outcomes..." class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800"></textarea>
                     </div>
 
-                    <button type="submit" class="w-full inline-flex items-center justify-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2.5 px-4 rounded-lg shadow-sm transition">
-                        <i class="fa-solid fa-plus"></i>
+                    <button type="submit" class="w-full inline-flex items-center justify-center space-x-1.5 bg-blue-600 hover:brightness-110 text-white font-semibold text-xs py-2.5 px-4 rounded-lg shadow-sm transition cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                        <i class="fa-solid fa-plus" style="color: #ffffff;"></i>
                         <span>Add Item</span>
                     </button>
                 </form>
@@ -504,7 +504,7 @@
 
             <!-- Right 2 Cols: Syllabus Structure Tree -->
             <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-sm justify-between gap-3 border-b border-slate-100 pb-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800">Syllabus Structure</h3>
                         <p class="text-xs text-slate-500">{{ $classSyllabusCompleted }} of {{ $classSyllabusTotal }} chapters covered &bull; {{ $classSyllabusPercent }}% completed</p>
@@ -606,7 +606,7 @@
             <form method="GET" action="{{ route('study-center.materials') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Class</label>
-                    <select name="school_class_id" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                    <select name="school_class_id" onchange="this.form.submit()" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         <option value="">All Classes</option>
                         @foreach($classes as $c)
                             <option value="{{ $c->id }}" {{ $selectedClassId == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
@@ -614,8 +614,8 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Subject</label>
-                    <select name="subject_id" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Subject</label>
+                    <select name="subject_id" onchange="this.form.submit()" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         <option value="">All Subjects</option>
                         @foreach($subjects as $s)
                             <option value="{{ $s->id }}" {{ $selectedSubjectId == $s->id ? 'selected' : '' }}>{{ $s->name }}</option>
@@ -623,8 +623,8 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Type</label>
-                    <select name="type" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Type</label>
+                    <select name="type" onchange="this.form.submit()" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         <option value="">All Types (Files, Videos, Links)</option>
                         <option value="file" {{ request('type') == 'file' ? 'selected' : '' }}>Files (PDF, DOC)</option>
                         <option value="video" {{ request('type') == 'video' ? 'selected' : '' }}>Video Links</option>
@@ -656,7 +656,7 @@
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Syllabus Topic (Optional)</label>
-                        <select name="syllabus_id" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                        <select name="syllabus_id" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                             <option value="">-- No Topic (General) --</option>
                             @foreach($allSyllabusForSelect as $sy)
                                 <option value="{{ $sy->id }}">{{ $sy->title }}</option>
@@ -666,12 +666,12 @@
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Title <span class="text-rose-500">*</span></label>
-                        <input type="text" name="title" required placeholder="e.g. Lecture Notes - Unit 1" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                        <input type="text" name="title" required placeholder="e.g. Lecture Notes - Unit 1" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                     </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Type <span class="text-rose-500">*</span></label>
-                        <select name="type" id="materialTypeSelect" onchange="handleMaterialTypeChange()" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                        <select name="type" id="materialTypeSelect" onchange="handleMaterialTypeChange()" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                             <option value="file">File (PDF, Doc, Image)</option>
                             <option value="video">Video Link (YouTube, Vimeo)</option>
                             <option value="link">Other Web Link (URL)</option>
@@ -680,16 +680,16 @@
 
                     <div id="fileUploadContainer">
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Upload File</label>
-                        <input type="file" name="content_file" class="w-full text-xs border border-slate-200 rounded-lg py-1.5 px-3 file:mr-3 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                        <input type="file" name="content_file" class="w-full text-xs border border-slate-300 rounded-lg py-1.5 px-3 bg-slate-50/70 file:mr-3 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
                     </div>
 
                     <div id="linkUrlContainer" class="hidden">
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Paste Link (URL)</label>
-                        <input type="url" name="content_link" placeholder="https://..." class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                        <input type="url" name="content_link" placeholder="https://..." class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                     </div>
 
-                    <button type="submit" class="w-full inline-flex items-center justify-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2.5 px-4 rounded-lg shadow-sm transition">
-                        <i class="fa-solid fa-upload"></i>
+                    <button type="submit" class="w-full inline-flex items-center justify-center space-x-1.5 bg-blue-600 hover:brightness-110 text-white font-semibold text-xs py-2.5 px-4 rounded-lg shadow-sm transition cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                        <i class="fa-solid fa-upload" style="color: #ffffff;"></i>
                         <span>Upload Material</span>
                     </button>
                 </form>
@@ -722,7 +722,7 @@
                                     <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
                                         <span>{{ $mat->schoolClass->name ?? 'Class' }} &bull; {{ $mat->subject->name ?? 'Subject' }}</span>
                                         @if($mat->syllabus)
-                                            <span class="px-2 py-0.2 rounded-full text-[10px] font-semibold bg-slate-200/70 text-slate-700">{{ $mat->syllabus->title }}</span>
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/80 border border-slate-300 text-slate-800">{{ $mat->syllabus->title }}</span>
                                         @endif
                                         @if($mat->file_size)
                                             <span class="text-slate-400 font-medium">({{ $mat->file_size }})</span>
@@ -792,7 +792,7 @@
             <form method="GET" action="{{ route('study-center.homework') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Filter By Class:</label>
-                    <select name="school_class_id" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                    <select name="school_class_id" onchange="this.form.submit()" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         <option value="">All Classes</option>
                         @foreach($classes as $c)
                             <option value="{{ $c->id }}" {{ request('school_class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
@@ -801,15 +801,15 @@
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Status:</label>
-                    <select name="status" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                    <select name="status" onchange="this.form.submit()" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         <option value="">All Statuses</option>
                         <option value="Active" {{ request('status') == 'Active' ? 'selected' : '' }}>Active</option>
                         <option value="Closed" {{ request('status') == 'Closed' ? 'selected' : '' }}>Closed</option>
                     </select>
                 </div>
                 <div>
-                    <a href="{{ route('study-center.homework.create') }}" class="w-full inline-flex items-center justify-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2 px-4 rounded-lg transition">
-                        <i class="fa-solid fa-plus"></i>
+                    <a href="{{ route('study-center.homework.create') }}" class="w-full inline-flex items-center justify-center space-x-1.5 bg-blue-600 hover:brightness-110 text-white font-semibold text-xs py-2 px-4 rounded-lg transition" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                        <i class="fa-solid fa-plus" style="color: #ffffff;"></i>
                         <span>Create New Homework</span>
                     </a>
                 </div>
@@ -970,11 +970,11 @@
 {{-- ========================================================================= --}}
 
 <!-- Modal 1: Upload Resource Modal -->
-<div id="uploadResourceModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+<div id="uploadResourceModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4" onclick="if(event.target === this) closeModal('uploadResourceModal')">
     <div class="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl p-6 space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
             <h3 class="text-sm font-bold text-slate-900">Upload Learning Material</h3>
-            <button type="button" onclick="closeModal('uploadResourceModal')" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+            <button type="button" onclick="closeModal('uploadResourceModal')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 text-lg font-bold flex items-center justify-center cursor-pointer">&times;</button>
         </div>
 
         <form method="POST" action="{{ route('study-center.materials.store') }}" enctype="multipart/form-data" class="space-y-4">
@@ -982,7 +982,7 @@
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Class <span class="text-rose-500">*</span></label>
-                    <select name="school_class_id" required class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                    <select name="school_class_id" required class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         @foreach($classes as $c)
                             <option value="{{ $c->id }}">{{ $c->name }}</option>
                         @endforeach
@@ -990,7 +990,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Subject <span class="text-rose-500">*</span></label>
-                    <select name="subject_id" required class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                    <select name="subject_id" required class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         @foreach($subjects as $s)
                             <option value="{{ $s->id }}">{{ $s->name }}</option>
                         @endforeach
@@ -1000,12 +1000,12 @@
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Title <span class="text-rose-500">*</span></label>
-                <input type="text" name="title" required placeholder="e.g. Unit 3 Revision Notes" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                <input type="text" name="title" required placeholder="e.g. Unit 3 Revision Notes" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
             </div>
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Material Type</label>
-                <select name="type" id="modalTypeSelect" onchange="toggleModalType()" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                <select name="type" id="modalTypeSelect" onchange="toggleModalType()" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                     <option value="file">File Attachment (PDF, DOC, Images)</option>
                     <option value="video">Video Link (YouTube / Vimeo)</option>
                     <option value="link">Other Web Link (URL)</option>
@@ -1014,28 +1014,28 @@
 
             <div id="modalFileRow">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Choose File</label>
-                <input type="file" name="content_file" class="w-full text-xs border border-slate-200 rounded-lg py-1.5 px-3 file:mr-3 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700">
+                <input type="file" name="content_file" class="w-full text-xs border border-slate-300 rounded-lg py-1.5 px-3 bg-slate-50/70 file:mr-3 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700">
             </div>
 
             <div id="modalLinkRow" class="hidden">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">URL Link</label>
-                <input type="url" name="content_link" placeholder="https://..." class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                <input type="url" name="content_link" placeholder="https://..." class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
             </div>
 
-            <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100">
-                <button type="button" onclick="closeModal('uploadResourceModal')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
-                <button type="submit" class="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-sm">Save &amp; Upload</button>
+            <div class="flex items-center justify-end space-x-2 pt-3 border-t border-slate-200">
+                <button type="button" onclick="closeModal('uploadResourceModal')" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
+                <button type="submit" class="px-4 py-2 text-xs font-semibold bg-blue-600 hover:brightness-110 text-white rounded-lg shadow-sm cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">Save &amp; Upload</button>
             </div>
         </form>
     </div>
 </div>
 
 <!-- Modal 2: Add Syllabus Modal -->
-<div id="addSyllabusModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+<div id="addSyllabusModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4" onclick="if(event.target === this) closeModal('addSyllabusModal')">
     <div class="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl p-6 space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
             <h3 class="text-sm font-bold text-slate-900">Add Syllabus Unit</h3>
-            <button type="button" onclick="closeModal('addSyllabusModal')" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+            <button type="button" onclick="closeModal('addSyllabusModal')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 text-lg font-bold flex items-center justify-center cursor-pointer">&times;</button>
         </div>
 
         <form method="POST" action="{{ route('study-center.syllabus.store') }}" class="space-y-4">
@@ -1043,7 +1043,7 @@
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Class <span class="text-rose-500">*</span></label>
-                    <select name="school_class_id" required class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                    <select name="school_class_id" required class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         @foreach($classes as $c)
                             <option value="{{ $c->id }}" {{ $selectedClassId == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
                         @endforeach
@@ -1051,7 +1051,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Subject <span class="text-rose-500">*</span></label>
-                    <select name="subject_id" required class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                    <select name="subject_id" required class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                         @foreach($subjects as $s)
                             <option value="{{ $s->id }}" {{ $selectedSubjectId == $s->id ? 'selected' : '' }}>{{ $s->name }}</option>
                         @endforeach
@@ -1061,7 +1061,7 @@
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Parent Chapter (Optional)</label>
-                <select name="parent_id" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                <select name="parent_id" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                     <option value="">-- Main Unit (Root Level) --</option>
                     @foreach($allSyllabusForSelect as $u)
                         <option value="{{ $u->id }}">{{ $u->title }}</option>
@@ -1071,28 +1071,28 @@
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Title <span class="text-rose-500">*</span></label>
-                <input type="text" name="title" required placeholder="e.g. Unit 5: Plant Nutrition" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                <input type="text" name="title" required placeholder="e.g. Unit 5: Plant Nutrition" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
             </div>
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Description</label>
-                <textarea name="description" rows="3" placeholder="Key topics covered..." class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white"></textarea>
+                <textarea name="description" rows="3" placeholder="Key topics covered..." class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800"></textarea>
             </div>
 
-            <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100">
-                <button type="button" onclick="closeModal('addSyllabusModal')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
-                <button type="submit" class="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-sm">Save Unit</button>
+            <div class="flex items-center justify-end space-x-2 pt-3 border-t border-slate-200">
+                <button type="button" onclick="closeModal('addSyllabusModal')" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
+                <button type="submit" class="px-4 py-2 text-xs font-semibold bg-blue-600 hover:brightness-110 text-white rounded-lg shadow-sm cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">Save Unit</button>
             </div>
         </form>
     </div>
 </div>
 
 <!-- Modal 3: Document Viewer Modal -->
-<div id="documentViewerModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+<div id="documentViewerModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4" onclick="if(event.target === this) closeModal('documentViewerModal')">
     <div class="bg-white rounded-2xl max-w-3xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
         <div class="p-4 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
             <h3 id="docModalTitle" class="text-sm font-bold text-slate-900">Document Preview</h3>
-            <button type="button" onclick="closeModal('documentViewerModal')" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+            <button type="button" onclick="closeModal('documentViewerModal')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200 text-lg font-bold flex items-center justify-center cursor-pointer">&times;</button>
         </div>
         <div class="p-6 flex-1 overflow-y-auto flex flex-col items-center justify-center space-y-4">
             <div class="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-3xl">
@@ -1100,14 +1100,14 @@
             </div>
             <div class="text-center">
                 <h4 id="docModalFileName" class="text-sm font-bold text-slate-900 mb-1">Document File</h4>
-                <p class="text-xs text-slate-500">Resource ready for digital review or student download.</p>
+                <p class="text-xs text-slate-600">Resource ready for digital review or student download.</p>
             </div>
             <div class="flex items-center space-x-3 pt-2">
-                <a id="docModalDownloadBtn" href="#" target="_blank" download class="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-sm inline-flex items-center space-x-1.5">
-                    <i class="fa-solid fa-download"></i>
+                <a id="docModalDownloadBtn" href="#" target="_blank" download class="px-4 py-2 text-xs font-semibold bg-blue-600 hover:brightness-110 text-white rounded-lg shadow-sm inline-flex items-center space-x-1.5" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                    <i class="fa-solid fa-download" style="color: #ffffff;"></i>
                     <span>Download File</span>
                 </a>
-                <a id="docModalOpenBtn" href="#" target="_blank" class="px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg inline-flex items-center space-x-1.5">
+                <a id="docModalOpenBtn" href="#" target="_blank" class="px-4 py-2 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg inline-flex items-center space-x-1.5">
                     <i class="fa-solid fa-arrow-up-right-from-square"></i>
                     <span>Open in New Tab</span>
                 </a>
@@ -1117,6 +1117,27 @@
 </div>
 
 <script>
+function openModal(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('hidden');
+    el.classList.add('flex');
+    document.body.classList.add('overflow-hidden');
+}
+
+function closeModal(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add('hidden');
+    el.classList.remove('flex');
+    document.body.classList.remove('overflow-hidden');
+}
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        ['uploadResourceModal', 'addSyllabusModal', 'documentViewerModal'].forEach(closeModal);
+    }
+});
 function handleMaterialTypeChange() {
     const sel = document.getElementById('materialTypeSelect');
     const fBox = document.getElementById('fileUploadContainer');

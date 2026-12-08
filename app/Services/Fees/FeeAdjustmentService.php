@@ -48,6 +48,10 @@ class FeeAdjustmentService
             $errors = [];
             foreach ($allocations as $allocation) {
                 $name = $allocation->feeMaster?->feeType?->name ?? "Fee item #{$allocation->id}";
+                if ($allocation->isAdjustedAway()) {
+                    $errors[] = "{$name} has already been {$allocation->status} and cannot take a concession.";
+                    continue;
+                }
                 if (!$discount->appliesToHead($allocation->feeMaster?->feeType?->fee_head_id)) {
                     $errors[] = "{$discount->name} does not apply to {$name}.";
                     continue;
@@ -112,7 +116,7 @@ class FeeAdjustmentService
                 $user = $userId ? \App\Models\User::find($userId) : auth()->user();
                 $canApprove = $user && (
                     \Illuminate\Support\Facades\Gate::forUser($user)->allows('fees.concession.approve') ||
-                    in_array($user->role, ['SUPER_ADMIN', 'ADMIN', 'SCHOOL_ADMIN'], true)
+                    in_array(\App\Support\Permissions::normaliseRole($user->role), ['SUPERADMIN', 'SCHOOL_ADMIN'], true)
                 );
 
                 if (!$canApprove) {

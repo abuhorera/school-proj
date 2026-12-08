@@ -102,7 +102,17 @@
                     <label class="font-semibold text-slate-700">Report Card Issue Date:</label>
                     <input type="date" name="result_date" value="{{ optional($existingRemarks->first()?->result_date)->format('Y-m-d') ?? '' }}" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs">
                 </div>
-                <span class="text-[11px] text-slate-500">Enter Attendance as Present / Total Days (e.g. 245 / 252), optional Rank override, and Promotion Remark (e.g. Promoted).</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="aiRemarkTone" class="px-2.5 py-1.5 bg-white border border-indigo-200 rounded-lg text-xs font-semibold text-slate-700">
+                        <option value="constructive">Constructive Tone</option>
+                        <option value="encouraging">Encouraging Tone</option>
+                        <option value="concise">Concise Tone</option>
+                    </select>
+                    <button type="button" id="btnAiDraftAllRemarks" onclick="draftAllBlankRemarks()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs shadow-xs transition cursor-pointer">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> AI Draft Blank Remarks
+                    </button>
+                    <span id="aiRemarkStatus" class="text-[11px] font-semibold text-indigo-700"></span>
+                </div>
             </div>
 
             <div class="overflow-x-auto">
@@ -165,6 +175,7 @@
                             <td class="p-3">
                                 <input type="text" id="rem_input_{{ $st->id }}" name="remarks[{{ $st->id }}]" value="{{ $note }}" placeholder="Enter observation / Promoted..." class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-purple-500 focus:bg-white transition">
                                 <div class="mt-1 flex flex-wrap gap-1">
+                                    <button type="button" onclick="draftRemarksForStudents([{{ $st->id }}])" class="px-1.5 py-0.2 bg-indigo-50 hover:bg-indigo-100 text-[9px] text-indigo-700 font-bold rounded cursor-pointer"><i class="fa-solid fa-sparkles mr-0.5"></i>AI Draft</button>
                                     <button type="button" onclick="setRemark({{ $st->id }}, 'Promoted')" class="px-1.5 py-0.2 bg-emerald-50 hover:bg-emerald-100 text-[9px] text-emerald-700 font-semibold rounded">Promoted</button>
                                     <button type="button" onclick="setRemark({{ $st->id }}, 'Hardworking, inquisitive and highly disciplined.')" class="px-1.5 py-0.2 bg-slate-100 hover:bg-purple-100 text-[9px] text-slate-600 rounded">Hardworking</button>
                                     <button type="button" onclick="setRemark({{ $st->id }}, 'Shows strong analytical aptitude in science & mathematics.')" class="px-1.5 py-0.2 bg-slate-100 hover:bg-purple-100 text-[9px] text-slate-600 rounded">Analytical</button>
@@ -203,6 +214,75 @@
 <script>
 function setRemark(studentId, text) {
     document.getElementById('rem_input_' + studentId).value = text;
+}
+
+function draftAllBlankRemarks() {
+    const ids = [];
+    document.querySelectorAll('input[id^="rem_input_"]').forEach(el => {
+        if (el.value.trim() === '') {
+            ids.push(Number(el.id.replace('rem_input_', '')));
+        }
+    });
+    if (!ids.length) {
+        const st = document.getElementById('aiRemarkStatus');
+        if (st) st.textContent = 'All remark fields already have text.';
+        return;
+    }
+    draftRemarksForStudents(ids.slice(0, 50));
+}
+
+async function draftRemarksForStudents(studentIds) {
+    const btn = document.getElementById('btnAiDraftAllRemarks');
+    const statusEl = document.getElementById('aiRemarkStatus');
+    const toneEl = document.getElementById('aiRemarkTone');
+    if (btn) btn.disabled = true;
+    if (statusEl) {
+        statusEl.textContent = `Drafting ${studentIds.length} anonymized remark(s)...`;
+        statusEl.className = 'text-[11px] font-semibold text-indigo-700';
+    }
+
+    try {
+        const res = await fetch("{{ route('exams.marksheet.remarks.ai-draft') }}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+                exam_id: Number("{{ $examId }}"),
+                class_id: Number("{{ $classId }}"),
+                section_id: "{{ $sectionId }}" ? Number("{{ $sectionId }}") : null,
+                student_ids: studentIds,
+                tone: toneEl ? toneEl.value : 'constructive'
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data.success && data.drafts) {
+            let filled = 0;
+            Object.entries(data.drafts).forEach(([sid, text]) => {
+                const input = document.getElementById('rem_input_' + sid);
+                if (input && text) {
+                    input.value = text;
+                    filled++;
+                }
+            });
+            if (statusEl) {
+                statusEl.textContent = `Drafted ${filled} remark(s) via ${data.model || 'gemini-3.5-flash-lite'} — review & save!`;
+                statusEl.className = 'text-[11px] font-semibold text-emerald-700';
+            }
+        } else if (statusEl) {
+            statusEl.textContent = data.message || 'Unable to draft remarks.';
+            statusEl.className = 'text-[11px] font-semibold text-rose-600';
+        }
+    } catch (e) {
+        if (statusEl) {
+            statusEl.textContent = 'Network error while drafting remarks.';
+            statusEl.className = 'text-[11px] font-semibold text-rose-600';
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
 }
 </script>
 @endsection

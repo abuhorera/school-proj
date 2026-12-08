@@ -821,12 +821,19 @@
                                 </div>
                             </div>
 
-                            <!-- Parent Login Email -->
-                            <div class="form-group space-y-1.5 mt-5">
-                                <label class="block font-bold text-slate-700 text-xs">Parent Account Login Email</label>
-                                <input type="email" name="parent_email" id="parent_email" value="{{ old('parent_email') }}" placeholder="parent@gmail.com" data-live-check="parent_email" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:bg-white focus:outline-blue-500">
-                                <div class="pw-live-feedback"></div>
-                                <span class="text-[11px] text-slate-400">Used for parent portal login and automatic fees invoice broadcast</span>
+                            <!-- Parent Login Email & Password -->
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+                                <div class="form-group space-y-1.5">
+                                    <label class="block font-bold text-slate-700 text-xs">Parent Account Login Email</label>
+                                    <input type="email" name="parent_email" id="parent_email" value="{{ old('parent_email') }}" placeholder="parent@gmail.com" data-live-check="parent_email" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:bg-white focus:outline-blue-500">
+                                    <div class="pw-live-feedback"></div>
+                                    <span class="text-[11px] text-slate-400">Used for parent portal login and automatic fees invoice broadcast</span>
+                                </div>
+                                <div class="form-group space-y-1.5">
+                                    <label class="block font-bold text-slate-700 text-xs">Parent Initial Password <span class="text-slate-400 font-normal">(Optional)</span></label>
+                                    <input type="text" name="parent_password" id="parent_password" value="{{ old('parent_password') }}" minlength="6" placeholder="Leave blank to use Father Phone as temp password" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:bg-white focus:outline-blue-500">
+                                    <span class="text-[11px] text-slate-400">Only used if creating a new Parent Portal account</span>
+                                </div>
                             </div>
 
                             <!-- Other Guardian (collapsible) -->

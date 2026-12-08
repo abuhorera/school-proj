@@ -1,0 +1,22 @@
+<svg width="96" height="96" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="tileFill" x1="12" y1="8" x2="84" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#ECFDF5"/>
+    </linearGradient>
+    <linearGradient id="arrowGrad" x1="24" y1="24" x2="72" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="4" y="4" width="88" height="88" rx="22" fill="url(#tileFill)" stroke="#D1FAE5" stroke-width="2"/>
+
+  <!-- Top curved sync arrow -->
+  <path d="M67 39C62.8 29.8 53.3 24 42.8 25.1C33.6 26.1 26.2 32.6 24.3 41.3" stroke="url(#arrowGrad)" stroke-width="7.5" stroke-linecap="round"/>
+  <path d="M69 27.5L70.2 42.5L55.5 39.8L69 27.5Z" fill="#059669"/>
+
+  <!-- Bottom curved sync arrow -->
+  <path d="M29 57C33.2 66.2 42.7 72 53.2 70.9C62.4 69.9 69.8 63.4 71.7 54.7" stroke="url(#arrowGrad)" stroke-width="7.5" stroke-linecap="round"/>
+  <path d="M27 68.5L25.8 53.5L40.5 56.2L27 68.5Z" fill="#059669"/>
+</svg>

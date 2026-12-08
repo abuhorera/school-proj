@@ -6,53 +6,39 @@
 <div class="space-y-6">
 
     <!-- Faculty Greeting Banner -->
-    <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-5 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-            <div class="flex items-center space-x-2">
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-                    Faculty Portal
-                </span>
-                @if($currentSession)
-                    <span class="text-[11px] text-slate-300 font-semibold">Session {{ $currentSession->name }}</span>
-                @endif
-            </div>
-            <h1 class="text-xl md:text-2xl font-black tracking-tight mt-1">
-                Welcome, {{ $staffProfile ? $staffProfile->full_name : $user->name }}
-            </h1>
-            <p class="text-xs text-slate-300 mt-0.5">
-                @if($staffProfile)
-                    {{ $staffProfile->designation ?? 'Teacher' }} • {{ $staffProfile->department ?? 'Academics' }} • Emp ID: {{ $staffProfile->employee_id }}
-                @else
-                    {{ $user->email }} • Teacher Account
-                @endif
-            </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
+    <x-glass-banner
+        theme="indigo"
+        eyebrow="Faculty Portal"
+        :title="'Welcome, ' . ($staffProfile ? $staffProfile->full_name : $user->name)"
+        :subtitle="$staffProfile ? (($staffProfile->designation ?? 'Teacher') . ' • ' . ($staffProfile->department ?? 'Academics') . ' • Emp ID: ' . $staffProfile->employee_id) : ($user->email . ' • Teacher Account')"
+        icon="fa-solid fa-chalkboard-user"
+        :version="$currentSession ? 'Session ' . $currentSession->name : null"
+    >
+        <x-slot:actions>
             @canmodule('exams', 'view')
-            <a href="{{ route('exams.marks.entry') }}" class="inline-flex items-center space-x-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-xs transition">
+            <a href="{{ route('exams.marks.entry') }}" class="inline-flex items-center space-x-1.5 text-xs font-bold px-4 py-2 rounded-full hover:brightness-110 transition whitespace-nowrap" style="background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); color: #ffffff; box-shadow: 0 6px 16px -4px rgba(124, 58, 237, 0.45);">
                 <i class="fa-solid fa-pen-to-square"></i>
                 <span>Enter Subject Marks</span>
             </a>
-            <a href="{{ route('exams.tabulation') }}" class="inline-flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-xs transition">
+            <a href="{{ route('exams.tabulation') }}" class="inline-flex items-center space-x-1.5 bg-white/95 hover:bg-white border border-indigo-200 text-indigo-700 text-xs font-bold px-3.5 py-2 rounded-full shadow-xs transition">
                 <i class="fa-solid fa-table"></i>
                 <span>Tabulation Sheet</span>
             </a>
             @endcanmodule
             @moduleAction('daily_reports', 'view')
-            <a href="{{ route('daily-reports.edit') }}" class="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-xs transition">
+            <a href="{{ route('daily-reports.edit') }}" class="inline-flex items-center space-x-1.5 text-xs font-bold px-4 py-2 rounded-full hover:brightness-110 transition whitespace-nowrap" style="background: linear-gradient(135deg, #059669 0%, #0d9488 100%); color: #ffffff; box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.45);">
                 <i class="fa-solid fa-book-open"></i>
                 <span>Fill Daily Report</span>
             </a>
             @endmoduleAction
             @canmodule('academics', 'view')
-            <a href="{{ route('attendance.index') }}" class="inline-flex items-center space-x-1.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3.5 py-2 rounded-xl border border-white/15 transition">
-                <i class="fa-solid fa-clipboard-check"></i>
+            <a href="{{ route('attendance.index') }}" class="inline-flex items-center space-x-1.5 bg-white/95 hover:bg-white border border-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-full shadow-xs transition">
+                <i class="fa-solid fa-clipboard-check text-indigo-600"></i>
                 <span>Mark Attendance</span>
             </a>
             @endcanmodule
-        </div>
-    </div>
+        </x-slot:actions>
+    </x-glass-banner>
 
     @if(!$staffProfile)
     <div class="p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-start space-x-3 text-xs text-amber-900">

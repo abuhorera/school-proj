@@ -3,22 +3,29 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Models\School;
-use App\Models\Staff;
+use App\Models\ClassSubject;
 use App\Models\Department;
 use App\Models\Designation;
 use App\Models\LeaveType;
-use App\Models\StaffLeave;
-use App\Models\SalaryTemplate;
-use App\Models\StaffSalary;
 use App\Models\Payroll;
-use App\Models\StaffPayslip;
+use App\Models\PermissionPreset;
+use App\Models\School;
+use App\Models\SchoolClass;
+use App\Models\Section;
+use App\Models\Staff;
 use App\Models\StaffAttendance;
+use App\Models\StaffLeave;
 use App\Models\StaffLoan;
+use App\Models\StaffPayslip;
+use App\Models\StaffSalary;
+use App\Models\SalaryTemplate;
+use App\Models\Subject;
 use App\Models\User;
+use App\Support\ModuleAccess;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class StaffController extends Controller
 {
@@ -93,6 +100,7 @@ class StaffController extends Controller
             'basic_salary' => 'nullable|numeric',
             'create_login' => 'nullable|boolean',
             'portal_password' => 'nullable|string|min:6',
+            'login_role' => 'nullable|in:TEACHER,ACCOUNTANT,CASHIER,SCHOOL_ADMIN',
         ]);
 
         $schoolId = 1;
@@ -101,20 +109,25 @@ class StaffController extends Controller
         if ($request->boolean('create_login')) {
             $emailLower = strtolower(trim($request->email));
             $existingUser = User::whereRaw('LOWER(email) = ?', [$emailLower])->first();
+            $loginRole = $request->input('login_role') ?: 'TEACHER';
 
             if (!$existingUser) {
                 $newUser = User::create([
                     'name' => trim($request->first_name . ' ' . $request->last_name),
                     'email' => $emailLower,
                     'password' => Hash::make($request->input('portal_password') ?: 'password'),
-                    'role' => 'TEACHER',
+                    'role' => $loginRole,
                     'school_id' => $schoolId,
                     'must_change_password' => true,
                     'is_active' => true,
                 ]);
                 $userId = $newUser->id;
-            } elseif ($existingUser->isTeacher() && !Staff::where('user_id', $existingUser->id)->exists()) {
+            } elseif (strtoupper((string) $existingUser->role) === strtoupper($loginRole) && !Staff::where('user_id', $existingUser->id)->exists()) {
                 $userId = $existingUser->id;
+            } else {
+                throw ValidationException::withMessages([
+                    'email' => "The email '{$emailLower}' is already linked to another user or staff account.",
+                ]);
             }
         }
 
@@ -169,17 +182,266 @@ class StaffController extends Controller
     }
 
     /**
+     * Dedicated Teachers Roster (/school/teachers)
+     */
+    public function teachers(Request $request)
+    {
+        $school = School::first();
+        $schoolId = (int) ($school?->id ?? 1);
+
+        $teacherScope = function ($q) {
+            $q->whereHas('user', fn ($uq) => $uq->where('role', 'TEACHER'))
+                ->orWhereHas('inChargeSections')
+                ->orWhereHas('classSubjects')
+                ->orWhere('designation', 'like', '%Teacher%')
+                ->orWhere('designation', 'like', '%Faculty%')
+                ->orWhere('designation', 'like', '%PRT%')
+                ->orWhere('designation', 'like', '%TGT%')
+                ->orWhere('designation', 'like', '%PGT%')
+                ->orWhere('designation', 'like', '%Lecturer%')
+                ->orWhere('department', 'like', '%Academic%')
+                ->orWhere('department', 'like', '%Teaching%');
+        };
+
+        $query = Staff::where('school_id', $schoolId)->where($teacherScope);
+
+        if ($request->filled('search')) {
+            $s = trim((string) $request->search);
+            $query->where(function ($q) use ($s) {
+                $q->where('first_name', 'like', "%{$s}%")
+                    ->orWhere('last_name', 'like', "%{$s}%")
+                    ->orWhere('employee_id', 'like', "%{$s}%")
+                    ->orWhere('email', 'like', "%{$s}%")
+                    ->orWhere('designation', 'like', "%{$s}%");
+            });
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('class_id')) {
+            $cid = (int) $request->class_id;
+            $query->where(function ($q) use ($cid) {
+                $q->whereHas('inChargeSections', fn ($sq) => $sq->where('class_id', $cid))
+                    ->orWhereHas('classSubjects', fn ($cq) => $cq->where('class_id', $cid));
+            });
+        }
+
+        $teachers = $query->with([
+            'user',
+            'salary',
+            'inChargeSections.schoolClass',
+            'classSubjects.schoolClass',
+            'classSubjects.section',
+            'classSubjects.subject',
+        ])->orderBy('employee_id')->paginate(15)->withQueryString();
+
+        $allTeachersBase = Staff::where('school_id', $schoolId)->where($teacherScope);
+        $totalTeachers = (clone $allTeachersBase)->count();
+        $activeTeachers = (clone $allTeachersBase)->where('status', 'active')->count();
+        $withLoginCount = (clone $allTeachersBase)->whereNotNull('user_id')->count();
+        $classTeachersCount = (clone $allTeachersBase)->whereHas('inChargeSections')->count();
+        $classes = SchoolClass::where('school_id', $schoolId)->orderBy('numeric_level')->get();
+
+        return view('staff.teachers', compact(
+            'school',
+            'teachers',
+            'classes',
+            'totalTeachers',
+            'activeTeachers',
+            'withLoginCount',
+            'classTeachersCount'
+        ));
+    }
+
+    /**
+     * Dedicated Add Teacher Form (/school/teachers/create)
+     */
+    public function createTeacher()
+    {
+        $school = School::first();
+        $schoolId = (int) ($school?->id ?? 1);
+
+        PermissionPreset::syncSystemPresets();
+
+        $departments = Department::where('school_id', $schoolId)->orderBy('name')->get();
+        $designations = Designation::where('school_id', $schoolId)->orderBy('name')->get();
+        $templates = SalaryTemplate::where('school_id', $schoolId)->orderBy('name')->get();
+        $classes = SchoolClass::with('sections')->where('school_id', $schoolId)->orderBy('numeric_level')->get();
+        $subjects = Subject::orderBy('name')->get();
+        $presets = PermissionPreset::orderBy('name')->get();
+
+        $nextTeacherId = 'TCH-' . str_pad(Staff::count() + 1, 3, '0', STR_PAD_LEFT);
+
+        return view('staff.teachers_create', compact(
+            'school',
+            'departments',
+            'designations',
+            'templates',
+            'classes',
+            'subjects',
+            'presets',
+            'nextTeacherId'
+        ));
+    }
+
+    /**
+     * Store Dedicated Teacher with Login, Access Preset, Class Teacher & Subject Assignments
+     */
+    public function storeTeacher(Request $request)
+    {
+        $validated = $request->validate([
+            'employee_id' => 'required|string|max:50|unique:staff,employee_id',
+            'first_name' => 'required|string|max:100',
+            'last_name' => 'nullable|string|max:100',
+            'email' => 'required|email|max:191',
+            'phone' => 'nullable|string|max:30',
+            'department' => 'required|string|max:100',
+            'designation' => 'required|string|max:100',
+            'qualification' => 'nullable|string|max:191',
+            'joining_date' => 'nullable|date',
+            'basic_salary' => 'nullable|numeric|min:0',
+            'salary_template_id' => 'nullable|integer|exists:salary_templates,id',
+            'create_login' => 'nullable|boolean',
+            'portal_password' => 'nullable|string|min:6|max:100',
+            'must_change_password' => 'nullable|boolean',
+            'permission_preset_id' => 'nullable|integer|exists:permission_presets,id',
+            'in_charge_section_id' => 'nullable|integer|exists:sections,id',
+            'subject_assignments' => 'nullable|array',
+            'subject_assignments.*.class_id' => 'nullable|integer|exists:classes,id',
+            'subject_assignments.*.section_id' => 'nullable|integer|exists:sections,id',
+            'subject_assignments.*.subject_id' => 'nullable|integer|exists:subjects,id',
+        ]);
+
+        $school = School::first();
+        $schoolId = (int) ($school?->id ?? 1);
+        $emailLower = strtolower(trim($validated['email']));
+
+        if ($request->boolean('create_login')) {
+            $existingUser = User::whereRaw('LOWER(email) = ?', [$emailLower])->first();
+            if ($existingUser) {
+                if (!$existingUser->isTeacher() || Staff::where('user_id', $existingUser->id)->exists()) {
+                    throw ValidationException::withMessages([
+                        'email' => "The email '{$emailLower}' is already linked to another user or staff account.",
+                    ]);
+                }
+            }
+        }
+
+        $staff = DB::transaction(function () use ($request, $validated, $schoolId, $emailLower) {
+            $userId = null;
+            $createdUser = null;
+
+            if ($request->boolean('create_login')) {
+                $existingUser = User::whereRaw('LOWER(email) = ?', [$emailLower])->first();
+                if ($existingUser) {
+                    $userId = $existingUser->id;
+                    $createdUser = $existingUser;
+                } else {
+                    $createdUser = User::create([
+                        'name' => trim($validated['first_name'] . ' ' . ($validated['last_name'] ?? '')),
+                        'email' => $emailLower,
+                        'password' => Hash::make($validated['portal_password'] ?? 'password'),
+                        'role' => 'TEACHER',
+                        'school_id' => $schoolId,
+                        'must_change_password' => $request->boolean('must_change_password', true),
+                        'is_active' => true,
+                    ]);
+                    $userId = $createdUser->id;
+                }
+
+                if ($createdUser && !empty($validated['permission_preset_id'])) {
+                    $preset = PermissionPreset::find($validated['permission_preset_id']);
+                    if ($preset) {
+                        ModuleAccess::saveUserMatrix($createdUser, $preset->matrix(), $request->user()?->id);
+                    }
+                }
+            }
+
+            $staff = Staff::create([
+                'school_id' => $schoolId,
+                'user_id' => $userId,
+                'employee_id' => trim($validated['employee_id']),
+                'first_name' => trim($validated['first_name']),
+                'last_name' => ($validated['last_name'] ?? null) ?: null,
+                'email' => $emailLower,
+                'phone' => ($validated['phone'] ?? null) ?: null,
+                'designation' => $validated['designation'],
+                'department' => $validated['department'],
+                'qualification' => ($validated['qualification'] ?? null) ?: null,
+                'joining_date' => $validated['joining_date'] ?? Carbon::now()->toDateString(),
+                'basic_salary' => $request->filled('basic_salary') ? (float) $validated['basic_salary'] : 0,
+                'status' => 'active',
+            ]);
+
+            if ($request->filled('basic_salary')) {
+                $basic = (float) $validated['basic_salary'];
+                StaffSalary::create([
+                    'school_id' => $schoolId,
+                    'staff_id' => $staff->id,
+                    'salary_template_id' => $validated['salary_template_id'] ?? null,
+                    'basic_salary' => $basic,
+                    'total_allowances' => 0,
+                    'total_deductions' => 0,
+                    'net_salary' => $basic,
+                    'payment_method' => 'Bank Transfer',
+                ]);
+            }
+
+            if (!empty($validated['in_charge_section_id'])) {
+                Section::forSchool($schoolId)
+                    ->where('id', (int) $validated['in_charge_section_id'])
+                    ->update(['in_charge_teacher_id' => $staff->id]);
+            }
+
+            foreach ((array) ($validated['subject_assignments'] ?? []) as $row) {
+                $cid = (int) ($row['class_id'] ?? 0);
+                $subId = (int) ($row['subject_id'] ?? 0);
+                $sid = !empty($row['section_id']) ? (int) $row['section_id'] : null;
+
+                if ($cid > 0 && $subId > 0) {
+                    ClassSubject::updateOrCreate(
+                        [
+                            'class_id' => $cid,
+                            'section_id' => $sid,
+                            'subject_id' => $subId,
+                        ],
+                        [
+                            'school_id' => $schoolId,
+                            'teacher_id' => $staff->id,
+                        ]
+                    );
+                }
+            }
+
+            return $staff;
+        });
+
+        return redirect()->route('staff.teachers')
+            ->with('success', "Teacher '{$staff->full_name}' (ID: {$staff->employee_id}) added successfully!");
+    }
+
+    /**
      * Edit Existing Staff & Link / Create Portal Login
      */
     public function edit($id)
     {
         $schoolId = 1;
         $school = School::find($schoolId) ?? School::first();
-        $member = Staff::with('user')->findOrFail($id);
+        $member = Staff::with([
+            'user',
+            'inChargeSections.schoolClass',
+            'classSubjects.schoolClass',
+            'classSubjects.section',
+            'classSubjects.subject',
+        ])->findOrFail($id);
         $departments = Department::where('school_id', $schoolId)->orderBy('name')->get();
         $designations = Designation::where('school_id', $schoolId)->orderBy('name')->get();
+        $classes = SchoolClass::with('sections')->where('school_id', $schoolId)->orderBy('numeric_level')->get();
+        $subjects = Subject::orderBy('name')->get();
 
-        return view('staff.edit', compact('school', 'member', 'departments', 'designations'));
+        return view('staff.edit', compact('school', 'member', 'departments', 'designations', 'classes', 'subjects'));
     }
 
     public function update(Request $request, $id)
@@ -198,16 +460,23 @@ class StaffController extends Controller
             'status' => 'required|in:active,inactive',
             'create_login' => 'nullable|boolean',
             'portal_password' => 'nullable|string|min:6',
+            'account_active' => 'nullable|boolean',
+            'in_charge_section_id' => 'nullable|integer|exists:sections,id',
+            'add_class_id' => 'nullable|integer|exists:classes,id',
+            'add_section_id' => 'nullable|integer|exists:sections,id',
+            'add_subject_id' => 'nullable|integer|exists:subjects,id',
+            'remove_class_subject_id' => 'nullable|integer|exists:class_subjects,id',
         ]);
 
         $userId = $member->user_id;
         $emailLower = strtolower(trim($validated['email']));
+        $fullName = trim($validated['first_name'] . ' ' . ($validated['last_name'] ?? ''));
 
         if ($request->boolean('create_login') && !$userId) {
             $existingUser = User::whereRaw('LOWER(email) = ?', [$emailLower])->first();
             if (!$existingUser) {
                 $newUser = User::create([
-                    'name' => trim($validated['first_name'] . ' ' . ($validated['last_name'] ?? '')),
+                    'name' => $fullName,
                     'email' => $emailLower,
                     'password' => Hash::make($request->input('portal_password') ?: 'password'),
                     'role' => 'TEACHER',
@@ -218,14 +487,36 @@ class StaffController extends Controller
                 $userId = $newUser->id;
             } elseif ($existingUser->isTeacher() && !Staff::where('user_id', $existingUser->id)->where('id', '!=', $member->id)->exists()) {
                 $userId = $existingUser->id;
-            }
-        } elseif ($userId && $request->filled('portal_password')) {
-            $linkedUser = User::find($userId);
-            if ($linkedUser && $linkedUser->isTeacher()) {
-                $linkedUser->update([
-                    'password' => Hash::make($request->input('portal_password')),
-                    'name' => trim($validated['first_name'] . ' ' . ($validated['last_name'] ?? '')),
+            } else {
+                throw ValidationException::withMessages([
+                    'email' => "The email '{$emailLower}' is already linked to another user account.",
                 ]);
+            }
+        } elseif ($userId) {
+            $linkedUser = User::find($userId);
+            if ($linkedUser) {
+                if (strtolower((string) $linkedUser->email) !== $emailLower) {
+                    $conflict = User::whereRaw('LOWER(email) = ?', [$emailLower])
+                        ->where('id', '!=', $linkedUser->id)
+                        ->exists();
+                    if ($conflict) {
+                        throw ValidationException::withMessages([
+                            'email' => "The email '{$emailLower}' is already used by another user account.",
+                        ]);
+                    }
+                }
+
+                $userUpdates = [
+                    'email' => $emailLower,
+                    'name' => $fullName,
+                ];
+                if ($request->filled('portal_password') && $linkedUser->isTeacher()) {
+                    $userUpdates['password'] = Hash::make($request->input('portal_password'));
+                }
+                if ($request->boolean('manage_account')) {
+                    $userUpdates['is_active'] = $request->boolean('account_active');
+                }
+                $linkedUser->update($userUpdates);
             }
         }
 
@@ -241,6 +532,42 @@ class StaffController extends Controller
             'qualification' => ($validated['qualification'] ?? null) ?: null,
             'status' => $validated['status'],
         ]);
+
+        if ($request->boolean('manage_assignments')) {
+            $schoolId = (int) ($member->school_id ?? 1);
+            $newSecId = !empty($validated['in_charge_section_id']) ? (int) $validated['in_charge_section_id'] : null;
+
+            Section::forSchool($schoolId)
+                ->where('in_charge_teacher_id', $member->id)
+                ->when($newSecId, fn ($q) => $q->where('id', '!=', $newSecId))
+                ->update(['in_charge_teacher_id' => null]);
+
+            if ($newSecId) {
+                Section::forSchool($schoolId)
+                    ->where('id', $newSecId)
+                    ->update(['in_charge_teacher_id' => $member->id]);
+            }
+
+            if (!empty($validated['remove_class_subject_id'])) {
+                ClassSubject::where('id', (int) $validated['remove_class_subject_id'])
+                    ->where('teacher_id', $member->id)
+                    ->update(['teacher_id' => null]);
+            }
+
+            if (!empty($validated['add_class_id']) && !empty($validated['add_subject_id'])) {
+                ClassSubject::updateOrCreate(
+                    [
+                        'class_id' => (int) $validated['add_class_id'],
+                        'section_id' => !empty($validated['add_section_id']) ? (int) $validated['add_section_id'] : null,
+                        'subject_id' => (int) $validated['add_subject_id'],
+                    ],
+                    [
+                        'school_id' => $schoolId,
+                        'teacher_id' => $member->id,
+                    ]
+                );
+            }
+        }
 
         return redirect()->route('staff.index')->with('success', "Staff member '{$member->full_name}' updated successfully.");
     }

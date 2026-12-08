@@ -19,8 +19,11 @@
         <div class="copy bg-white border-2 border-dashed border-slate-400 rounded-lg p-4 text-xs space-y-2">
             <div class="flex items-start justify-between border-b border-slate-300 pb-2">
                 <div>
-                    <div class="font-black text-sm text-slate-900">{{ $school->name }}</div>
+                    <div class="font-black text-sm text-slate-900">{{ $school?->name ?? config('app.name') }}</div>
                     <div class="text-slate-500">Fee deposit challan · pay to <strong>{{ $challan->bank_name }}</strong>, A/C <strong class="font-mono">{{ $challan->account_no }}</strong></div>
+                    @if($challan->status !== \App\Models\FeeChallan::GENERATED)
+                        <span class="inline-block mt-1 px-2 py-0.5 rounded font-black text-[10px] uppercase {{ $challan->status === \App\Models\FeeChallan::PAID ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800' }}">{{ strtoupper($challan->status) }}</span>
+                    @endif
                 </div>
                 <div class="text-right">
                     <div class="font-bold uppercase text-[10px] text-indigo-700">{{ $copy }}</div>

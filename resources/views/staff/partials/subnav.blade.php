@@ -5,6 +5,11 @@
             <i class="fa-solid fa-users text-[11px]"></i>
             <span>Staff Directory</span>
         </a>
+        <a href="{{ route('staff.teachers') }}" 
+           class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 {{ request()->routeIs('staff.teachers*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50' }}">
+            <i class="fa-solid fa-chalkboard-user text-[11px]"></i>
+            <span>Teachers</span>
+        </a>
         <a href="{{ route('staff.attendance') }}" 
            class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 {{ request()->routeIs('staff.attendance*') ? 'bg-pink-600 text-white shadow-xs' : 'text-slate-600 hover:text-pink-600 hover:bg-slate-50' }}">
             <i class="fa-solid fa-calendar-check text-[11px]"></i>
@@ -56,7 +61,11 @@
             <span>ID Cards</span>
         </a>
     </div>
-    <div>
+    <div class="flex items-center space-x-2">
+        <a href="{{ route('staff.teachers.create') }}" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1 shadow-2xs">
+            <i class="fa-solid fa-chalkboard-user text-[10px]"></i>
+            <span>Add Teacher</span>
+        </a>
         <a href="{{ route('staff.create') }}" class="px-3.5 py-1.5 bg-pink-600 hover:bg-pink-700 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1 shadow-2xs">
             <i class="fa-solid fa-plus text-[10px]"></i>
             <span>Add Staff</span>

@@ -73,8 +73,8 @@ class CanteenWallet extends Model
             if ($stu) {
                 $cName = $stu->class->name ?? '';
                 $sName = $stu->section->name ?? '';
-                $adm = $stu->admission_number ?? '';
-                return "Class {$cName} ({$sName}) &middot; {$adm}";
+                $adm = $stu->admission_no ?? $stu->admission_number ?? '';
+                return trim("Class {$cName}" . ($sName ? " ({$sName})" : '') . ($adm ? " · {$adm}" : ''));
             }
             return 'Student';
         }

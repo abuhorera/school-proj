@@ -2,158 +2,188 @@
 
 @section('title', 'Online Courses & LMS Guide')
 
-@push('styles')
-<link rel="stylesheet" href="{{ asset('css/courses.css') }}">
-@endpush
-
 @section('content')
-<div class="content-wrapper">
-    <div class="content">
-        <div class="container-fluid pt-3">
-            @include('courses._header', ['activeTab' => 'guide'])
+<link rel="stylesheet" href="{{ asset('css/courses.css') }}">
 
-            <div class="co-guide">
-                <!-- 1. Build a course -->
-                <div class="co-box">
-                    <h5 class="mt-0 font-weight-bold text-dark">
-                        <i class="fas fa-hammer text-primary mr-1"></i> 1 · Build a course
-                    </h5>
-                    <div class="step">
-                        <span class="n">1</span>
-                        <div><b>Create it</b> from <i>Courses &rarr; New course</i>. It starts as a draft that nobody sees.</div>
+<div class="px-4 py-3 space-y-6">
+    @include('courses._header', [
+        'title' => 'Online Courses & LMS Guide',
+        'subtitle' => 'Step-by-step operational manual for authoring courses, honest progress tracking, quizzes, and certificates.',
+        'activeTab' => 'guide'
+    ])
+
+    <!-- Hero Glass Banner -->
+    <x-glass-banner
+        theme="indigo"
+        eyebrow="Campus LMS &amp; Authoring Manual"
+        title="Build Courses, Track Real Engagement &amp; Award Verified Certificates"
+        subtitle="Complete operational SOP for school admins, instructors, office cashiers, and learners."
+        version="SOP">
+        <x-slot:iconSvg>
+            <svg class="w-8 h-8 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+            </svg>
+        </x-slot:iconSvg>
+        <x-slot:meta>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                <i class="fa-solid fa-graduation-cap text-[10px] text-amber-600"></i> Self-Paced + Honest Tracking
+            </span>
+        </x-slot:meta>
+        <x-slot:actions>
+            <a href="{{ route('courses.index') }}"
+               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-indigo-50 text-indigo-700 font-bold text-xs border border-indigo-200/90 shadow-2xs transition whitespace-nowrap">
+                <i class="fa-solid fa-graduation-cap text-[11px] text-indigo-600"></i> Courses Directory
+            </a>
+            <a href="{{ route('courses.learn') }}"
+               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-white text-xs font-bold transition whitespace-nowrap hover:brightness-110"
+               style="background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%); box-shadow: 0 6px 16px -4px rgba(234, 88, 12, 0.4);">
+                <i class="fa-solid fa-play text-[11px]"></i> Open My Learning
+            </a>
+        </x-slot:actions>
+    </x-glass-banner>
+
+    <!-- 12-Col Guide Content Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 8 Cols: Detailed SOP Cards -->
+        <div class="lg:col-span-8 space-y-5">
+            <!-- 1. Build a Course -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-6 space-y-4">
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xs"><i class="fa-solid fa-hammer"></i></span>
+                        <span>1. Build &amp; Publish a Course</span>
+                    </h2>
+                    <a href="{{ route('courses.index') }}" class="text-xs font-bold text-indigo-600 hover:underline">Courses Studio &rarr;</a>
+                </div>
+                <div class="space-y-3 text-xs text-slate-600">
+                    <div class="flex items-start gap-3">
+                        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">1</span>
+                        <div><strong class="text-slate-800">Create a Draft:</strong> Go to <em>Courses &rarr; New Course</em>. Courses begin as private drafts until you publish.</div>
                     </div>
-                    <div class="step">
-                        <span class="n">2</span>
-                        <div><b>Add sections</b> (chapters) and <b>lessons</b>: a video (a YouTube or Vimeo link, or an upload up to 50 MB), notes written on the page, a PDF, or audio. Attach worksheets or slides to any lesson.</div>
+                    <div class="flex items-start gap-3">
+                        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">2</span>
+                        <div><strong class="text-slate-800">Add Sections &amp; Lessons:</strong> Add YouTube/Vimeo/MP4 videos, rich-text notes, PDFs, audio, interactive quizzes, or assignments.</div>
                     </div>
-                    <div class="step">
-                        <span class="n">3</span>
-                        <div><b>Drag</b> lessons to reorder them or move them between sections. Mark extra reading as <i>optional</i> — only <b>required</b> lessons count in a learner's %.</div>
+                    <div class="flex items-start gap-3">
+                        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">3</span>
+                        <div><strong class="text-slate-800">Configure Drip &amp; Audience:</strong> Open chapters immediately, N days after enrolment, or on a calendar date; scope visibility to specific classes, staff, or whole school.</div>
                     </div>
-                    <div class="step">
-                        <span class="n">4</span>
-                        <div><b>Choose the audience</b> (Audience &amp; settings tab): selected classes / sections, staff only, or the whole school. A Class 7 student never sees a Class 8 course.</div>
-                    </div>
-                    <div class="step">
-                        <span class="n">5</span>
-                        <div><b>Preview as learner</b>, then <b>Publish</b>. If something is missing (an empty section, a video with no link), the page tells you what.</div>
+                    <div class="flex items-start gap-3">
+                        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">4</span>
+                        <div><strong class="text-slate-800">Preview &amp; Publish:</strong> Use <em>Preview</em> to verify learner playback before publishing live.</div>
                     </div>
                 </div>
+            </div>
 
-                <!-- 1b. Tests, assignments and rules -->
-                <div class="co-box">
-                    <h5 class="mt-0 font-weight-bold text-dark">
-                        <i class="fas fa-tasks text-info mr-1"></i> 1b · Tests, assignments and rules
-                    </h5>
-                    <ul class="mb-2">
-                        <li><b>Quiz lessons</b> use questions from your Online Exam question bank — every question type works. Pick them, auto-fill a few by subject and difficulty, quick-add a multiple-choice question, or let each attempt draw at random.</li>
-                        <li>Set a <b>pass mark</b>, a <b>time limit</b> (the server keeps the clock — closing the page doesn't stop it), the number of <b>attempts</b>, and when learners may <b>see the answers</b>.</li>
-                        <li>A <b>gate</b> quiz keeps the rest of the course locked until it is passed. A course can have one <b>final exam</b>: it opens once everything else is done, and passing it is needed to complete the course. Or switch the whole course to <b>in order</b>.</li>
-                        <li><b>Assignments</b>: instructions, typed answers and/or files, marks with feedback, a pass mark and hand-ins again if needed. Paragraph answers and hand-ins wait in the <b>Marking Queue</b>.</li>
-                        <li><b>Embedded activities</b> from Google Slides / Forms, H5P, Desmos, GeoGebra, PhET, Canva and similar sites.</li>
-                        <li>Students never get a question that is on an online exam they have not sat yet, so a course quiz can't leak next week's paper.</li>
-                    </ul>
-                    <p class="co-hint mb-0">The course is complete when the required lessons are done (100% by default — change it in Audience &amp; settings), the final exam and gate quizzes are passed and required assignments are done. Learner Reports &rarr; <b>Assessment Analytics</b> shows scores, pass rates and which questions were hardest.</p>
+            <!-- 2. Tests & Assignments -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-6 space-y-3">
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xs"><i class="fa-solid fa-list-check"></i></span>
+                        <span>2. Quizzes, Assignments &amp; Marking Queue</span>
+                    </h2>
+                    <a href="{{ route('courses.marking') }}" class="text-xs font-bold text-indigo-600 hover:underline">Marking Queue &rarr;</a>
                 </div>
+                <ul class="space-y-2 text-xs text-slate-600 list-disc pl-5 leading-relaxed">
+                    <li><strong class="text-slate-800">Objective Quizzes:</strong> Graded automatically on submission with configurable pass thresholds.</li>
+                    <li><strong class="text-slate-800">Assignments &amp; Projects:</strong> Typed submissions arrive directly in the <strong>Marking Queue</strong> where instructors award marks and written feedback.</li>
+                    <li><strong class="text-slate-800">Linear Progression:</strong> Optionally enforce sequential unlocks so learners finish prerequisite lessons and pass gate quizzes first.</li>
+                </ul>
+            </div>
 
-                <!-- 2. Get learners in -->
-                <div class="co-box">
-                    <h5 class="mt-0 font-weight-bold text-dark">
-                        <i class="fas fa-user-plus text-success mr-1"></i> 2 · Get learners in
-                    </h5>
-                    <p class="mb-2">Learners are your <b>students</b> (through the parent portal and app, as the child) and your <b>staff</b> (My Learning in this panel).</p>
-                    <ul class="mb-2">
-                        <li><b>They join themselves</b> from the catalogue, if the course is meant for them (can be switched off in Settings).</li>
-                        <li><b>You enrol them</b> from the course's <i>Learners</i> tab: whole classes, sections, every student, or staff.</li>
-                        <li><b>Required, with a due date</b>: "All teachers: Child Safety by 30 Nov". Late joiners can get "within 30 days of joining" instead.</li>
-                        <li><b>Students who join a class later</b> are enrolled every night automatically, until you switch that off on the rule.</li>
-                    </ul>
-                    <p class="co-hint mb-0">Teaching outsiders? Admit them as students in a class such as "Public Courses" and choose that class as the audience. They use plan seats and appear in student reports like any student.</p>
+            <!-- 3. Enrolments & Honest Progress -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-6 space-y-3">
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs"><i class="fa-solid fa-stopwatch"></i></span>
+                        <span>3. Enrolments &amp; Honest Progress Tracking</span>
+                    </h2>
+                    <a href="{{ route('courses.reports') }}" class="text-xs font-bold text-indigo-600 hover:underline">Learner Reports &rarr;</a>
                 </div>
+                <ul class="space-y-2 text-xs text-slate-600 list-disc pl-5 leading-relaxed">
+                    <li><strong class="text-slate-800">Verified Watch Time:</strong> Videos count completion once learners actually watch the configured % (90% by default) — fast-forwarding is ignored.</li>
+                    <li><strong class="text-slate-800">Whole-Class Enrolment:</strong> Assign required courses with target due dates directly from the <em>Learners</em> tab, or sell paid courses at the office desk.</li>
+                    <li><strong class="text-slate-800">Real-Time Analytics:</strong> Track overdue, at-risk, and behind learners in <em>Learner Reports</em> with one-click CSV export.</li>
+                </ul>
+            </div>
 
-                <!-- 3. What is tracked -->
-                <div class="co-box">
-                    <h5 class="mt-0 font-weight-bold text-dark">
-                        <i class="fas fa-stopwatch text-warning mr-1"></i> 3 · What is tracked — honestly
-                    </h5>
-                    <ul class="mb-2">
-                        <li><b>Time</b> counts only while the learner is really there: the page is visible and they did something in the last 2 minutes, or the video is playing. A tab left open overnight adds nothing.</li>
-                        <li><b>Videos</b> complete when the learner has <i>played</i> enough of them (90% by default). Skipping ahead plays nothing, and re-watching the first minute ten times still counts once.</li>
-                        <li><b>Notes and PDFs</b> need a minimum time on the page before <i>Mark complete</i> works.</li>
-                        <li><b>One place at a time</b>: opening the course in a second tab or on a phone asks "Continue learning here?" — two tabs never double the time.</li>
-                        <li>Learning days use the school's own clock, so a session at 11:30 pm counts for that day.</li>
-                    </ul>
-                    <p class="co-hint mb-0">Be honest with families: nothing stops someone filming a screen. The name watermark on videos and private, short-lived file links make sharing harder, not impossible.</p>
+            <!-- 4. Certificates & Office Orders -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-6 space-y-3">
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-xs"><i class="fa-solid fa-award"></i></span>
+                        <span>4. Certificates &amp; Cashier Accounting</span>
+                    </h2>
+                    <a href="{{ route('courses.certificates') }}" class="text-xs font-bold text-indigo-600 hover:underline">Certificates &rarr;</a>
                 </div>
+                <ul class="space-y-2 text-xs text-slate-600 list-disc pl-5 leading-relaxed">
+                    <li><strong class="text-slate-800">Official Certificates:</strong> Approve, re-issue, revoke, or print A4 landscape certificates for completed learners.</li>
+                    <li><strong class="text-slate-800">Paid Course Cashier:</strong> Accept Cash, UPI, Cheque, or NEFT under <em>Orders</em>, apply promo coupons, issue refunds (auto-revoking access), and post receipts to School Accounts GL.</li>
+                </ul>
+            </div>
+        </div>
 
-                <!-- 4. Follow progress -->
-                <div class="co-box">
-                    <h5 class="mt-0 font-weight-bold text-dark">
-                        <i class="fas fa-chart-line text-indigo mr-1"></i> 4 · Follow progress
-                    </h5>
-                    <p class="mb-2">Every learner has exactly <b>one status</b>:</p>
-                    <div class="d-flex flex-wrap mb-2" style="gap:6px">
-                        <span class="co-pill is-green"><i class="fas fa-check-circle"></i> Completed</span>
-                        <span class="co-pill is-gray"><i class="fas fa-hourglass-end"></i> Expired</span>
-                        <span class="co-pill is-red"><i class="fas fa-exclamation-circle"></i> Overdue</span>
-                        <span class="co-pill is-red"><i class="fas fa-exclamation-triangle"></i> At risk</span>
-                        <span class="co-pill is-amber"><i class="fas fa-moon"></i> Inactive</span>
-                        <span class="co-pill is-amber"><i class="fas fa-running"></i> Behind</span>
-                        <span class="co-pill is-blue"><i class="fas fa-thumbs-up"></i> On track</span>
-                        <span class="co-pill is-gray"><i class="fas fa-circle"></i> Not started</span>
+        <!-- Right 4 Cols: Learner Statuses, Roles & Quick Links -->
+        <div class="lg:col-span-4 space-y-5">
+            <!-- Status Legend -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5 space-y-3">
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-800">Learner Status Legend</h2>
+                <div class="flex flex-wrap gap-2 text-[11px] font-bold">
+                    <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa-solid fa-circle-check mr-1"></i> Completed</span>
+                    <span class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200"><i class="fa-solid fa-thumbs-up mr-1"></i> On Track</span>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200"><i class="fa-solid fa-person-running mr-1"></i> Behind</span>
+                    <span class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200"><i class="fa-solid fa-triangle-exclamation mr-1"></i> At Risk</span>
+                    <span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-300"><i class="fa-solid fa-circle-exclamation mr-1"></i> Overdue</span>
+                    <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200"><i class="fa-solid fa-circle mr-1"></i> Not Started</span>
+                </div>
+            </div>
+
+            <!-- Role Matrix -->
+            <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-md space-y-3">
+                <div class="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-2">
+                    <i class="fa-solid fa-shield-halved"></i> Roles &amp; Permissions
+                </div>
+                <div class="space-y-2.5 text-xs">
+                    <div class="pb-2 border-b border-slate-800 flex justify-between gap-2">
+                        <span class="text-slate-400">School Admin</span>
+                        <span class="font-bold text-right">Full Studio &amp; Accounts</span>
                     </div>
-                    <ul class="mb-0">
-                        <li><b>Learner Reports &rarr; Learner Register</b>: one row per learner and course — progress, time, last active, current lesson, due date, status. Tick learners to set a due date, pause, unenrol or mark complete (with a reason).</li>
-                        <li><b>Progress Matrix</b>: one course, every learner against every lesson.</li>
-                        <li>Click a learner for the <b>learner card</b>: each lesson, watch %, first and last opened, and a timeline of what happened.</li>
-                        <li>Parents see the same numbers for their child in the parent portal, so nobody argues about "62 %".</li>
-                        <li>Excel and PDF for every view; save the filters you use often.</li>
-                    </ul>
+                    <div class="pb-2 border-b border-slate-800 flex justify-between gap-2">
+                        <span class="text-slate-400">Instructor</span>
+                        <span class="font-bold text-right">Build &amp; Mark Hand-ins</span>
+                    </div>
+                    <div class="pb-2 border-b border-slate-800 flex justify-between gap-2">
+                        <span class="text-slate-400">Cashier / Office</span>
+                        <span class="font-bold text-right">Orders &amp; Refunds</span>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-slate-400">Student / Staff</span>
+                        <span class="font-bold text-right">My Learning Portal</span>
+                    </div>
                 </div>
+            </div>
 
-                <!-- 5. Certificates -->
-                <div class="co-box">
-                    <h5 class="mt-0 font-weight-bold text-dark">
-                        <i class="fas fa-certificate text-danger mr-1"></i> 5 · Certificates
-                    </h5>
-                    <ul class="mb-2">
-                        <li>When a learner completes a course they get a <b>certificate</b> with a number and a <b>QR code</b>. Anyone who scans it sees a page that says whether it is genuine — or <i>Revoked</i>.</li>
-                        <li>Design it under <b>Course Certificates &rarr; Designs</b> in the same <b>Canvas Designer</b> as your other certificates, or start from Classic, Modern or Kids. Place the learner's name, course, date, score, hours, signatures and the QR from <i>Fields</i>.</li>
-                        <li>On each course (Audience &amp; settings tab): switch certificates on or off, pick the design, give a <b>Distinction</b> certificate above a score, or <b>hold certificates for approval</b>.</li>
-                        <li>Name spelt wrong? <b>Re-issue</b> it — same number, fresh name. Issued in error? <b>Revoke</b> it with a reason. Download many at once as a ZIP.</li>
-                        <li>Learners download theirs from the course page (and can add it to LinkedIn); parents can too.</li>
-                    </ul>
-                    <p class="co-hint mb-0">A <b>live session</b> lesson points at a Live Class: joining it counts as done; otherwise learners press <i>Mark complete</i> once it has started.</p>
-                </div>
-
-                <!-- 6. Dashboard and reports -->
-                <div class="co-box">
-                    <h5 class="mt-0 font-weight-bold text-dark">
-                        <i class="fas fa-tachometer-alt text-primary mr-1"></i> 6 · Dashboard and reports
-                    </h5>
-                    <ul class="mb-0">
-                        <li><b>Dashboard</b>: who learned this week, what needs attention, where learners stop.</li>
-                        <li><b>At Risk &amp; Overdue</b>: tick learners and <b>send a reminder</b> — staff get it themselves, students' parents get it in the app (once a day at most).</li>
-                        <li><b>Lesson Analytics</b>: per lesson, who opened and finished it, and a curve of where people stop watching a video.</li>
-                        <li><b>Class-wise</b>: one class against every course. Class teachers see their own section across all courses.</li>
-                        <li><b>Time &amp; Engagement</b>, <b>Instructors</b> (marking backlog) and <b>Staff Training</b> (required courses, overdue, hours this year).</li>
-                        <li>A printable <b>learning transcript</b> from any learner card.</li>
-                    </ul>
-                </div>
-
-                <!-- 7. Who can do what -->
-                <div class="co-box">
-                    <h5 class="mt-0 font-weight-bold text-dark">
-                        <i class="fas fa-shield-alt text-secondary mr-1"></i> Who can do what
-                    </h5>
-                    <div class="co-kv"><span>School admin</span><span>Everything</span></div>
-                    <div class="co-kv"><span>Teacher (instructor)</span><span>Builds and runs the courses they teach; sees their learners</span></div>
-                    <div class="co-kv"><span>Any staff with "courses.view"</span><span>Learns in My Learning</span></div>
-                    <div class="co-kv"><span>Setting prices</span><span>Only roles given "courses.pricing" (paid courses arrive in a later update)</span></div>
-                </div>
+            <!-- Quick Links -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5 space-y-2">
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-800 mb-2">Quick Module Links</h2>
+                <a href="{{ route('courses.dashboard') }}" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
+                    <span><i class="fa-solid fa-gauge-high text-indigo-500 mr-2"></i> Executive Dashboard</span>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+                </a>
+                <a href="{{ route('courses.orders') }}" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
+                    <span><i class="fa-solid fa-receipt text-emerald-500 mr-2"></i> Orders &amp; Cashier</span>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+                </a>
+                <a href="{{ route('courses.coupons') }}" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
+                    <span><i class="fa-solid fa-ticket text-amber-500 mr-2"></i> Promo Coupons</span>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+                </a>
+                <a href="{{ route('courses.settings') }}" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
+                    <span><i class="fa-solid fa-sliders text-slate-500 mr-2"></i> LMS Settings</span>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+                </a>
             </div>
         </div>
     </div>
 </div>
 @endsection
-

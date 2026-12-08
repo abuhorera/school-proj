@@ -17,11 +17,19 @@ use App\Models\StudyClasswork;
 use App\Models\StudyHomework;
 use App\Models\StudyHomeworkSubmission;
 use App\Models\AcademicSession;
+use App\Models\CertificateRequest;
+use App\Models\CertificateTemplate;
+use App\Models\IssuedCertificate;
+use App\Support\CertificateRenderer;
 use App\Support\IdCard;
 use App\Support\IdCardSheet;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ModulesController extends Controller
 {
@@ -470,12 +478,708 @@ class ModulesController extends Controller
     // =========================================================================
     public function certificates(Request $request)
     {
-        $school = School::first();
-        $tab = $request->query('tab', 'templates');
-        $templates = DB::table('certificate_templates')->get();
-        $students = Student::with('schoolClass')->take(10)->get();
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
 
-        return view('modules.certificates', compact('school', 'tab', 'templates', 'students'));
+        $tab = in_array($request->query('tab'), ['templates', 'generate', 'issued', 'requests'], true)
+            ? $request->query('tab')
+            : 'templates';
+
+        $targetType = in_array($request->query('target_type'), ['student', 'staff'], true)
+            ? $request->query('target_type')
+            : 'student';
+
+        $templates = CertificateTemplate::where('school_id', $schoolId)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get();
+
+        $classes = SchoolClass::where('school_id', $schoolId)->with('sections')->orderBy('name')->get();
+        $departments = Staff::where('school_id', $schoolId)
+            ->whereNotNull('department')
+            ->distinct()
+            ->orderBy('department')
+            ->pluck('department');
+
+        $classId = $request->query('class_id');
+        $sectionId = $request->query('section_id');
+        $department = $request->query('department');
+        $studentStatus = $request->query('status', 'active');
+        $search = trim((string) $request->query('search', ''));
+
+        $selectedClass = $classId ? $classes->firstWhere('id', (int) $classId) : null;
+        $activeSections = $selectedClass ? $selectedClass->sections : collect();
+
+        $students = collect();
+        $staff = collect();
+        $issuedCertificates = collect();
+        $certificateRequests = collect();
+
+        if ($tab === 'generate') {
+            if ($targetType === 'staff') {
+                $staff = $this->idCardStaffQuery($schoolId, $department, null, $search)
+                    ->paginate(20)
+                    ->withQueryString();
+            } else {
+                $students = Student::query()
+                    ->where('students.school_id', $schoolId)
+                    ->when($studentStatus !== 'all', fn ($q) => $q->where('students.status', $studentStatus))
+                    ->with(['guardian', 'latestEnrollment.schoolClass', 'latestEnrollment.section'])
+                    ->when($classId, fn ($q) => $q->whereHas('enrollments', fn ($e) => $e->where('class_id', $classId)))
+                    ->when($sectionId, fn ($q) => $q->whereHas('enrollments', fn ($e) => $e->where('section_id', $sectionId)))
+                    ->when($search !== '', function ($q) use ($search) {
+                        $q->where(function ($inner) use ($search) {
+                            $inner->where('students.first_name', 'like', "%{$search}%")
+                                ->orWhere('students.last_name', 'like', "%{$search}%")
+                                ->orWhere('students.admission_no', 'like', "%{$search}%")
+                                ->orWhere('students.roll_no', 'like', "%{$search}%");
+                        });
+                    })
+                    ->orderBy('students.first_name')
+                    ->orderBy('students.id')
+                    ->paginate(20)
+                    ->withQueryString();
+            }
+        } elseif ($tab === 'issued') {
+            $issueStatus = $request->query('issue_status', 'all');
+            $certType = $request->query('certificate_type', 'all');
+
+            $issuedCertificates = IssuedCertificate::where('school_id', $schoolId)
+                ->with(['template', 'issuer'])
+                ->when($issueStatus !== 'all', fn ($q) => $q->where('status', $issueStatus))
+                ->when($certType !== 'all', fn ($q) => $q->where('certificate_type', $certType))
+                ->when($search !== '', function ($q) use ($search) {
+                    $q->where(function ($inner) use ($search) {
+                        $inner->where('certificate_no', 'like', "%{$search}%")
+                            ->orWhere('verification_code', 'like', "%{$search}%")
+                            ->orWhere('title', 'like', "%{$search}%")
+                            ->orWhere('rendered_snapshot', 'like', "%{$search}%");
+                    });
+                })
+                ->orderByDesc('id')
+                ->paginate(20)
+                ->withQueryString();
+        } elseif ($tab === 'requests') {
+            $reqStatus = $request->query('req_status', 'all');
+            $certificateRequests = CertificateRequest::where('school_id', $schoolId)
+                ->with(['student.latestEnrollment.schoolClass', 'student.latestEnrollment.section', 'issuedCertificate'])
+                ->when($reqStatus !== 'all', fn ($q) => $q->where('status', $reqStatus))
+                ->orderByDesc('id')
+                ->paginate(20)
+                ->withQueryString();
+        }
+
+        $stats = [
+            'templates' => $templates->count(),
+            'issued' => IssuedCertificate::where('school_id', $schoolId)->where('status', 'issued')->count(),
+            'revoked' => IssuedCertificate::where('school_id', $schoolId)->where('status', 'revoked')->count(),
+            'pending_requests' => CertificateRequest::where('school_id', $schoolId)->where('status', 'pending')->count(),
+        ];
+
+        $mergeTags = CertificateRenderer::MERGE_TAGS;
+        $certificateTypes = IssuedCertificate::where('school_id', $schoolId)->distinct()->pluck('certificate_type');
+
+        return view('modules.certificates', compact(
+            'school', 'tab', 'targetType', 'templates', 'students', 'staff',
+            'classes', 'activeSections', 'departments', 'classId', 'sectionId',
+            'department', 'studentStatus', 'search', 'issuedCertificates',
+            'certificateRequests', 'stats', 'mergeTags', 'certificateTypes'
+        ));
+    }
+
+    public function storeCertificateTemplate(Request $request)
+    {
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
+
+        $validated = $this->validateCertificateTemplate($request);
+
+        $assets = $this->storeTemplateAssets($request);
+
+        $template = DB::transaction(function () use ($schoolId, $validated, $assets, $request) {
+            $isDefault = $request->boolean('is_default');
+            if ($isDefault) {
+                CertificateTemplate::where('school_id', $schoolId)
+                    ->where('target_type', $validated['target_type'])
+                    ->update(['is_default' => false]);
+            }
+
+            return CertificateTemplate::create(array_merge($validated, $assets, [
+                'school_id' => $schoolId,
+                'is_default' => $isDefault,
+                'is_active' => true,
+            ]));
+        });
+
+        return redirect()->route('modules.certificates', ['tab' => 'templates'])
+            ->with('success', "Certificate template \"{$template->name}\" created.");
+    }
+
+    public function updateCertificateTemplate(Request $request, int $id)
+    {
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
+        $template = CertificateTemplate::where('school_id', $schoolId)->findOrFail($id);
+
+        $validated = $this->validateCertificateTemplate($request);
+        $assets = $this->storeTemplateAssets($request, $template);
+
+        DB::transaction(function () use ($schoolId, $template, $validated, $assets, $request) {
+            $isDefault = $request->boolean('is_default', $template->is_default);
+            if ($isDefault) {
+                CertificateTemplate::where('school_id', $schoolId)
+                    ->where('target_type', $validated['target_type'])
+                    ->where('id', '!=', $template->id)
+                    ->update(['is_default' => false]);
+            }
+
+            $template->update(array_merge($validated, $assets, [
+                'is_default' => $isDefault,
+                'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $template->is_active,
+            ]));
+        });
+
+        return redirect()->route('modules.certificates', ['tab' => 'templates'])
+            ->with('success', "Certificate template \"{$template->name}\" updated.");
+    }
+
+    public function setDefaultCertificateTemplate(int $id)
+    {
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
+        $template = CertificateTemplate::where('school_id', $schoolId)->findOrFail($id);
+
+        DB::transaction(function () use ($schoolId, $template) {
+            CertificateTemplate::where('school_id', $schoolId)
+                ->where('target_type', $template->target_type)
+                ->update(['is_default' => false]);
+            $template->update(['is_default' => true]);
+        });
+
+        return redirect()->route('modules.certificates', ['tab' => 'templates'])
+            ->with('success', "\"{$template->name}\" set as default {$template->target_type} certificate template.");
+    }
+
+    public function cloneCertificateTemplate(int $id)
+    {
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
+        $template = CertificateTemplate::where('school_id', $schoolId)->findOrFail($id);
+
+        $copy = $template->replicate(['is_default']);
+        $copy->name = 'Copy of ' . $template->name;
+        $copy->is_default = false;
+        $copy->save();
+
+        return redirect()->route('modules.certificates', ['tab' => 'templates'])
+            ->with('success', "Template cloned as \"{$copy->name}\".");
+    }
+
+    public function deleteCertificateTemplate(int $id)
+    {
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
+        $template = CertificateTemplate::where('school_id', $schoolId)->findOrFail($id);
+
+        $remaining = CertificateTemplate::where('school_id', $schoolId)
+            ->where('target_type', $template->target_type)
+            ->count();
+        if ($remaining <= 1) {
+            return back()->with('error', "This is the only {$template->target_type} certificate template. Create another before deleting it.");
+        }
+
+        $wasDefault = $template->is_default;
+        $targetType = $template->target_type;
+        $template->delete();
+
+        if ($wasDefault) {
+            $next = CertificateTemplate::where('school_id', $schoolId)
+                ->where('target_type', $targetType)
+                ->orderBy('id')
+                ->first();
+            $next?->update(['is_default' => true]);
+        }
+
+        return redirect()->route('modules.certificates', ['tab' => 'templates'])
+            ->with('success', 'Certificate template deleted.');
+    }
+
+    public function previewCertificateTemplate(int $id)
+    {
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
+        $template = CertificateTemplate::where('school_id', $schoolId)->findOrFail($id);
+
+        $vars = CertificateRenderer::sampleVariables($school, $template->target_type);
+        $card = [
+            'certificate_no' => $vars['certificate_no'],
+            'verification_code' => $vars['verification_code'],
+            'title' => $template->name,
+            'certificate_type' => $template->certificate_type,
+            'issue_date' => $vars['issue_date'],
+            'status' => 'issued',
+            'header_html' => CertificateRenderer::renderBody($template->header_text ?: '{school_name}', $vars),
+            'body_html' => CertificateRenderer::renderBody($template->body_content, $vars),
+            'footer_html' => CertificateRenderer::renderBody($template->footer_text, $vars),
+            'layout' => $template->layout ?: 'Portrait',
+            'page_size' => $template->page_size ?: 'A4',
+            'accent_color' => $template->accent_color ?: '#1e3a8a',
+            'border_style' => $template->border_style ?: 'classic',
+            'signatory_left_label' => $template->signatory_left_label ?: 'Office Clerk',
+            'signatory_right_label' => $template->signatory_right_label ?: 'Principal',
+            'school_name' => $school?->name ?? '',
+            'school_address' => $school?->address ?? '',
+            'school_phone' => $school?->phone ?? '',
+            'school_email' => $school?->email ?? '',
+            'school_logo' => $school?->logo ?? null,
+            'background_image' => $template->background_image,
+            'signature_image' => $template->signature_image ?: ($school?->principal_signature_path ?? null),
+            'seal_image' => $template->seal_image ?: ($school?->school_stamp_path ?? null),
+            'academic_session' => $vars['academic_session'] ?? '',
+            'affiliation_no' => $vars['affiliation_no'] ?? '',
+            'school_code' => $vars['school_code'] ?? '',
+            'udise_code' => $vars['udise_code'] ?? '',
+            'board' => $vars['board'] ?? '',
+            'book_no' => $vars['book_no'] ?? '',
+            'admission_no' => $vars['admission_no'] ?? '',
+            'barcode' => IdCard::code39($vars['certificate_no']),
+            'verify_url' => route('certificates.verify', ['code' => $vars['verification_code']]),
+        ];
+
+        return view('modules.certificates_print', [
+            'school' => $school,
+            'cards' => [$card],
+            'isPreview' => true,
+            'pageSize' => $card['page_size'],
+            'layout' => $card['layout'],
+            'backUrl' => route('modules.certificates', ['tab' => 'templates']),
+        ]);
+    }
+
+    public function generateCertificates(Request $request)
+    {
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
+
+        $recipientType = $request->input('recipient_type', 'student');
+        if (!in_array($recipientType, ['student', 'staff'], true)) {
+            $recipientType = 'student';
+        }
+        $table = $recipientType === 'staff' ? 'staff' : 'students';
+
+        $validated = $request->validate([
+            'template_id' => ['required', 'integer', Rule::exists('certificate_templates', 'id')->where('school_id', $schoolId)],
+            'recipient_type' => ['required', Rule::in(['student', 'staff'])],
+            'recipient_ids' => ['required', 'array', 'min:1'],
+            'recipient_ids.*' => ['integer', Rule::exists($table, 'id')->where('school_id', $schoolId)],
+            'issue_date' => ['nullable', 'date'],
+            'leaving_date' => ['nullable', 'date'],
+            'leaving_reason' => ['nullable', 'string', 'max:255'],
+            'conduct' => ['nullable', 'string', 'max:100'],
+            'book_no' => ['nullable', 'string', 'max:50'],
+            'dob_proof' => ['nullable', 'string', 'max:150'],
+            'social_category' => ['nullable', 'string', 'max:80'],
+            'last_exam_result' => ['nullable', 'string', 'max:200'],
+            'failed_status' => ['nullable', 'string', 'max:80'],
+            'subjects_studied' => ['nullable', 'string', 'max:400'],
+            'promotion_status' => ['nullable', 'string', 'max:150'],
+            'dues_paid_upto' => ['nullable', 'string', 'max:100'],
+            'event_name' => ['nullable', 'string', 'max:255'],
+            'award_position' => ['nullable', 'string', 'max:150'],
+            'remarks' => ['nullable', 'string', 'max:500'],
+        ], [
+            'recipient_ids.required' => 'Select at least one recipient before generating certificates.',
+            'recipient_ids.*.exists' => 'One of the selected recipients does not belong to this school.',
+            'template_id.exists' => 'Selected certificate template does not belong to this school.',
+        ]);
+
+        $template = CertificateTemplate::where('school_id', $schoolId)->findOrFail($validated['template_id']);
+        if ($template->target_type !== $recipientType) {
+            return back()->with('error', "Template \"{$template->name}\" is designed for {$template->target_type}s, not {$recipientType}s.");
+        }
+
+        $records = $recipientType === 'staff'
+            ? Staff::where('school_id', $schoolId)->whereIn('id', $validated['recipient_ids'])->orderBy('first_name')->get()
+            : Student::where('school_id', $schoolId)
+                ->whereIn('id', $validated['recipient_ids'])
+                ->with(['guardian', 'category', 'documents', 'latestEnrollment.schoolClass', 'latestEnrollment.section'])
+                ->orderBy('first_name')
+                ->get();
+
+        if ($records->isEmpty()) {
+            return back()->with('error', 'No matching recipients found to generate certificates.');
+        }
+
+        $extra = [
+            'leaving_date' => $validated['leaving_date'] ?? null,
+            'leaving_reason' => $validated['leaving_reason'] ?? null,
+            'conduct' => $validated['conduct'] ?? null,
+            'book_no' => $validated['book_no'] ?? null,
+            'dob_proof' => $validated['dob_proof'] ?? null,
+            'social_category' => $validated['social_category'] ?? null,
+            'last_exam_result' => $validated['last_exam_result'] ?? null,
+            'failed_status' => $validated['failed_status'] ?? null,
+            'subjects_studied' => $validated['subjects_studied'] ?? null,
+            'promotion_status' => $validated['promotion_status'] ?? null,
+            'dues_paid_upto' => $validated['dues_paid_upto'] ?? null,
+            'event_name' => $validated['event_name'] ?? null,
+            'award_position' => $validated['award_position'] ?? null,
+            'remarks' => $validated['remarks'] ?? null,
+        ];
+        $issueDate = $validated['issue_date'] ?? now()->toDateString();
+
+        $issuedList = DB::transaction(function () use ($records, $recipientType, $template, $school, $extra, $issueDate) {
+            $out = collect();
+            foreach ($records as $record) {
+                $out->push($this->issueCertificateRecord($record, $recipientType, $template, $school, $extra, $issueDate));
+            }
+            return $out;
+        });
+
+        $cards = $issuedList->map(fn ($issued) => self::snapshotForPrint($issued, $school))->values()->all();
+
+        return view('modules.certificates_print', [
+            'school' => $school,
+            'cards' => $cards,
+            'isPreview' => false,
+            'pageSize' => $template->page_size ?: 'A4',
+            'layout' => $template->layout ?: 'Portrait',
+            'backUrl' => route('modules.certificates', ['tab' => 'issued']),
+        ]);
+    }
+
+    public function printIssuedCertificate(int $id)
+    {
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
+
+        $issued = IssuedCertificate::where('school_id', $schoolId)->findOrFail($id);
+        $issued->increment('print_count');
+
+        $card = self::snapshotForPrint($issued, $school);
+
+        return view('modules.certificates_print', [
+            'school' => $school,
+            'cards' => [$card],
+            'isPreview' => false,
+            'pageSize' => $card['page_size'] ?? 'A4',
+            'layout' => $card['layout'] ?? 'Portrait',
+            'backUrl' => route('modules.certificates', ['tab' => 'issued']),
+        ]);
+    }
+
+    public function revokeIssuedCertificate(Request $request, int $id)
+    {
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
+
+        $validated = $request->validate([
+            'reason' => 'required|string|min:3|max:500',
+        ]);
+
+        $issued = IssuedCertificate::where('school_id', $schoolId)->findOrFail($id);
+        $issued->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+            'revoked_by' => Auth::id(),
+            'revoked_reason' => trim($validated['reason']),
+        ]);
+
+        return back()->with('success', "Certificate {$issued->certificate_no} has been revoked.");
+    }
+
+    public function exportIssuedCertificates(Request $request)
+    {
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
+
+        $rows = IssuedCertificate::where('school_id', $schoolId)
+            ->orderByDesc('id')
+            ->get();
+
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="issued_certificates_' . date('Y-m-d') . '.csv"',
+        ];
+
+        $callback = function () use ($rows) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, [
+                'Certificate No', 'Verification Code', 'Certificate Type', 'Template Title',
+                'Recipient Type', 'Recipient Name', 'Class / Info', 'Issue Date', 'Status', 'Print Count',
+            ]);
+            foreach ($rows as $row) {
+                $snap = $row->rendered_snapshot ?? [];
+                fputcsv($handle, [
+                    $row->certificate_no,
+                    $row->verification_code,
+                    $row->certificate_type,
+                    $row->title,
+                    ucfirst($row->recipient_type),
+                    $snap['recipient_name'] ?? '',
+                    $snap['recipient_sub'] ?? '',
+                    $row->issue_date ? $row->issue_date->format('Y-m-d') : '',
+                    strtoupper($row->status),
+                    $row->print_count,
+                ]);
+            }
+            fclose($handle);
+        };
+
+        return new StreamedResponse($callback, 200, $headers);
+    }
+
+    public function handleCertificateRequest(Request $request, int $id)
+    {
+        $school = $this->idCardSchool();
+        $schoolId = $school->id ?? 0;
+
+        $certRequest = CertificateRequest::where('school_id', $schoolId)->findOrFail($id);
+        if ($certRequest->status !== 'pending') {
+            return back()->with('info', 'This certificate request has already been processed.');
+        }
+
+        $action = $request->input('action');
+        if ($action === 'reject') {
+            $validated = $request->validate([
+                'admin_remarks' => 'required|string|min:3|max:500',
+            ]);
+            $certRequest->update([
+                'status' => 'rejected',
+                'admin_remarks' => trim($validated['admin_remarks']),
+                'processed_by' => Auth::id(),
+                'processed_at' => now(),
+            ]);
+
+            return back()->with('success', 'Certificate request rejected.');
+        }
+
+        $validated = $request->validate([
+            'template_id' => ['required', 'integer', Rule::exists('certificate_templates', 'id')->where('school_id', $schoolId)],
+            'admin_remarks' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $template = CertificateTemplate::where('school_id', $schoolId)
+            ->where('target_type', 'student')
+            ->findOrFail($validated['template_id']);
+
+        $student = Student::where('school_id', $schoolId)
+            ->with(['guardian', 'latestEnrollment.schoolClass', 'latestEnrollment.section'])
+            ->findOrFail($certRequest->student_id);
+
+        $issued = DB::transaction(function () use ($student, $template, $school, $certRequest, $validated) {
+            $issued = $this->issueCertificateRecord(
+                $student,
+                'student',
+                $template,
+                $school,
+                ['remarks' => $validated['admin_remarks'] ?? $certRequest->purpose],
+                now()->toDateString()
+            );
+
+            $certRequest->update([
+                'status' => 'issued',
+                'template_id' => $template->id,
+                'admin_remarks' => $validated['admin_remarks'] ?? 'Issued by office',
+                'issued_certificate_id' => $issued->id,
+                'processed_by' => Auth::id(),
+                'processed_at' => now(),
+            ]);
+
+            return $issued;
+        });
+
+        return back()->with('success', "Issued certificate {$issued->certificate_no} for {$student->full_name}.");
+    }
+
+    public function verifyCertificate(Request $request, ?string $code = null)
+    {
+        $lookup = trim((string) ($code ?? $request->query('code', '')));
+        $certificate = null;
+
+        if ($lookup !== '') {
+            $certificate = IssuedCertificate::with('school')
+                ->where('verification_code', $lookup)
+                ->orWhere('certificate_no', $lookup)
+                ->first();
+        }
+
+        return view('modules.certificate_verify', compact('lookup', 'certificate'));
+    }
+
+    private function validateCertificateTemplate(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'certificate_type' => ['required', 'string', 'max:120'],
+            'target_type' => ['required', Rule::in(['student', 'staff'])],
+            'category' => ['required', Rule::in(['tc', 'bonafide', 'character', 'study', 'merit', 'experience', 'relieving', 'custom'])],
+            'layout' => ['required', Rule::in(CertificateRenderer::ALLOWED_LAYOUTS)],
+            'page_size' => ['required', Rule::in(CertificateRenderer::ALLOWED_PAGE_SIZES)],
+            'accent_color' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'border_style' => ['required', Rule::in(CertificateRenderer::ALLOWED_BORDERS)],
+            'header_text' => ['nullable', 'string', 'max:1000'],
+            'body_content' => ['required', 'string', 'max:8000'],
+            'footer_text' => ['nullable', 'string', 'max:1000'],
+            'signatory_left_label' => ['nullable', 'string', 'max:120'],
+            'signatory_right_label' => ['nullable', 'string', 'max:120'],
+            'background_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+            'signature_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+            'seal_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+        ]);
+    }
+
+    private function storeTemplateAssets(Request $request, ?CertificateTemplate $existing = null): array
+    {
+        $paths = [];
+        foreach (['background_image', 'signature_image', 'seal_image'] as $field) {
+            if ($request->boolean('remove_' . $field) && $existing && $existing->{$field}) {
+                Storage::disk('public')->delete($existing->{$field});
+                $paths[$field] = null;
+            }
+            if ($request->hasFile($field) && $request->file($field)->isValid()) {
+                if ($existing && $existing->{$field}) {
+                    Storage::disk('public')->delete($existing->{$field});
+                }
+                $file = $request->file($field);
+                $ext = $file->extension() ?: 'png';
+                $name = $field . '_' . time() . '_' . Str::random(6) . '.' . $ext;
+                $paths[$field] = $file->storeAs('certificate_assets', $name, 'public');
+            }
+        }
+
+        return $paths;
+    }
+
+    private function issueCertificateRecord(
+        $record,
+        string $recipientType,
+        CertificateTemplate $template,
+        ?School $school,
+        array $extra,
+        string $issueDate
+    ): IssuedCertificate {
+        $schoolId = $school?->id ?? $template->school_id ?? 1;
+        $prefix = $template->category === 'tc' ? 'TC' : 'CERT';
+        $verificationCode = 'VRF-' . strtoupper(Str::random(10));
+
+        $issued = IssuedCertificate::create([
+            'school_id' => $schoolId,
+            'template_id' => $template->id,
+            'certificate_no' => $prefix . '-PENDING-' . Str::random(8),
+            'verification_code' => $verificationCode,
+            'recipient_type' => $recipientType,
+            'recipient_id' => $record->id,
+            'academic_session_id' => $recipientType === 'student' ? ($record->latestEnrollment?->session_id ?? null) : null,
+            'certificate_type' => $template->certificate_type,
+            'title' => $template->name,
+            'issued_by' => Auth::id(),
+            'issue_date' => $issueDate,
+            'issued_at' => now(),
+            'extra_data' => array_filter($extra, fn ($v) => $v !== null && $v !== ''),
+            'status' => 'issued',
+            'print_count' => 1,
+        ]);
+
+        $certNo = $prefix . '-' . date('Y', strtotime($issueDate)) . '-' . str_pad((string) $issued->id, 5, '0', STR_PAD_LEFT);
+        if ($template->category === 'tc' && empty($extra['tc_number'])) {
+            $extra['tc_number'] = $certNo;
+        }
+
+        $vars = CertificateRenderer::variablesForRecord(
+            $record,
+            $recipientType,
+            $school,
+            $extra,
+            $certNo,
+            $verificationCode,
+            $issueDate
+        );
+
+        $recipientName = $recipientType === 'staff'
+            ? trim(($record->first_name ?? '') . ' ' . ($record->last_name ?? ''))
+            : ($record->full_name ?: trim(($record->first_name ?? '') . ' ' . ($record->last_name ?? '')));
+
+        $recipientSub = $recipientType === 'staff'
+            ? trim(($record->designation ?? '') . ($record->department ? ' · ' . $record->department : ''))
+            : $vars['class_section'];
+
+        $issued->update([
+            'certificate_no' => $certNo,
+            'extra_data' => array_filter($extra, fn ($v) => $v !== null && $v !== ''),
+            'rendered_snapshot' => [
+                'recipient_name' => $recipientName,
+                'recipient_sub' => $recipientSub,
+                'admission_no' => $recipientType === 'student' ? ($record->admission_no ?? '') : ($record->employee_id ?? ''),
+                'header_html' => CertificateRenderer::renderBody($template->header_text ?: '{school_name}', $vars),
+                'body_html' => CertificateRenderer::renderBody($template->body_content, $vars),
+                'footer_html' => CertificateRenderer::renderBody($template->footer_text, $vars),
+                'layout' => $template->layout ?: 'Portrait',
+                'page_size' => $template->page_size ?: 'A4',
+                'accent_color' => $template->accent_color ?: '#1e3a8a',
+                'border_style' => $template->border_style ?: 'classic',
+                'signatory_left_label' => $template->signatory_left_label ?: 'Office Clerk',
+                'signatory_right_label' => $template->signatory_right_label ?: 'Principal',
+                'school_name' => $school?->name ?? '',
+                'school_address' => $school?->address ?? '',
+                'school_phone' => $school?->phone ?? '',
+                'school_email' => $school?->email ?? '',
+                'school_logo' => $school?->logo ?? null,
+                'background_image' => $template->background_image,
+                'signature_image' => $template->signature_image ?: ($school?->principal_signature_path ?? null),
+                'seal_image' => $template->seal_image ?: ($school?->school_stamp_path ?? null),
+                'academic_session' => $vars['academic_session'] ?? '',
+                'affiliation_no' => $vars['affiliation_no'] ?? '',
+                'school_code' => $vars['school_code'] ?? '',
+                'udise_code' => $vars['udise_code'] ?? '',
+                'board' => $vars['board'] ?? '',
+                'book_no' => $vars['book_no'] ?? '',
+            ],
+        ]);
+
+        return $issued->fresh();
+    }
+
+    public static function snapshotForPrint(IssuedCertificate $issued, ?School $school = null): array
+    {
+        $snap = $issued->rendered_snapshot ?? [];
+
+        return [
+            'id' => $issued->id,
+            'certificate_no' => $issued->certificate_no,
+            'verification_code' => $issued->verification_code,
+            'title' => $issued->title,
+            'certificate_type' => $issued->certificate_type,
+            'issue_date' => $issued->issue_date ? $issued->issue_date->format('d M Y') : now()->format('d M Y'),
+            'status' => $issued->status,
+            'revoked_reason' => $issued->revoked_reason,
+            'header_html' => $snap['header_html'] ?? e($school?->name ?? ''),
+            'body_html' => $snap['body_html'] ?? '',
+            'footer_html' => $snap['footer_html'] ?? '',
+            'layout' => $snap['layout'] ?? 'Portrait',
+            'page_size' => $snap['page_size'] ?? 'A4',
+            'accent_color' => $snap['accent_color'] ?? '#1e3a8a',
+            'border_style' => $snap['border_style'] ?? 'classic',
+            'signatory_left_label' => $snap['signatory_left_label'] ?? 'Office Clerk',
+            'signatory_right_label' => $snap['signatory_right_label'] ?? 'Principal',
+            'school_name' => $snap['school_name'] ?? ($school?->name ?? ''),
+            'school_address' => $snap['school_address'] ?? ($school?->address ?? ''),
+            'school_phone' => $snap['school_phone'] ?? ($school?->phone ?? ''),
+            'school_email' => $snap['school_email'] ?? ($school?->email ?? ''),
+            'school_logo' => $snap['school_logo'] ?? ($school?->logo ?? null),
+            'background_image' => $snap['background_image'] ?? null,
+            'signature_image' => $snap['signature_image'] ?? ($school?->principal_signature_path ?? null),
+            'seal_image' => $snap['seal_image'] ?? ($school?->school_stamp_path ?? null),
+            'academic_session' => $snap['academic_session'] ?? '',
+            'affiliation_no' => $snap['affiliation_no'] ?? '',
+            'school_code' => $snap['school_code'] ?? ($school?->code ?? ''),
+            'udise_code' => $snap['udise_code'] ?? '',
+            'board' => $snap['board'] ?? '',
+            'book_no' => $snap['book_no'] ?? ($issued->extra_data['book_no'] ?? ''),
+            'admission_no' => $snap['admission_no'] ?? '',
+            'barcode' => IdCard::code39($issued->certificate_no),
+            'verify_url' => route('certificates.verify', ['code' => $issued->verification_code]),
+        ];
     }
 
     // =========================================================================

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use App\Models\LessonPlan;
 use App\Models\LessonPlanTopic;
 use App\Models\LessonPlannerSetting;
@@ -12,6 +13,9 @@ use App\Models\SchoolClass;
 use App\Models\Section;
 use App\Models\Subject;
 use App\Models\Staff;
+use App\Services\Ai\AiUsageTracker;
+use App\Services\Ai\GeminiClient;
+use App\Services\Ai\PiiSanitizer;
 use Carbon\Carbon;
 
 class LessonPlannerController extends Controller
@@ -99,6 +103,123 @@ class LessonPlannerController extends Controller
         $staffMembers = Staff::where('school_id', $schoolId)->where('status', 'active')->orderBy('first_name')->get();
 
         return view('lesson_plans.create', compact('school', 'classes', 'sections', 'subjects', 'staffMembers'));
+    }
+
+    /**
+     * Generate a structured weekly lesson plan draft using Gemini 3.5 Flash-Lite.
+     */
+    public function aiGenerate(Request $request)
+    {
+        $validated = $request->validate([
+            'topic' => 'required|string|max:400',
+            'class_name' => 'nullable|string|max:100',
+            'subject_name' => 'nullable|string|max:100',
+            'planned_periods' => 'nullable|integer|min:1|max:20',
+            'language' => 'nullable|string|in:English,Hindi',
+        ]);
+
+        $gemini = app(GeminiClient::class);
+        if (!$gemini->isAvailable()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gemini AI is not enabled yet. Configure it in Admin Panel > Settings > AI Settings.',
+            ], 503);
+        }
+
+        $user = auth()->user();
+        $tracker = app(AiUsageTracker::class);
+        if (!$tracker->hasRemainingQuota($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Daily AI token limit reached for your account.',
+            ], 429);
+        }
+
+        $topic = PiiSanitizer::scrub(trim($validated['topic']));
+        $className = trim((string) ($validated['class_name'] ?? ''));
+        $subjectName = trim((string) ($validated['subject_name'] ?? ''));
+        $periods = (int) ($validated['planned_periods'] ?? 5);
+        $language = $validated['language'] ?? 'English';
+
+        $allowedMethods = ['Lecture', 'Discussion', 'Group Activity', 'Problem Solving', 'Demonstration', 'Practical/Lab', 'Flipped Classroom'];
+        $allowedAids = ['Whiteboard', 'Smart Board', 'PPT Slides', 'Models/Charts', 'Lab Equipment', 'Video/Audio', 'Worksheets'];
+
+        $prompt = implode("\n", [
+            "Generate a practical weekly school lesson plan in {$language}.",
+            $className !== '' ? "Class: {$className}" : '',
+            $subjectName !== '' ? "Subject: {$subjectName}" : '',
+            "Topic / Chapter Focus: {$topic}",
+            "Planned Periods: {$periods}",
+            'Return exactly ' . $periods . ' concise subtopics in adhoc_topics (one per period).',
+            'For teaching_methods, choose only from: ' . implode(', ', $allowedMethods),
+            'For teaching_aids, choose only from: ' . implode(', ', $allowedAids),
+        ]);
+
+        $schema = [
+            'type' => 'OBJECT',
+            'properties' => [
+                'title' => ['type' => 'STRING'],
+                'chapter_names' => ['type' => 'STRING'],
+                'learning_objectives' => ['type' => 'STRING'],
+                'teaching_methods' => ['type' => 'ARRAY', 'items' => ['type' => 'STRING']],
+                'teaching_aids' => ['type' => 'ARRAY', 'items' => ['type' => 'STRING']],
+                'adhoc_topics' => ['type' => 'ARRAY', 'items' => ['type' => 'STRING']],
+                'homework_planned' => ['type' => 'STRING'],
+                'resources_required' => ['type' => 'STRING'],
+            ],
+            'required' => [
+                'title',
+                'chapter_names',
+                'learning_objectives',
+                'teaching_methods',
+                'teaching_aids',
+                'adhoc_topics',
+                'homework_planned',
+                'resources_required',
+            ],
+        ];
+
+        $startedAt = microtime(true);
+        try {
+            $result = $gemini->generateJson($prompt, $schema, [
+                'system_instruction' => 'You are an experienced school curriculum planner. Return only valid JSON matching the schema.',
+                'thinking_level' => 'LOW',
+                'max_output_tokens' => 1400,
+            ]);
+
+            $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+            $tracker->record($user, 'lesson_planner', 'ai_generate', $result['model'], $result['usage'], $latencyMs, 'success');
+
+            $data = $result['data'];
+            $methods = array_values(array_intersect($allowedMethods, (array) ($data['teaching_methods'] ?? [])));
+            $aids = array_values(array_intersect($allowedAids, (array) ($data['teaching_aids'] ?? [])));
+            $topicsList = array_values(array_filter(array_map('trim', (array) ($data['adhoc_topics'] ?? []))));
+
+            return response()->json([
+                'success' => true,
+                'model' => $result['model'],
+                'plan' => [
+                    'title' => (string) ($data['title'] ?? $topic),
+                    'chapter_names' => (string) ($data['chapter_names'] ?? ''),
+                    'learning_objectives' => (string) ($data['learning_objectives'] ?? ''),
+                    'teaching_methods' => !empty($methods) ? $methods : ['Lecture', 'Discussion'],
+                    'teaching_aids' => !empty($aids) ? $aids : ['Whiteboard'],
+                    'adhoc_topics' => implode("\n", $topicsList),
+                    'homework_planned' => (string) ($data['homework_planned'] ?? ''),
+                    'resources_required' => (string) ($data['resources_required'] ?? ''),
+                ],
+                'usage' => $tracker->summaryFor($user),
+            ]);
+        } catch (\Throwable $e) {
+            $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+            $tracker->record($user, 'lesson_planner', 'ai_generate', $gemini->model(), [], $latencyMs, 'error', $e->getMessage());
+            Log::warning('Lesson planner AI generation failed', ['error' => $e->getMessage()]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not generate lesson plan right now. Please try again.',
+            ], 502);
+        }
     }
 
     /**

@@ -118,20 +118,29 @@
                 </div>
             </div>
 
-            <!-- Section 4: Teacher Portal Login Account -->
+            <!-- Section 4: Portal Login Account -->
             <div class="pt-4 border-t border-slate-100">
                 <h3 class="text-xs font-black uppercase tracking-wider text-indigo-600 mb-3 flex items-center space-x-2 border-b border-slate-100 pb-2">
                     <i class="fa-solid fa-key text-indigo-500"></i>
-                    <span>4. Teacher Portal Login Account</span>
+                    <span>4. Portal Login Account</span>
                 </h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
                     <label class="inline-flex items-center space-x-2.5 p-3 rounded-xl border border-indigo-100 bg-indigo-50/50 cursor-pointer">
                         <input type="checkbox" name="create_login" value="1" checked class="rounded text-indigo-600 focus:ring-indigo-500">
                         <div>
-                            <div class="text-xs font-bold text-slate-800">Create Teacher Panel Login</div>
-                            <div class="text-[11px] text-slate-500">Links this staff member to a TEACHER login using their email</div>
+                            <div class="text-xs font-bold text-slate-800">Create Portal Login</div>
+                            <div class="text-[11px] text-slate-500">Links this staff member to a login account using their email</div>
                         </div>
                     </label>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Portal Role</label>
+                        <select name="login_role" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+                            <option value="TEACHER" selected>Teacher / Faculty</option>
+                            <option value="ACCOUNTANT">Accountant</option>
+                            <option value="CASHIER">Cashier</option>
+                            <option value="SCHOOL_ADMIN">School Admin</option>
+                        </select>
+                    </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Initial Portal Password</label>
                         <input type="text" name="portal_password" value="password" minlength="6" placeholder="Minimum 6 characters" class="w-full text-xs font-mono rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500">

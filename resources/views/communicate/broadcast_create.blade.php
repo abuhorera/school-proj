@@ -40,23 +40,20 @@
     </div>
 
     <!-- Comms Wallet Quick Bar -->
-    <div class="p-4 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-2xl text-white shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div class="flex items-center space-x-3">
-            <div class="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center text-blue-300">
-                <i class="fa-solid fa-wallet text-base"></i>
-            </div>
-            <div>
-                <div class="text-xs text-slate-300">Comms Wallet Balance</div>
-                <div class="text-lg font-bold text-white tracking-wide">₹{{ number_format($wallet->balance, 2) }}</div>
-            </div>
-        </div>
-        <div class="flex items-center space-x-2 text-xs">
-            <span class="text-slate-300">Rates: SMS ₹0.25 &bull; WhatsApp ₹0.85 &bull; Email ₹0.05</span>
-            <a href="{{ route('school.comms') }}" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-3 py-1.5 rounded-lg transition">
-                Top-up Wallet
+    <x-glass-banner
+        theme="blue"
+        eyebrow="Comms Wallet Balance"
+        :title="'₹' . number_format($wallet->balance, 2)"
+        subtitle="Rates: SMS ₹0.25 • WhatsApp ₹0.85 • Email ₹0.05"
+        icon="fa-solid fa-wallet"
+    >
+        <x-slot:actions>
+            <a href="{{ route('school.comms') }}" class="inline-flex items-center space-x-1.5 font-bold text-xs px-5 py-2.5 rounded-full hover:brightness-110 transition whitespace-nowrap" style="background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 52%, #3b82f6 100%); color: #ffffff; box-shadow: 0 8px 20px -4px rgba(37, 99, 235, 0.45);">
+                <i class="fa-solid fa-plus text-[10px]"></i>
+                <span>Top-up Wallet</span>
             </a>
-        </div>
-    </div>
+        </x-slot:actions>
+    </x-glass-banner>
 
     <!-- Main Composer Form Card -->
     <form action="{{ route('school.communicate.broadcast.send') }}" method="POST" id="broadcastForm" class="space-y-6">
@@ -154,6 +151,35 @@
                     Message Subject / Header <span class="text-rose-500">*</span>
                 </label>
                 <input type="text" name="subject" id="broadcastSubject" required value="{{ old('subject') }}" placeholder="Enter message subject / heading" class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-semibold text-slate-800">
+            </div>
+
+            <!-- AI Draft / Translate Assistant -->
+            <div class="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center space-x-2">
+                        <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        </span>
+                        <div>
+                            <div class="text-xs font-bold text-indigo-950">AI Message Assistant</div>
+                            <div class="text-[11px] text-indigo-700">Draft announcements, polish tone, shorten for SMS, or translate using Gemini AI.</div>
+                        </div>
+                    </div>
+                    <span id="aiDraftStatus" class="text-[11px] font-medium text-indigo-700"></span>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="aiPromptInput" placeholder="e.g., Holiday tomorrow due to heavy rain, school reopens Monday..." class="flex-1 px-3 py-2 text-xs bg-white border border-indigo-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    <select id="aiModeSelect" class="px-3 py-2 text-xs bg-white border border-indigo-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium text-slate-700">
+                        <option value="draft">Draft from Topic</option>
+                        <option value="polish">Polish Existing Text</option>
+                        <option value="shorten_sms">Shorten for SMS (&lt;160 chars)</option>
+                        <option value="translate_hi">Translate to Hindi</option>
+                        <option value="translate_en">Translate to English</option>
+                    </select>
+                    <button type="button" id="aiDraftBtn" onclick="runAiBroadcastHelper()" class="px-4 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-sm transition whitespace-nowrap">
+                        <i class="fa-solid fa-sparkles mr-1"></i> Generate
+                    </button>
+                </div>
             </div>
 
             <!-- Body Textarea -->
@@ -310,5 +336,54 @@ function recalculateCost() {
 // Initial calculation
 recalculateCost();
 updateCharCount();
+
+async function runAiBroadcastHelper() {
+    const mode = document.getElementById('aiModeSelect').value;
+    const prompt = document.getElementById('aiPromptInput').value.trim();
+    const subjectEl = document.getElementById('broadcastSubject');
+    const bodyEl = document.getElementById('broadcastBody');
+    const statusEl = document.getElementById('aiDraftStatus');
+    const btn = document.getElementById('aiDraftBtn');
+    const channels = Array.from(document.querySelectorAll('.channel-check:checked')).map(c => c.value);
+
+    btn.disabled = true;
+    statusEl.textContent = 'Generating with Gemini...';
+    statusEl.className = 'text-[11px] font-medium text-indigo-700';
+
+    try {
+        const res = await fetch("{{ route('school.communicate.broadcast.ai-draft') }}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+                mode: mode,
+                prompt: prompt,
+                subject: subjectEl.value,
+                body: bodyEl.value,
+                channels: channels
+            })
+        });
+
+        const data = await res.json();
+        if (res.ok && data.success) {
+            if (data.subject) subjectEl.value = data.subject;
+            if (data.body) bodyEl.value = data.body;
+            updateCharCount();
+            statusEl.textContent = `Updated via ${data.model || 'gemini-2.5-flash-lite'}`;
+            statusEl.className = 'text-[11px] font-semibold text-emerald-700';
+        } else {
+            statusEl.textContent = data.message || 'Unable to generate AI draft.';
+            statusEl.className = 'text-[11px] font-semibold text-rose-600';
+        }
+    } catch (e) {
+        statusEl.textContent = 'Network error while calling AI assistant.';
+        statusEl.className = 'text-[11px] font-semibold text-rose-600';
+    } finally {
+        btn.disabled = false;
+    }
+}
 </script>
 @endsection

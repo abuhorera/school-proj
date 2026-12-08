@@ -16,8 +16,10 @@ use App\Models\StudentEnrollment;
 use App\Models\StudentElective;
 use App\Models\Staff;
 use App\Services\AcademicsMetrics;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class AcademicsController extends Controller
 {
@@ -301,27 +303,64 @@ class AcademicsController extends Controller
     /**
      * 6. Assign Subjects to Classes (NEW)
      */
+    private function resolveSchool(): ?School
+    {
+        $schoolId = Auth::user()->school_id ?? null;
+        if ($schoolId) {
+            $school = School::find($schoolId);
+            if ($school) {
+                return $school;
+            }
+        }
+
+        return School::query()->orderBy('id')->first();
+    }
+
     public function assignSubjects(Request $request)
     {
-        $school = School::first();
-        $classes = SchoolClass::with(['sections', 'classSubjects.subject'])->orderBy('numeric_level')->get();
-        $subjects = Subject::orderBy('group')->orderBy('name')->get();
+        $school = $this->resolveSchool();
+        $schoolId = $school?->id ?? 1;
+        $currentSession = AcademicSession::where('school_id', $schoolId)
+            ->where('is_current', true)
+            ->first();
 
-        return view('academics.assign_subjects', compact('school', 'classes', 'subjects'));
+        $classes = SchoolClass::where('school_id', $schoolId)
+            ->with(['sections', 'classSubjects.subject', 'classSubjects.teacher'])
+            ->orderBy('numeric_level')
+            ->orderBy('name')
+            ->get();
+
+        $subjects = Subject::where('school_id', $schoolId)
+            ->orderBy('group')
+            ->orderBy('name')
+            ->get();
+
+        $totalMappings = ClassSubject::where('school_id', $schoolId)
+            ->distinct('subject_id')
+            ->count();
+
+        return view('academics.assign_subjects', compact(
+            'school',
+            'currentSession',
+            'classes',
+            'subjects',
+            'totalMappings'
+        ));
     }
 
     public function storeAssignSubjects(Request $request)
     {
-        $request->validate([
-            'class_id' => 'required|exists:classes,id',
-            'subject_ids' => 'nullable|array',
-        ]);
-
-        $classId = $request->class_id;
-        $subjectIds = $request->subject_ids ?? [];
-        $school = School::first();
+        $school = $this->resolveSchool();
         $schoolId = $school ? $school->id : 1;
 
+        $request->validate([
+            'class_id' => ['required', 'integer', Rule::exists('classes', 'id')->where('school_id', $schoolId)],
+            'subject_ids' => ['nullable', 'array'],
+            'subject_ids.*' => ['integer', Rule::exists('subjects', 'id')->where('school_id', $schoolId)],
+        ]);
+
+        $classId = (int) $request->class_id;
+        $subjectIds = $request->subject_ids ?? [];
         $sections = Section::where('class_id', $classId)->get();
 
         // Rows that survive keep their teacher.
@@ -338,7 +377,9 @@ class AcademicsController extends Controller
                 ->whereNotIn('subject_id', $subjectIds ?: [0])
                 ->delete();
 
-            $isElective = Subject::whereIn('id', $subjectIds)->pluck('is_elective', 'id');
+            $isElective = Subject::where('school_id', $schoolId)
+                ->whereIn('id', $subjectIds)
+                ->pluck('is_elective', 'id');
             $targetSectionIds = $sections->isNotEmpty() ? $sections->pluck('id')->all() : [null];
 
             foreach ($subjectIds as $subjectId) {
@@ -358,7 +399,7 @@ class AcademicsController extends Controller
             }
         });
 
-        $cls = SchoolClass::find($classId);
+        $cls = SchoolClass::where('school_id', $schoolId)->findOrFail($classId);
         return redirect()->route('academics.assign-subjects')->with('success', "Subjects assigned successfully to '{$cls->name}'.");
     }
 

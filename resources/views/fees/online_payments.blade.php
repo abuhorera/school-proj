@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('flash_handled', '1')
 
 @section('title', 'Online Gateway Transactions')
 
@@ -6,15 +7,17 @@
 <div class="space-y-6">
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-            <div class="text-xs font-semibold text-cyan-600 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
-                <i class="fa-solid fa-globe"></i>
-                <span>Payments Inbox</span>
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-sky-700 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%); color: #ffffff;">
+                <i class="fa-solid fa-globe" style="color: #ffffff;"></i>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Online Transactions</h1>
-            <p class="text-xs text-slate-500 mt-1">Every successful online payment must become a fee receipt (so the student's dues go down) or be marked as settled outside the system.</p>
+            <div>
+                <div class="text-[11px] font-bold text-cyan-700 uppercase tracking-wider">Payments Inbox</div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Online Transactions</h1>
+                <p class="text-xs text-slate-600 mt-0.5">Every successful online payment must become a fee receipt (so the student's dues go down) or be marked as settled outside the system.</p>
+            </div>
         </div>
-        <div class="text-xs px-3 py-2 rounded-lg border {{ $gatewayConfigured ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-900' }}" id="gateway-state">
+        <div class="text-xs px-3 py-2 rounded-lg border shrink-0 {{ $gatewayConfigured ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-900' }}" id="gateway-state">
             @if($gatewayConfigured)
                 <i class="fa-solid fa-plug-circle-check mr-1"></i> Gateway webhook is on: <code>/webhooks/razorpay</code>
             @else
@@ -28,24 +31,24 @@
     <!-- Metrics -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <p class="text-xs text-slate-500 font-semibold uppercase">Successful Online</p>
-            <h3 class="text-2xl font-bold text-slate-800 mt-0.5">₹{{ number_format($totalOnline, 2) }}</h3>
-            <span class="text-[10px] text-slate-500">{{ $successCount }} payment(s)</span>
+            <p class="text-xs text-slate-600 font-semibold uppercase">Successful Online</p>
+            <h3 class="text-2xl font-bold text-slate-900 mt-0.5">₹{{ number_format($totalOnline, 2) }}</h3>
+            <span class="text-[10px] text-slate-600">{{ $successCount }} payment(s)</span>
         </div>
         <div class="bg-white p-4 rounded-xl border {{ $waiting->count() ? 'border-amber-300' : 'border-slate-200' }} shadow-sm" id="waiting-card">
-            <p class="text-xs text-slate-500 font-semibold uppercase">Waiting To Be Posted</p>
-            <h3 class="text-2xl font-bold {{ $waiting->count() ? 'text-amber-600' : 'text-emerald-600' }} mt-0.5">₹{{ number_format($waitingAmount, 2) }}</h3>
-            <span class="text-[10px] text-slate-500">{{ $waiting->count() }} payment(s) not yet a receipt</span>
+            <p class="text-xs text-slate-600 font-semibold uppercase">Waiting To Be Posted</p>
+            <h3 class="text-2xl font-bold {{ $waiting->count() ? 'text-amber-700' : 'text-emerald-700' }} mt-0.5">₹{{ number_format($waitingAmount, 2) }}</h3>
+            <span class="text-[10px] text-slate-600">{{ $waiting->count() }} payment(s) not yet a receipt</span>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <p class="text-xs text-slate-500 font-semibold uppercase">Posted As Receipts</p>
-            <h3 class="text-2xl font-bold text-emerald-600 mt-0.5">{{ $onlinePayments->whereNotNull('fee_payment_id')->count() }}</h3>
-            <span class="text-[10px] text-slate-500">already lowering dues</span>
+            <p class="text-xs text-slate-600 font-semibold uppercase">Posted As Receipts</p>
+            <h3 class="text-2xl font-bold text-emerald-700 mt-0.5">{{ $onlinePayments->whereNotNull('fee_payment_id')->count() }}</h3>
+            <span class="text-[10px] text-slate-600">already lowering dues</span>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <p class="text-xs text-slate-500 font-semibold uppercase">Failed / Abandoned</p>
-            <h3 class="text-2xl font-bold text-red-600 mt-0.5">{{ $failedCount }}</h3>
-            <span class="text-[10px] text-slate-400">no money received</span>
+            <p class="text-xs text-slate-600 font-semibold uppercase">Failed / Abandoned</p>
+            <h3 class="text-2xl font-bold text-red-700 mt-0.5">{{ $failedCount }}</h3>
+            <span class="text-[10px] text-slate-500">no money received</span>
         </div>
     </div>
 
@@ -77,11 +80,11 @@
                     <tr class="align-top hover:bg-slate-50 transition">
                         <td class="py-3 px-4">
                             <span class="font-mono font-bold text-cyan-700">{{ $op->order_id }}</span>
-                            <div class="text-[10px] text-slate-400">{{ $op->gateway }} ({{ $op->payment_mode }})</div>
+                            <div class="text-[10px] text-slate-500">{{ $op->gateway }} ({{ $op->payment_mode }})</div>
                         </td>
                         <td class="py-3 px-4 font-bold text-slate-800">
                             {{ $op->student?->first_name }} {{ $op->student?->last_name }}
-                            <div class="text-[10px] text-slate-400 font-mono">{{ $op->student?->admission_no }}</div>
+                            <div class="text-[10px] text-slate-500 font-mono">{{ $op->student?->admission_no }}</div>
                         </td>
                         <td class="py-3 px-4 text-right font-bold text-slate-800">₹{{ number_format($op->amount, 2) }}</td>
                         <td class="py-3 px-4">
@@ -99,9 +102,13 @@
                             @elseif($op->status === 'Success')
                                 <span class="inline-block bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full text-[10px]">Needs posting</span>
                                 @if($op->post_error)<div class="mt-1 text-[11px] text-red-600">{{ $op->post_error }}</div>@endif
+                                @can('fees.configure')
                                 <div class="mt-2 flex flex-wrap gap-1.5">
                                     <form action="{{ route('fees.external.post', ['online', $op->id]) }}" method="POST">@csrf
-                                        <button class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded text-[10px]" title="Make a fee receipt for this money, applied to the oldest unpaid fees">Post as receipt</button>
+                                        <button class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-2.5 py-1 rounded text-[10px]" title="Make a fee receipt for this money, applied to the oldest unpaid fees">Post as receipt</button>
+                                    </form>
+                                    <form action="{{ route('fees.external.credit', ['online', $op->id]) }}" method="POST">@csrf
+                                        <button class="bg-sky-700 hover:bg-sky-800 text-white font-bold px-2.5 py-1 rounded text-[10px]" title="Hold the full amount as advance fee credit">Credit as advance</button>
                                     </form>
                                     <form action="{{ route('fees.external.link', ['online', $op->id]) }}" method="POST" class="flex gap-1">@csrf
                                         <input name="invoice_no" required placeholder="Existing receipt no" class="border border-slate-300 rounded px-1.5 py-1 text-[10px] w-32">
@@ -112,6 +119,7 @@
                                         <button class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-2 py-1 rounded text-[10px]">Settle</button>
                                     </form>
                                 </div>
+                                @endcan
                             @else
                                 <span class="text-slate-400">No money received</span>
                             @endif

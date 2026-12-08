@@ -9,9 +9,13 @@ use App\Models\ComplianceDocument;
 use App\Models\ComplianceValidationFinding;
 use App\Models\ComplianceInspectionItem;
 use App\Models\ComplianceCalendarEvent;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Staff;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ComplianceController extends Controller
@@ -149,29 +153,43 @@ class ComplianceController extends Controller
         return back()->with('success', 'Compliance field visibility and requirement settings saved.');
     }
 
+    private function currentSchoolId(): int
+    {
+        $schoolId = Auth::user()->school_id ?? null;
+        if ($schoolId && School::whereKey($schoolId)->exists()) {
+            return (int) $schoolId;
+        }
+
+        return (int) (School::query()->orderBy('id')->value('id') ?? 1);
+    }
+
     /**
      * Document Vault Ledger
      */
     public function documents(Request $request)
     {
+        $schoolId = $this->currentSchoolId();
         $ownerType = $request->query('owner_type', 'school');
-        $query = ComplianceDocument::where('owner_type', $ownerType)->latest();
+        $query = ComplianceDocument::where('school_id', $schoolId)
+            ->where('owner_type', $ownerType)
+            ->latest();
 
         if ($request->filled('category') && $request->category !== 'All categories') {
             $query->where('category', $request->category);
         }
         if ($request->filled('q')) {
-            $query->where('title', 'like', "%{$request->q}%");
+            $q = $request->q;
+            $query->where(fn ($sub) => $sub->where('title', 'like', "%{$q}%")->orWhere('document_number', 'like', "%{$q}%"));
         }
 
         $documents = $query->paginate(15);
 
-        $expiredCount = ComplianceDocument::where('owner_type', $ownerType)
+        $expiredCount = ComplianceDocument::where('school_id', $schoolId)->where('owner_type', $ownerType)
             ->whereNotNull('expiry_date')->where('expiry_date', '<', now())->count();
-        $expiringCount = ComplianceDocument::where('owner_type', $ownerType)
+        $expiringCount = ComplianceDocument::where('school_id', $schoolId)->where('owner_type', $ownerType)
             ->whereNotNull('expiry_date')->where('expiry_date', '>=', now())
             ->where('expiry_date', '<=', now()->addDays(60))->count();
-        $validCount = ComplianceDocument::where('owner_type', $ownerType)
+        $validCount = ComplianceDocument::where('school_id', $schoolId)->where('owner_type', $ownerType)
             ->where(fn($q) => $q->whereNull('expiry_date')->orWhere('expiry_date', '>', now()->addDays(60)))->count();
 
         $categories = [
@@ -191,11 +209,26 @@ class ComplianceController extends Controller
     {
         $request->validate([
             'title' => 'required|string|max:255',
-            'category' => 'required|string',
+            'category' => 'required|string|max:150',
+            'document_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx|max:10240',
+            'issue_date' => 'nullable|date',
+            'expiry_date' => 'nullable|date',
         ]);
 
+        $schoolId = $this->currentSchoolId();
+        $filePath = null;
+        $fileName = null;
+
+        if ($request->hasFile('document_file') && $request->file('document_file')->isValid()) {
+            $file = $request->file('document_file');
+            $ext = $file->extension() ?: 'bin';
+            $storedName = 'comp_' . time() . '_' . Str::random(8) . '.' . $ext;
+            $filePath = $file->storeAs('compliance_documents', $storedName, 'local');
+            $fileName = $file->getClientOriginalName();
+        }
+
         $doc = ComplianceDocument::create([
-            'school_id' => 1,
+            'school_id' => $schoolId,
             'owner_type' => $request->input('owner_type', 'school'),
             'owner_id' => $request->input('owner_id'),
             'category' => $request->input('category'),
@@ -203,8 +236,9 @@ class ComplianceController extends Controller
             'document_number' => $request->input('document_number'),
             'issue_date' => $request->input('issue_date'),
             'expiry_date' => $request->input('expiry_date'),
-            'file_name' => $request->input('title') . '.pdf',
-            'is_verified' => true,
+            'file_path' => $filePath,
+            'file_name' => $fileName,
+            'is_verified' => $filePath !== null,
             'notes' => $request->input('notes'),
         ]);
 
@@ -212,12 +246,41 @@ class ComplianceController extends Controller
     }
 
     /**
+     * Download Compliance Document
+     */
+    public function downloadDocument($id)
+    {
+        $schoolId = $this->currentSchoolId();
+        $doc = ComplianceDocument::where('school_id', $schoolId)->findOrFail($id);
+
+        $downloadName = $doc->file_name ?: ($doc->title . '.pdf');
+
+        if ($doc->file_path && Storage::disk('local')->exists($doc->file_path)) {
+            return Storage::disk('local')->download($doc->file_path, $downloadName);
+        }
+
+        if ($doc->file_path && Storage::disk('public')->exists($doc->file_path)) {
+            return Storage::disk('public')->download($doc->file_path, $downloadName);
+        }
+
+        return back()->with('error', 'No uploaded file attached to this compliance record.');
+    }
+
+    /**
      * Delete Document
      */
     public function destroyDocument($id)
     {
-        $doc = ComplianceDocument::findOrFail($id);
+        $schoolId = $this->currentSchoolId();
+        $doc = ComplianceDocument::where('school_id', $schoolId)->findOrFail($id);
         $title = $doc->title;
+
+        if ($doc->file_path && Storage::disk('local')->exists($doc->file_path)) {
+            Storage::disk('local')->delete($doc->file_path);
+        } elseif ($doc->file_path && Storage::disk('public')->exists($doc->file_path)) {
+            Storage::disk('public')->delete($doc->file_path);
+        }
+
         $doc->delete();
         return back()->with('success', "Document [{$title}] removed from vault.");
     }

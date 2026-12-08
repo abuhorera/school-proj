@@ -1,278 +1,310 @@
 @extends('layouts.app')
 @section('flash_success_handled', '1')
 
+@section('title', 'Digital Evaluation (OSM) Dashboard')
+
 @section('content')
-<div class="content-header">
-    <div class="container-fluid">
-        <div class="d-flex justify-content-between align-items-center mb-2 pt-2">
-            <div class="osm-title-area">
-                <h3 class="font-weight-bold text-dark mb-0">Digital Evaluation</h3>
-                <p class="text-muted small mb-0">On-screen marking of scanned answer sheets — upload, evaluate question-by-question, and report.</p>
+<div class="space-y-6">
+    @include('osm.partials.subnav')
+
+    @if(session('success'))
+    <div class="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl flex items-center justify-between text-xs">
+        <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-circle-check text-emerald-500 text-sm"></i>
+            <span>{{ session('success') }}</span>
+        </div>
+        <button onclick="this.parentElement.remove()" class="text-emerald-500 hover:text-emerald-700"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    @endif
+
+    <!-- Hero Banner -->
+    <x-glass-banner
+        theme="blue"
+        eyebrow="On-Screen Marking System"
+        title="Digital Evaluation Dashboard"
+        subtitle="On-screen marking of scanned answer sheets — upload booklets, evaluate question-by-question on canvas, moderate scores, and publish reports."
+        :badge="($stats['pending_papers'] ?? 0) > 0 ? $stats['pending_papers'] : null"
+    >
+        <x-slot:iconSvg>
+            <svg class="w-8 h-8" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    <linearGradient id="osmDashGrad" x1="5" y1="5" x2="31" y2="31" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#1d4ed8"/>
+                        <stop offset="100%" stop-color="#0284c7"/>
+                    </linearGradient>
+                </defs>
+                <rect x="6" y="5" width="19" height="25" rx="3" fill="url(#osmDashGrad)" fill-opacity="0.14" stroke="url(#osmDashGrad)" stroke-width="2"/>
+                <path d="M10.5 11H19.5M10.5 15.5H17M10.5 20H14.5" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="25.5" cy="24.5" r="6" fill="#ffffff" stroke="#0284c7" stroke-width="2"/>
+                <path d="M23 24.5L24.8 26.3L28.2 22.8" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </x-slot:iconSvg>
+
+        <x-slot:actions>
+            <a href="{{ route('osm.evaluate') }}"
+               class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full bg-white hover:bg-blue-50 text-blue-700 font-bold text-xs border border-blue-200/90 shadow-2xs transition whitespace-nowrap">
+                <i class="fa-solid fa-pen-nib text-[11px] text-blue-600"></i>
+                <span>Evaluate Queue</span>
+            </a>
+            <a href="{{ route('osm.sessions.create') }}"
+               class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full font-bold text-xs hover:brightness-110 transition whitespace-nowrap"
+               style="background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%); color: #ffffff; box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.45);">
+                <i class="fa-solid fa-plus text-[11px]"></i>
+                <span>New Session</span>
+                <i class="fa-solid fa-chevron-right text-[10px] opacity-90"></i>
+            </a>
+        </x-slot:actions>
+    </x-glass-banner>
+
+    <!-- 4 KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs hover:shadow-md transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-slate-500 text-xs font-semibold uppercase tracking-wider">Sessions This Year</span>
+                    <h3 class="text-2xl font-black text-slate-800 mt-1">{{ $stats['total_sessions'] ?? 0 }}</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center text-xl shadow-xs">
+                    <i class="fa-solid fa-layer-group"></i>
+                </div>
             </div>
-            <div>
-                <a class="btn btn-osm-primary" href="{{ route('osm.sessions.create') }}">
-                    <i class="fas fa-plus mr-1"></i> <span class="d-none d-md-inline">New Session</span>
-                </a>
+            <div class="mt-3 flex items-center justify-between text-xs">
+                <span class="text-slate-500">{{ $stats['total_sessions'] }} total</span>
+                <span class="text-violet-700 font-bold bg-violet-50 px-2 py-0.5 rounded-full text-[10px]">{{ $stats['active_evaluating'] }} ACTIVE</span>
             </div>
         </div>
 
-        @include('osm.partials.subnav')
-    </div>
-</div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs hover:shadow-md transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-slate-500 text-xs font-semibold uppercase tracking-wider">Papers Pending</span>
+                    <h3 class="text-2xl font-black text-amber-600 mt-1">{{ $stats['pending_papers'] ?? 0 }}</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl shadow-xs">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                </div>
+            </div>
+            <div class="mt-3 flex items-center justify-between text-xs">
+                <span class="text-slate-500">Awaiting evaluation</span>
+                <span class="text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-full text-[10px]">QUEUE</span>
+            </div>
+        </div>
 
-<section class="content">
-    <div class="container-fluid">
-        @if(session('success'))
-            <div class="alert alert-success alert-dismissible fade show">
-                <i class="fas fa-check-circle mr-1"></i> {{ session('success') }}
-                <button type="button" class="close" data-dismiss="alert">&times;</button>
+        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs hover:shadow-md transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-slate-500 text-xs font-semibold uppercase tracking-wider">Completed Sessions</span>
+                    <h3 class="text-2xl font-black text-emerald-600 mt-1">{{ $stats['completed_sessions'] ?? 0 }}</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shadow-xs">
+                    <i class="fa-solid fa-check-double"></i>
+                </div>
+            </div>
+            <div class="mt-3 flex items-center justify-between text-xs">
+                <span class="text-slate-500">Evaluation finished</span>
+                <span class="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full text-[10px]">{{ $stats['completed_sessions'] }} FINALIZED</span>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs hover:shadow-md transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-slate-500 text-xs font-semibold uppercase tracking-wider">Avg Evaluation Time</span>
+                    @if($stats['avg_minutes'] !== null)
+                        <h3 class="text-2xl font-black text-blue-600 mt-1">{{ $stats['avg_minutes'] }} <span class="text-xs font-bold text-slate-500">min</span></h3>
+                    @else
+                        <h3 class="text-sm font-bold text-slate-400 mt-2">No papers evaluated</h3>
+                    @endif
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-xs">
+                    <i class="fa-solid fa-stopwatch"></i>
+                </div>
+            </div>
+            <div class="mt-3 flex items-center justify-between text-xs">
+                @if($stats['avg_minutes'] !== null)
+                    <span class="text-slate-500">Per paper</span>
+                    @if($stats['avg_score'] !== null)
+                        <span class="text-sky-700 font-bold bg-sky-50 px-2 py-0.5 rounded-full text-[10px]">AVG {{ $stats['avg_score'] }}</span>
+                    @endif
+                @else
+                    <span class="text-slate-400">Timings appear once evaluation starts</span>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    <!-- Overall Evaluation Progress -->
+    @php
+        $totalPapers = \App\Models\OsmPaper::count();
+        $evalPapers = \App\Models\OsmPaper::whereIn('status', ['Evaluated', 'Moderated'])->count();
+        $progressPct = $totalPapers > 0 ? round(($evalPapers / $totalPapers) * 100) : 0;
+    @endphp
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
+            <span class="font-bold text-slate-700 flex items-center space-x-1.5">
+                <i class="fa-solid fa-bars-progress text-violet-600"></i>
+                <span>Overall Evaluation Progress</span>
+            </span>
+            <span class="font-mono font-bold text-violet-700">{{ $progressPct }}% ({{ $evalPapers }} / {{ $totalPapers }} papers evaluated)</span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+            <div class="h-2.5 rounded-full transition-all duration-500"
+                 style="width: {{ $progressPct }}%; background: linear-gradient(90deg, #7c3aed 0%, #2563eb 100%);"></div>
+        </div>
+    </div>
+
+    <!-- Filter & Search Toolbar -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5">
+        <form method="GET" action="{{ route('osm.dashboard') }}" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end text-xs">
+            <div class="md:col-span-4 space-y-1">
+                <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Search Title</label>
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 text-[11px]"></i>
+                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Search evaluation title..."
+                           class="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 outline-none transition">
+                </div>
+            </div>
+
+            <div class="md:col-span-3 space-y-1">
+                <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Status</label>
+                <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 outline-none transition">
+                    <option value="All">All statuses</option>
+                    <option value="Evaluating" {{ request('status') == 'Evaluating' ? 'selected' : '' }}>Evaluating</option>
+                    <option value="Completed" {{ request('status') == 'Completed' ? 'selected' : '' }}>Completed</option>
+                    <option value="Draft" {{ request('status') == 'Draft' ? 'selected' : '' }}>Draft</option>
+                    <option value="Moderation" {{ request('status') == 'Moderation' ? 'selected' : '' }}>Moderation</option>
+                </select>
+            </div>
+
+            <div class="md:col-span-3 space-y-1">
+                <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Class</label>
+                <select name="class_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 outline-none transition">
+                    <option value="All">All classes</option>
+                    @foreach($classes as $c)
+                        <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="md:col-span-2 flex items-center gap-2">
+                <button type="submit"
+                        class="w-full py-2 px-4 rounded-xl font-bold text-white transition flex items-center justify-center space-x-1.5 hover:brightness-110 cursor-pointer"
+                        style="background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);">
+                    <i class="fa-solid fa-filter text-[11px]"></i>
+                    <span>Filter</span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Active Evaluation Sessions Table -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-layer-group text-blue-600 text-sm"></i>
+                <h3 class="text-sm font-black text-slate-800">Active Evaluation Sessions</h3>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-600 font-bold text-[11px]">{{ $sessions->total() }} records</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] border-b border-slate-100">
+                    <tr>
+                        <th class="py-3 px-4">Session</th>
+                        <th class="py-3 px-4">Class &middot; Subject</th>
+                        <th class="py-3 px-4 text-center">Sheets</th>
+                        <th class="py-3 px-4">Progress</th>
+                        <th class="py-3 px-4">Status</th>
+                        <th class="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                    @forelse($sessions as $sess)
+                        @php
+                            $total = $sess->total_sheets ?: 1;
+                            $done = $sess->evaluated_sheets ?: 0;
+                            $pct = min(100, round(($done / $total) * 100));
+                            $firstPendingPaper = $sess->papers()->where('status', 'Pending')->first();
+                        @endphp
+                        <tr class="hover:bg-slate-50/70 transition">
+                            <td class="py-3.5 px-4">
+                                <a href="{{ route('osm.sessions.show', $sess->id) }}" class="font-bold text-slate-900 hover:text-blue-600 transition block">
+                                    {{ $sess->title }}
+                                </a>
+                                <span class="text-[11px] text-slate-400">{{ $sess->created_at->format('M d, Y') }} &middot; Max {{ (int)$sess->total_marks }} marks</span>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[10px]">
+                                    {{ $sess->schoolClass?->name ?? 'Class XI' }} / {{ $sess->section?->name ?? 'A' }}
+                                </span>
+                                <div class="text-[11px] font-bold text-slate-600 mt-1">{{ $sess->subject?->name ?? 'English Core' }}</div>
+                            </td>
+                            <td class="py-3.5 px-4 text-center font-bold text-slate-800">
+                                {{ $sess->total_sheets }}
+                            </td>
+                            <td class="py-3.5 px-4 min-w-[150px]">
+                                <div class="flex justify-between text-[11px] mb-1">
+                                    <span class="text-slate-500">{{ $done }}/{{ $sess->total_sheets }}</span>
+                                    <span class="font-bold text-slate-700">{{ $pct }}%</span>
+                                </div>
+                                <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                                    <div class="bg-blue-500 h-1.5 rounded-full" style="width: {{ $pct }}%;"></div>
+                                </div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                @if($sess->status == 'Completed')
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
+                                        <i class="fa-solid fa-circle-check mr-1"></i> Completed
+                                    </span>
+                                @elseif($sess->status == 'Evaluating')
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                                        <i class="fa-solid fa-spinner fa-spin mr-1"></i> Evaluating
+                                    </span>
+                                @elseif($sess->status == 'Moderation')
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">
+                                        <i class="fa-solid fa-scale-balanced mr-1"></i> Moderation
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                                        {{ $sess->status }}
+                                    </span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1.5">
+                                    <a href="{{ route('osm.sessions.show', $sess->id) }}"
+                                       class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px] transition inline-flex items-center space-x-1" title="Open Session Workbench">
+                                        <i class="fa-solid fa-folder-open text-[10px]"></i>
+                                        <span>Open</span>
+                                    </a>
+                                    @if($firstPendingPaper)
+                                        <a href="{{ route('osm.evaluate.canvas', $firstPendingPaper->id) }}"
+                                           class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[11px] transition inline-flex items-center space-x-1" title="Evaluate Papers">
+                                            <i class="fa-solid fa-pen-nib text-[10px]"></i>
+                                            <span>Evaluate</span>
+                                        </a>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="py-12 text-center text-slate-400">
+                                <i class="fa-solid fa-inbox text-3xl mb-2 block text-slate-300"></i>
+                                <p class="text-xs font-medium">No evaluation sessions found matching your criteria.</p>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @if($sessions->hasPages())
+            <div class="px-5 py-3 bg-slate-50/50 border-t border-slate-100">
+                {{ $sessions->links() }}
             </div>
         @endif
-
-        <!-- KPI Stat Cards -->
-        <div class="row mb-3">
-            <div class="col-6 col-lg-3 mb-2">
-                <div class="card osm-stat-card shadow-sm h-100">
-                    <div class="card-body d-flex align-items-center">
-                        <div class="osm-stat-icon osm-bg-violet mr-3">
-                            <i class="fas fa-layer-group"></i>
-                        </div>
-                        <div>
-                            <div class="osm-stat-label text-muted small">Sessions This Year</div>
-                            <div class="osm-stat-value font-weight-bold h4 mb-0">{{ $stats['total_sessions'] ?? 0 }}</div>
-                            <div class="osm-stat-sub text-muted small">{{ $stats['total_sessions'] }} total &middot; {{ $stats['active_evaluating'] }} active</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-6 col-lg-3 mb-2">
-                <div class="card osm-stat-card shadow-sm h-100" style="border-right: 4px solid #7c3aed;">
-                    <div class="card-body d-flex align-items-center">
-                        <div class="osm-stat-icon osm-bg-amber mr-3">
-                            <i class="fas fa-hourglass-half"></i>
-                        </div>
-                        <div>
-                            <div class="osm-stat-label text-muted small">Papers Pending</div>
-                            <div class="osm-stat-value font-weight-bold h4 mb-0 text-amber">{{ $stats['pending_papers'] ?? 0 }}</div>
-                            <div class="osm-stat-sub text-muted small">awaiting evaluation</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-6 col-lg-3 mb-2">
-                <div class="card osm-stat-card shadow-sm h-100">
-                    <div class="card-body d-flex align-items-center">
-                        <div class="osm-stat-icon osm-bg-emerald mr-3">
-                            <i class="fas fa-check-double"></i>
-                        </div>
-                        <div>
-                            <div class="osm-stat-label text-muted small">Completed Sessions</div>
-                            <div class="osm-stat-value font-weight-bold h4 mb-0 text-success">{{ $stats['completed_sessions'] ?? 0 }}</div>
-                            <div class="osm-stat-sub text-success small">{{ $stats['completed_sessions'] }} finalized</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-6 col-lg-3 mb-2">
-                <div class="card osm-stat-card shadow-sm h-100">
-                    <div class="card-body d-flex align-items-center">
-                        <div class="osm-stat-icon osm-bg-sky mr-3">
-                            <i class="fas fa-stopwatch"></i>
-                        </div>
-                        <div>
-                            <div class="osm-stat-label text-muted small">Avg Evaluation Time</div>
-                            <div class="osm-stat-value font-weight-bold h4 mb-0">
-                                @if($stats['avg_minutes'] !== null)
-                                    {{ $stats['avg_minutes'] }}<span style="font-size:0.85rem;font-weight:600;"> min</span>
-                                @else
-                                    <span style="font-size:0.95rem;font-weight:600;">No papers evaluated</span>
-                                @endif
-                            </div>
-                            <div class="osm-stat-sub text-muted small">
-                                @if($stats['avg_minutes'] !== null)
-                                    per paper
-                                    @if($stats['avg_score'] !== null)
-                                        &middot; avg score <strong>{{ $stats['avg_score'] }}</strong>
-                                    @endif
-                                @else
-                                    Timings appear once evaluation starts
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Overall Progress Bar -->
-        @php
-            $totalPapers = \App\Models\OsmPaper::count();
-            $evalPapers = \App\Models\OsmPaper::whereIn('status', ['Evaluated', 'Moderated'])->count();
-            $progressPct = $totalPapers > 0 ? round(($evalPapers / $totalPapers) * 100) : 0;
-        @endphp
-        <div class="card shadow-sm p-3 mb-3 border-0">
-            <div class="d-flex justify-content-between mb-1" style="font-size:0.85rem;font-weight:600;color:#475569;">
-                <span><i class="fas fa-tasks mr-1 text-muted"></i> Overall evaluation progress</span>
-                <span>{{ $progressPct }}% ({{ $evalPapers }} / {{ $totalPapers }} papers evaluated)</span>
-            </div>
-            <div class="progress" style="height:10px;border-radius:6px;">
-                <div class="progress-bar" role="progressbar" style="width: {{ $progressPct }}%; background:#7c3aed;"></div>
-            </div>
-        </div>
-
-        <!-- Filter & Search Toolbar -->
-        <div class="card shadow-sm mb-3">
-            <div class="card-body p-3">
-                <form method="GET" action="{{ route('osm.dashboard') }}" class="form-row align-items-end">
-                    <div class="col-md-4 mb-2">
-                        <label class="small text-muted mb-1 font-weight-bold">Search Title</label>
-                        <div class="input-group input-group-sm">
-                            <input type="text" name="q" value="{{ request('q') }}" class="form-control" placeholder="Search evaluation title...">
-                            <div class="input-group-append">
-                                <span class="input-group-text"><i class="fas fa-search"></i></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-md-3 mb-2">
-                        <label class="small text-muted mb-1 font-weight-bold">Status</label>
-                        <select name="status" class="form-control form-control-sm">
-                            <option value="All">All statuses</option>
-                            <option value="Evaluating" {{ request('status') == 'Evaluating' ? 'selected' : '' }}>Evaluating</option>
-                            <option value="Completed" {{ request('status') == 'Completed' ? 'selected' : '' }}>Completed</option>
-                            <option value="Draft" {{ request('status') == 'Draft' ? 'selected' : '' }}>Draft</option>
-                            <option value="Moderation" {{ request('status') == 'Moderation' ? 'selected' : '' }}>Moderation</option>
-                        </select>
-                    </div>
-
-                    <div class="col-md-3 mb-2">
-                        <label class="small text-muted mb-1 font-weight-bold">Class</label>
-                        <select name="class_id" class="form-control form-control-sm">
-                            <option value="All">All classes</option>
-                            @foreach($classes as $c)
-                                <option value="{{ $c->id }}" {{ request('class_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div class="col-md-2 mb-2 text-right">
-                        <button type="submit" class="btn btn-sm btn-dark btn-block">
-                            <i class="fas fa-filter mr-1"></i> Filter
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Active Evaluation Sessions Table -->
-        <div class="card shadow-sm">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <h6 class="font-weight-bold mb-0 text-dark"><i class="fas fa-layer-group text-primary mr-1"></i> Active Evaluation Sessions</h6>
-                <span class="badge badge-light border">{{ $sessions->total() }} records</span>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="thead-light">
-                        <tr>
-                            <th>Session</th>
-                            <th>Class &middot; Subject</th>
-                            <th class="text-center">Sheets</th>
-                            <th>Progress</th>
-                            <th>Status</th>
-                            <th class="text-right">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($sessions as $sess)
-                            @php
-                                $total = $sess->total_sheets ?: 1;
-                                $done = $sess->evaluated_sheets ?: 0;
-                                $pct = min(100, round(($done / $total) * 100));
-                            @endphp
-                            <tr>
-                                <td>
-                                    <div class="font-weight-bold text-dark">
-                                        <a href="{{ route('osm.sessions.show', $sess->id) }}" class="text-dark">{{ $sess->title }}</a>
-                                    </div>
-                                    <small class="text-muted">{{ $sess->created_at->format('M d, Y') }} &middot; Max {{ (int)$sess->total_marks }} marks</small>
-                                </td>
-                                <td>
-                                    <span class="badge badge-light border">{{ $sess->schoolClass?->name ?? 'Class XI' }} / {{ $sess->section?->name ?? 'A' }}</span>
-                                    <div class="small font-weight-bold text-secondary mt-1">{{ $sess->subject?->name ?? 'English Core' }}</div>
-                                </td>
-                                <td class="text-center font-weight-bold">
-                                    {{ $sess->total_sheets }}
-                                </td>
-                                <td style="min-width: 150px;">
-                                    <div class="d-flex justify-content-between small mb-1">
-                                        <span>{{ $done }}/{{ $sess->total_sheets }}</span>
-                                        <span class="font-weight-bold">{{ $pct }}%</span>
-                                    </div>
-                                    <div class="progress" style="height: 6px;">
-                                        <div class="progress-bar bg-info" style="width: {{ $pct }}%;"></div>
-                                    </div>
-                                </td>
-                                <td>
-                                    @if($sess->status == 'Completed')
-                                        <span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i> Completed</span>
-                                    @elseif($sess->status == 'Evaluating')
-                                        <span class="badge badge-warning px-2 py-1"><i class="fas fa-spinner fa-spin mr-1"></i> Evaluating</span>
-                                    @elseif($sess->status == 'Moderation')
-                                        <span class="badge badge-primary px-2 py-1"><i class="fas fa-balance-scale mr-1"></i> Moderation</span>
-                                    @else
-                                        <span class="badge badge-secondary px-2 py-1">{{ $sess->status }}</span>
-                                    @endif
-                                </td>
-                                <td class="text-right">
-                                    <div class="btn-group btn-group-sm">
-                                        <a href="{{ route('osm.sessions.show', $sess->id) }}" class="btn btn-outline-primary" title="Open Session Workbench">
-                                            <i class="fas fa-folder-open mr-1"></i> Open
-                                        </a>
-                                        @php
-                                            $firstPendingPaper = $sess->papers()->where('status', 'Pending')->first();
-                                        @endphp
-                                        @if($firstPendingPaper)
-                                            <a href="{{ route('osm.evaluate.canvas', $firstPendingPaper->id) }}" class="btn btn-outline-success" title="Evaluate Papers">
-                                                <i class="fas fa-pen-nib mr-1"></i> Evaluate
-                                            </a>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="text-center py-4 text-muted">
-                                    <i class="fas fa-inbox fa-3x mb-2 text-muted"></i>
-                                    <p class="mb-0">No evaluation sessions found matching your criteria.</p>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-            @if($sessions->hasPages())
-                <div class="card-footer bg-white py-2">
-                    {{ $sessions->links() }}
-                </div>
-            @endif
-        </div>
     </div>
-</section>
-
-<style>
-    .osm-stat-card { border-radius: 8px; border: 1px solid #e2e8f0; }
-    .osm-stat-icon {
-        width: 44px; height: 44px; border-radius: 8px;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 1.25rem; color: #fff;
-    }
-    .osm-bg-violet { background-color: #8b5cf6; }
-    .osm-bg-amber { background-color: #f59e0b; }
-    .osm-bg-emerald { background-color: #10b981; }
-    .osm-bg-sky { background-color: #0284c7; }
-</style>
+</div>
 @endsection
-

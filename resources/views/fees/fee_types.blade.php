@@ -5,13 +5,15 @@
 @section('content')
 <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-            <div class="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
-                <i class="fa-solid fa-list-check"></i>
-                <span>Fee Structure</span>
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); color: #ffffff;">
+                <i class="fa-solid fa-list-check" style="color: #ffffff;"></i>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Fee Heads</h1>
-            <p class="text-xs text-slate-500 mt-1">Reusable fee heads (Tuition, Transport, Exam, …). Fee groups use them, so the same head can be reported across groups and sessions. Prices are set in <a href="{{ route('fees.groups') }}" class="underline">Fee Groups</a>.</p>
+            <div>
+                <div class="text-[11px] font-bold text-blue-700 uppercase tracking-wider">Fee Structure</div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Fee Heads</h1>
+                <p class="text-xs text-slate-600 mt-0.5">Reusable fee heads (Tuition, Transport, Exam, …). Fee groups use them, so the same head can be reported across groups and sessions. Prices are set in <a href="{{ route('fees.groups') }}" class="underline font-semibold text-blue-700">Fee Groups</a>.</p>
+            </div>
         </div>
     </div>
 
@@ -61,13 +63,13 @@
                                     @forelse($groupNames as $gn)
                                         <span class="bg-slate-100 text-slate-700 font-semibold px-2 py-0.5 rounded text-[10px] inline-block mb-0.5">{{ $gn }}</span>
                                     @empty
-                                        <span class="text-slate-400">Not used yet</span>
+                                        <span class="text-slate-500">Not used yet</span>
                                     @endforelse
                                 </td>
-                                <td class="py-3 px-4 text-slate-500">{{ $h->description ?: '—' }}</td>
+                                <td class="py-3 px-4 text-slate-600">{{ $h->description ?: '—' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="text-center py-8 text-slate-400">No fee heads yet.</td></tr>
+                            <tr><td colspan="4" class="text-center py-8 text-slate-500">No fee heads yet.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

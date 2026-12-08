@@ -57,6 +57,7 @@ class Kernel extends HttpKernel
         'auth' => \App\Http\Middleware\Authenticate::class,
         'action.allowed' => \App\Http\Middleware\EnsureActionAllowed::class,
         'module.allowed' => \App\Http\Middleware\EnsureModuleAllowed::class,
+        'password.changed' => \App\Http\Middleware\EnsurePasswordChanged::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'cache.headers' => \Illuminate\Http\Middleware\SetCacheHeaders::class,
         'can' => \Illuminate\Auth\Middleware\Authorize::class,

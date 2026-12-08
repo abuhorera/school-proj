@@ -384,9 +384,10 @@ class FrontOfficeController extends Controller
         }
 
         $passes = $query->latest()->get();
+        $requestedCount = GatePass::where('status', 'requested')->count();
         $students = Student::orderBy('first_name')->get();
 
-        return view('front_office.gate_passes', compact('school', 'passes', 'students', 'statusFilter'));
+        return view('front_office.gate_passes', compact('school', 'passes', 'students', 'statusFilter', 'requestedCount'));
     }
 
     public function createGatePass(Request $request)
@@ -436,13 +437,17 @@ class FrontOfficeController extends Controller
 
     public function updateGatePassStatus(Request $request, $id)
     {
+        $validated = $request->validate([
+            'status' => 'required|in:approved,rejected,out,returned',
+        ]);
+
         $pass = GatePass::findOrFail($id);
-        $newStatus = $request->status;
+        $newStatus = $validated['status'];
 
         $updates = ['status' => $newStatus];
-        if ($newStatus == 'out') {
+        if ($newStatus === 'out') {
             $updates['out_time'] = Carbon::now();
-        } elseif ($newStatus == 'returned') {
+        } elseif ($newStatus === 'returned') {
             $updates['in_time'] = Carbon::now();
         }
 

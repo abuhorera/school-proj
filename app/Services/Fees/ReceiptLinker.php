@@ -43,7 +43,7 @@ class ReceiptLinker
             }
 
             FeePaymentItem::create(['fee_payment_id' => $payment->id, 'allocation_id' => $a->id, 'amount' => $amount, 'fine' => 0]);
-            $this->fines->freeze($a);
+            $this->fines->freeze($a, \Carbon\Carbon::parse($payment->payment_date));
             $a->paid_amount = round((float) $a->paid_amount + $amount, 2);
             $a->syncStatus();
             FeeLedger::within(

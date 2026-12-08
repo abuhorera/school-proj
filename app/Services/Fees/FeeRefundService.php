@@ -52,11 +52,14 @@ class FeeRefundService
         ];
 
         if (!Gate::forUser($user)->allows('fees.concession.approve')) {
-            if (FeeRefund::where('student_id', $student->id)->where('status', FeeRefund::PENDING)->exists()) {
-                throw ValidationException::withMessages(['student' => 'A refund for this student is already waiting for approval.']);
-            }
+            return DB::transaction(function () use ($student, $data) {
+                $this->credit->lockStudent($student->id);
+                if (FeeRefund::where('student_id', $student->id)->where('status', FeeRefund::PENDING)->exists()) {
+                    throw ValidationException::withMessages(['student' => 'A refund for this student is already waiting for approval.']);
+                }
 
-            return ['status' => 'pending', 'refund' => FeeRefund::create($data)];
+                return ['status' => 'pending', 'refund' => FeeRefund::create($data)];
+            });
         }
 
         return DB::transaction(function () use ($data, $user) {

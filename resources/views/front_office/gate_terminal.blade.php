@@ -7,47 +7,35 @@
     @include('front_office.partials.subnav')
 
     <!-- Terminal Header Screen -->
-    <div class="bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 border border-slate-800 rounded-2xl p-6 text-white shadow-xl">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
-            <div class="flex items-center space-x-3">
-                <div class="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center text-2xl font-bold">
-                    <i class="fa-solid fa-barcode"></i>
-                </div>
-                <div>
-                    <div class="flex items-center space-x-2">
-                        <h2 class="text-lg font-bold text-white tracking-wide">Main Gate 1 — Security Control Console</h2>
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span>
-                            ONLINE ACTIVE
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-400">Scan student gate pass RFID barcode or enter pass number for departure/return verification</p>
-                </div>
-            </div>
+    <x-glass-banner
+        theme="emerald"
+        eyebrow="ONLINE ACTIVE"
+        title="Main Gate 1 — Security Control Console"
+        subtitle="Scan student gate pass RFID barcode or enter pass number for departure/return verification"
+        icon="fa-solid fa-barcode"
+    >
+        <x-slot:actions>
+            <a href="{{ route('front-office.gate-passes') }}" class="px-4 py-2 text-xs font-bold text-slate-700 bg-white/95 hover:bg-white rounded-full border border-emerald-200 shadow-xs transition">
+                &larr; Passes Registry
+            </a>
+            <a href="{{ route('front-office.gate-terminal') }}" class="px-4 py-2 text-xs font-bold rounded-full hover:brightness-110 transition" style="background: linear-gradient(135deg, #059669 0%, #0d9488 100%); color: #ffffff; box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.45);">
+                Clear Screen
+            </a>
+        </x-slot:actions>
+    </x-glass-banner>
 
-            <div class="flex items-center space-x-2">
-                <a href="{{ route('front-office.gate-passes') }}" class="px-3.5 py-2 text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 transition">
-                    &larr; Passes Registry
-                </a>
-                <a href="{{ route('front-office.gate-terminal') }}" class="px-3.5 py-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 transition">
-                    Clear Screen
-                </a>
+    <!-- Scanner Input Bar -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+        <form method="GET" action="{{ route('front-office.gate-terminal') }}" class="flex flex-wrap items-center gap-2.5 max-w-2xl">
+            <div class="relative flex-1 min-w-[240px]">
+                <i class="fa-solid fa-qrcode absolute left-3.5 top-3.5 text-emerald-600 text-base"></i>
+                <input type="text" name="pass" value="{{ $queryPass }}" autofocus placeholder="Scan Barcode / Enter Pass # (e.g. GP-2026-101)..." class="w-full bg-slate-50 text-slate-900 font-mono text-sm rounded-xl pl-11 pr-4 py-2.5 border-2 border-slate-200 focus:outline-none focus:border-emerald-500 transition">
             </div>
-        </div>
-
-        <!-- Scanner Input Bar -->
-        <div class="pt-5 max-w-2xl">
-            <form method="GET" action="{{ route('front-office.gate-terminal') }}" class="flex items-center gap-2">
-                <div class="relative flex-1">
-                    <i class="fa-solid fa-qrcode absolute left-3.5 top-3.5 text-emerald-400 text-base"></i>
-                    <input type="text" name="pass" value="{{ $queryPass }}" autofocus placeholder="Scan Barcode / Enter Pass # (e.g. GP-2026-101)..." class="w-full bg-slate-900 text-white font-mono text-sm rounded-xl pl-11 pr-4 py-3 border-2 border-slate-700 focus:outline-none focus:border-emerald-500 transition shadow-inner">
-                </div>
-                <button type="submit" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition shadow-lg flex items-center space-x-2">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                    <span>Verify Pass</span>
-                </button>
-            </form>
-        </div>
+            <button type="submit" class="px-6 py-3 font-bold text-xs rounded-full transition hover:brightness-110 flex items-center space-x-2 cursor-pointer" style="background: linear-gradient(135deg, #059669 0%, #0d9488 100%); color: #ffffff; box-shadow: 0 8px 20px -4px rgba(16, 185, 129, 0.45);">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <span>Verify Pass</span>
+            </button>
+        </form>
     </div>
 
     <!-- Scanner Output Area: Found Pass vs Stream -->

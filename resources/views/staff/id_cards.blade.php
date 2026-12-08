@@ -77,11 +77,11 @@
         @forelse($staff as $st)
         <div class="badge-card bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between transition hover:shadow-md">
             <!-- Badge Header -->
-            <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-pink-900 text-white p-3.5 text-center relative">
-                <div class="w-8 h-8 rounded-full bg-white/10 backdrop-blur-xs text-white mx-auto flex items-center justify-center mb-1 text-sm border border-white/20">
-                    <i class="fa-solid fa-graduation-cap"></i>
+            <div class="bg-slate-900 text-white p-3.5 text-center relative" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #831843 100%); color: #ffffff;">
+                <div class="w-8 h-8 rounded-full bg-white/15 text-white mx-auto flex items-center justify-center mb-1 text-sm border border-white/25">
+                    <i class="fa-solid fa-graduation-cap" style="color: #ffffff;"></i>
                 </div>
-                <h4 class="font-black text-xs tracking-wider uppercase truncate">{{ $school->name ?? 'Greenwood High School' }}</h4>
+                <h4 class="font-black text-xs tracking-wider uppercase truncate" style="color: #ffffff;">{{ $school->name ?? 'Greenwood High School' }}</h4>
                 <p class="text-[9px] text-pink-200 uppercase font-bold tracking-widest mt-0.5">Staff Identity Card</p>
             </div>
 

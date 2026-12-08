@@ -1,0 +1,41 @@
+<svg width="1200" height="220" viewBox="0 0 1200 220" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="baseBg" x1="0" y1="0" x2="1200" y2="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="52%" stop-color="#F6FAFF"/>
+      <stop offset="78%" stop-color="#E6F0FF"/>
+      <stop offset="100%" stop-color="#DDD6FE"/>
+    </linearGradient>
+    <linearGradient id="waveOne" x1="650" y1="220" x2="1180" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DBEAFE" stop-opacity="0.15"/>
+      <stop offset="55%" stop-color="#93C5FD" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#A5B4FC" stop-opacity="0.52"/>
+    </linearGradient>
+    <linearGradient id="waveTwo" x1="760" y1="220" x2="1200" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C7D2FE" stop-opacity="0.22"/>
+      <stop offset="60%" stop-color="#818CF8" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#C084FC" stop-opacity="0.46"/>
+    </linearGradient>
+    <radialGradient id="topGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1060 40) rotate(135) scale(260 150)">
+      <stop offset="0%" stop-color="#93C5FD" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#93C5FD" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bottomLavender" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1160 200) rotate(-145) scale(240 130)">
+      <stop offset="0%" stop-color="#C084FC" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#C084FC" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="220" fill="url(#baseBg)"/>
+  <rect width="1200" height="220" fill="url(#topGlow)"/>
+
+  <!-- Sweeping layered wave ribbons on the right -->
+  <path d="M580 220C705 190 770 112 885 78C990 47 1075 68 1200 0V220H580Z" fill="url(#waveOne)"/>
+  <path d="M720 220C825 182 885 95 995 72C1082 54 1140 82 1200 32V220H720Z" fill="url(#waveTwo)"/>
+  <path d="M845 220C930 175 995 130 1085 112C1135 102 1172 112 1200 94V220H845Z" fill="#FFFFFF" fill-opacity="0.24"/>
+
+  <rect width="1200" height="220" fill="url(#bottomLavender)"/>
+
+  <!-- Subtle specular top highlight -->
+  <line x1="24" y1="1.5" x2="1176" y2="1.5" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="2"/>
+</svg>

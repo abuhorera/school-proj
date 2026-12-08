@@ -43,6 +43,13 @@ class FeeStructureService
         $rows = $this->normaliseRows($data['fees'] ?? []);
         $sessionId = (int) ($data['session_id'] ?? 0) ?: ($group?->session_id ?? AcademicSession::currentId());
 
+        if (AcademicSession::feesLocked($sessionId)) {
+            throw ValidationException::withMessages(['session_id' => 'Fees for this session are closed (year-end done), so fee groups cannot be changed.']);
+        }
+        if ($group && (int) $group->session_id !== (int) $sessionId && AcademicSession::feesLocked($group->session_id)) {
+            throw ValidationException::withMessages(['session_id' => 'Fees for this group\'s session are closed (year-end done).']);
+        }
+
         return DB::transaction(function () use ($data, $rows, $sessionId, $group) {
             $schoolId = $group?->school_id ?? (\App\Models\School::first()->id ?? 1);
 
@@ -129,6 +136,9 @@ class FeeStructureService
     public function copyToSession(FeeGroup $group, int $targetSessionId, ?string $newName = null): FeeGroup
     {
         $target = AcademicSession::findOrFail($targetSessionId);
+        if (AcademicSession::feesLocked($target->id)) {
+            throw ValidationException::withMessages(['session_id' => "Fees for {$target->name} are closed (year-end done), so groups cannot be copied into it."]);
+        }
         $source = $group->session;
         $group->load('feeTypes.feeMasters');
 
@@ -281,8 +291,14 @@ class FeeStructureService
         }
 
         DB::transaction(function () use ($allocation, $reason) {
-            $a = StudentFeeAllocation::lockForUpdate()->findOrFail($allocation->id);
+            $a = StudentFeeAllocation::with('feeMaster.feeType')->lockForUpdate()->findOrFail($allocation->id);
             $name = $a->feeMaster?->feeType?->name ?? 'This fee';
+            if (AcademicSession::feesLocked($a->feeMaster?->session_id)) {
+                throw ValidationException::withMessages(['reason' => "{$name}: fees for this session are closed (year-end done)."]);
+            }
+            if ($a->isAdjustedAway()) {
+                throw ValidationException::withMessages(['reason' => "{$name} has already been {$a->status} and is kept on record."]);
+            }
 
             $paid = (float) $a->paid_amount > 0 || (float) $a->fine_paid > 0
                 || FeePaymentItem::where('allocation_id', $a->id)
@@ -342,17 +358,21 @@ class FeeStructureService
             $applied = 0;
             $skipped = 0;
 
-            $items = StudentFeeAllocation::where('fee_master_id', $master->id)->lockForUpdate()->get();
+            $items = StudentFeeAllocation::with('discount')->where('fee_master_id', $master->id)->lockForUpdate()->get();
             foreach ($items as $a) {
                 if ($a->isAdjustedAway()) {
                     $skipped++;
                     continue;
                 }
-                $newFinal = round(max(0, $newAmount - (float) $a->discount_amount), 2);
+                $newDiscount = $a->discount && $a->discount->type === 'percentage'
+                    ? $a->discount->amountFor($newAmount)
+                    : min((float) $a->discount_amount, $newAmount);
+                $newFinal = round(max(0, $newAmount - $newDiscount), 2);
                 if ($newFinal + 0.009 < (float) $a->paid_amount) {
                     $skipped++; // already paid more than the new price
                     continue;
                 }
+                $a->discount_amount = $newDiscount;
                 $a->final_amount = $newFinal;
                 $a->syncStatus(force: true);
                 \App\Services\Fees\FeeLedger::within(

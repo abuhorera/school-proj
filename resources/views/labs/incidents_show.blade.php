@@ -1,117 +1,129 @@
 @extends('layouts.app')
 
+@section('title', $incident->incident_no . ' - Lab Incident Dossier')
+
 @section('content')
-<div class="content-wrapper">
-    <div class="content p-4">
-        @include('labs._header', [
-            'title' => $incident->incident_no . ' · ' . Str::limit($incident->title, 40),
-            'subtitle' => 'Incident dossier and resolution audit trail.',
-            'hideSetupBtn' => true
-        ])
+<div class="px-4 py-3 space-y-6">
+    @include('labs._header', [
+        'title' => $incident->incident_no . ' · ' . Str::limit($incident->title, 45),
+        'subtitle' => 'Incident dossier, safety findings, and resolution audit trail.',
+        'hideSetupBtn' => true
+    ])
 
-        <div class="row">
-            <div class="col-lg-8 mb-4">
-                <div class="cr-panel h-100">
-                    <div class="cr-panel-head">
-                        <h6 class="cr-panel-title">
-                            <i class="fas fa-file-medical-alt text-primary mr-1"></i> Incident Dossier: {{ $incident->incident_no }}
-                        </h6>
-                        <span class="badge badge-{{ $incident->status === 'open' ? 'danger' : 'success' }} px-3 py-1 font-weight-bold" style="font-size: 13px;">
-                            {{ ucfirst($incident->status) }}
-                        </span>
-                    </div>
-
-                    <div class="cr-panel-body">
-                        <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
-                            <div>
-                                <h4 class="font-weight-bold text-dark mb-1">{{ $incident->title }}</h4>
-                                <span class="badge {{ $incident->severity_badge_class }} mr-2">{{ ucfirst($incident->severity) }}</span>
-                                <span class="badge badge-light border">{{ $incident->type_label }}</span>
-                            </div>
-                            <div class="text-right">
-                                <b class="text-dark d-block">{{ $incident->occurred_at->format('d M Y') }}</b>
-                                <small class="text-muted">{{ $incident->occurred_at->format('H:i A') }}</small>
-                            </div>
-                        </div>
-
-                        <div class="mb-4">
-                            <label class="text-muted font-weight-bold text-uppercase small">Laboratory</label>
-                            <p class="font-weight-bold text-dark mb-0">
-                                @if($incident->lab)
-                                    <a href="{{ route('labs.show', $incident->lab->id) }}">{{ $incident->lab->name }}</a>
-                                    <span class="text-muted font-weight-normal">({{ $incident->lab->code }} &middot; {{ $incident->lab->floor }})</span>
-                                @else
-                                    Not specified
-                                @endif
-                            </p>
-                        </div>
-
-                        <div class="mb-4">
-                            <label class="text-muted font-weight-bold text-uppercase small">Detailed Description</label>
-                            <div class="p-3 bg-light rounded text-dark" style="line-height: 1.6;">
-                                {{ $incident->description ?: 'No detailed narrative provided.' }}
-                            </div>
-                        </div>
-
-                        <div class="mb-4">
-                            <label class="text-muted font-weight-bold text-uppercase small">People Involved / Witnesses</label>
-                            <p class="text-dark mb-0">{{ $incident->people_involved ?: 'None listed.' }}</p>
-                        </div>
-
-                        <div class="mb-0">
-                            <label class="text-muted font-weight-bold text-uppercase small">First Aid / Immediate Action Taken</label>
-                            <p class="text-dark mb-0">{{ $incident->action_taken ?: 'None listed.' }}</p>
-                        </div>
-                    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 8 Cols: Dossier -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-file-medical text-indigo-600 text-sm"></i>
+                    <h2 class="text-sm font-black text-slate-800">Incident Dossier: {{ $incident->incident_no }}</h2>
                 </div>
+                <span class="px-3 py-1 rounded-full text-[11px] font-black uppercase border {{ $incident->status === 'open' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200' }}">
+                    {{ ucfirst($incident->status) }}
+                </span>
             </div>
 
-            <div class="col-lg-4 mb-4">
-                <div class="cr-panel h-100">
-                    <div class="cr-panel-head">
-                        <h6 class="cr-panel-title">
-                            <i class="fas fa-tasks text-success mr-1"></i> Status & Resolution
-                        </h6>
+            <div class="p-6 space-y-5 text-xs">
+                <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100">
+                    <div>
+                        <h3 class="text-lg font-black text-slate-900 mb-2">{{ $incident->title }}</h3>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase {{ $incident->severity === 'serious' ? 'bg-rose-100 text-rose-800' : ($incident->severity === 'moderate' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-700') }}">
+                                {{ ucfirst($incident->severity) }}
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
+                                {{ $incident->type_label }}
+                            </span>
+                        </div>
                     </div>
+                    <div class="text-right">
+                        <div class="font-black text-slate-900 text-sm">{{ $incident->occurred_at->format('d M Y') }}</div>
+                        <div class="text-[11px] text-slate-400">{{ $incident->occurred_at->format('h:i A') }}</div>
+                    </div>
+                </div>
 
-                    <div class="cr-panel-body">
-                        @if($incident->status === 'open')
-                            <div class="alert alert-warning mb-3">
-                                <i class="fas fa-exclamation-triangle mr-1"></i> This incident is currently <b>OPEN</b> and requires resolution review.
-                            </div>
-
-                            <form action="{{ route('labs.incidents.close', $incident->id) }}" method="POST">
-                                @csrf
-                                <div class="form-group mb-3">
-                                    <label class="font-weight-bold">Closing / Resolution Notes <span class="text-danger">*</span></label>
-                                    <textarea name="closing_note" class="form-control" rows="4" placeholder="Detail corrective action, repairs conducted, replacement of items or safety briefing given…" required></textarea>
-                                </div>
-                                <button type="submit" class="btn btn-solid w-100 py-2">
-                                    <i class="fas fa-check-double mr-1"></i> Mark as Closed
-                                </button>
-                            </form>
-                        @else
-                            <div class="alert alert-success mb-3">
-                                <i class="fas fa-check-circle mr-1"></i> This incident was marked as <b>CLOSED</b> on {{ $incident->closed_at ? $incident->closed_at->format('d M Y, H:i') : '' }}.
-                            </div>
-
-                            @if($incident->closing_note)
-                                <label class="text-muted font-weight-bold text-uppercase small">Resolution Notes</label>
-                                <div class="p-3 bg-light rounded text-dark mb-3">
-                                    {{ $incident->closing_note }}
-                                </div>
-                            @endif
-                        @endif
-
-                        <hr>
-                        <a href="{{ route('labs.incidents') }}" class="btn btn-light btn-block">
-                            <i class="fas fa-arrow-left mr-1"></i> Back to Incident Log
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Laboratory</div>
+                    @if($incident->lab)
+                        <a href="{{ route('labs.show', $incident->lab->id) }}" class="font-bold text-indigo-600 hover:underline text-sm">
+                            {{ $incident->lab->name }}
                         </a>
+                        <span class="text-slate-400 ml-1">({{ $incident->lab->code }} · {{ $incident->lab->floor }})</span>
+                    @else
+                        <span class="text-slate-400">Not specified</span>
+                    @endif
+                </div>
+
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Detailed Description</div>
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 leading-relaxed">
+                        {{ $incident->description ?: 'No detailed narrative provided.' }}
                     </div>
+                </div>
+
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">People Involved / Witnesses</div>
+                    <div class="text-slate-800 font-medium">{{ $incident->people_involved ?: 'None listed.' }}</div>
+                </div>
+
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">First Aid / Immediate Action Taken</div>
+                    <div class="text-slate-800 font-medium">{{ $incident->action_taken ?: 'None listed.' }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right 4 Cols: Resolution & Action -->
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+            <div class="px-5 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center gap-2">
+                <i class="fa-solid fa-list-check text-emerald-600 text-sm"></i>
+                <h2 class="text-sm font-black text-slate-800">Status &amp; Resolution</h2>
+            </div>
+
+            <div class="p-5 space-y-4 text-xs">
+                @if($incident->status === 'open')
+                    <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2.5">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5"></i>
+                        <span>This incident is currently <strong>OPEN</strong> and requires resolution review.</span>
+                    </div>
+
+                    <form action="{{ route('labs.incidents.close', $incident->id) }}" method="POST" class="space-y-3">
+                        @csrf
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1.5">Closing / Resolution Notes <span class="text-rose-500">*</span></label>
+                            <textarea name="closing_note" rows="4" required placeholder="Detail corrective action, repairs, replacements, or safety briefing conducted..."
+                                      class="w-full text-xs py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none"></textarea>
+                        </div>
+                        <button type="submit"
+                                class="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white transition cursor-pointer hover:brightness-110"
+                                style="background: linear-gradient(135deg, #059669 0%, #10b981 100%);">
+                            <i class="fa-solid fa-check-double mr-1.5"></i> Mark as Closed
+                        </button>
+                    </form>
+                @else
+                    <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-start gap-2.5">
+                        <i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i>
+                        <span>Closed on <strong>{{ $incident->closed_at ? $incident->closed_at->format('d M Y, H:i') : 'recorded date' }}</strong>.</span>
+                    </div>
+
+                    @if($incident->closing_note)
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Resolution Notes</div>
+                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 leading-relaxed">
+                                {{ $incident->closing_note }}
+                            </div>
+                        </div>
+                    @endif
+                @endif
+
+                <div class="pt-3 border-t border-slate-100">
+                    <a href="{{ route('labs.incidents') }}"
+                       class="w-full py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-arrow-left"></i> Back to Incident Log
+                    </a>
                 </div>
             </div>
         </div>
     </div>
 </div>
 @endsection
-

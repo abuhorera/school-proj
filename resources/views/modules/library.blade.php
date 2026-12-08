@@ -3,7 +3,7 @@
 @section('title', 'Library Management System')
 
 @section('content')
-<div class="space-y-6">
+<div class="px-4 py-3 space-y-6">
 
     <!-- Top Breadcrumb & Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
@@ -16,8 +16,8 @@
                 <span class="text-blue-600 font-semibold">Library</span>
             </div>
             <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-lg shadow-sm">
-                    <i class="fa-solid fa-book-bookmark"></i>
+                <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                    <i class="fa-solid fa-book-open" style="color: #ffffff;"></i>
                 </div>
                 <div>
                     <h1 class="text-xl font-bold text-slate-900 tracking-tight">Library Management &amp; OPAC Catalog</h1>
@@ -47,12 +47,12 @@
             <a href="{{ route('modules.library', ['tab' => 'issue-return']) }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'issue-return' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
                 <i class="fa-solid fa-repeat"></i>
                 <span>Issue / Return Desk</span>
-                <span class="ml-1 bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0.2 rounded-full font-bold">{{ count($issues->where('status', 'Issued')) }}</span>
+                <span class="ml-1 bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0.5 rounded-full font-bold">{{ count($issues->where('status', 'Issued')) }}</span>
             </a>
             <a href="{{ route('modules.library', ['tab' => 'books']) }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'books' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
                 <i class="fa-solid fa-book"></i>
                 <span>Master Catalog</span>
-                <span class="ml-1 bg-blue-100 text-blue-700 text-[10px] px-1.5 py-0.2 rounded-full font-bold">{{ count($books) }}</span>
+                <span class="ml-1 bg-blue-100 text-blue-700 text-[10px] px-1.5 py-0.5 rounded-full font-bold">{{ count($books) }}</span>
             </a>
             <a href="{{ route('modules.library', ['tab' => 'categories']) }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'categories' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
                 <i class="fa-solid fa-tags"></i>
@@ -60,9 +60,9 @@
             </a>
         </div>
 
-        <div class="relative w-56 hidden sm:block">
+        <div class="relative w-full sm:w-64">
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs text-slate-400"></i>
-            <input type="text" id="librarySearchInput" onkeyup="filterLibraryTable()" placeholder="Search title, ISBN, author..." class="w-full bg-white border border-slate-300 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500">
+            <input type="text" id="librarySearchInput" onkeyup="filterLibraryTable()" placeholder="Search title, ISBN, member..." class="w-full bg-white border border-slate-300 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500">
         </div>
     </div>
 
@@ -110,16 +110,24 @@
             </div>
         </div>
 
+        @php
+            $overdueCount = $issues->filter(function ($iss) {
+                return ($iss->status === 'Overdue') || ($iss->status === 'Issued' && !empty($iss->due_date) && \Carbon\Carbon::parse($iss->due_date)->isPast());
+            })->count();
+            $totalFines = (float) $issues->sum('fine_amount');
+        @endphp
+
         <!-- Overdue Penalties -->
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex items-center justify-between">
             <div class="space-y-1">
-                <div class="text-xs font-medium text-slate-500">Overdue Penalties</div>
-                <div class="text-2xl font-bold text-slate-900">0</div>
-                <div class="text-[11px] text-purple-600 font-medium flex items-center">
-                    <i class="fa-solid fa-shield-check mr-1"></i> Zero Overdue Fines
+                <div class="text-xs font-medium text-slate-500">Overdue &amp; Penalties</div>
+                <div class="text-2xl font-bold {{ $overdueCount > 0 ? 'text-rose-600' : 'text-slate-900' }}">{{ $overdueCount }}</div>
+                <div class="text-[11px] {{ $overdueCount > 0 ? 'text-rose-600' : 'text-purple-600' }} font-medium flex items-center">
+                    <i class="fa-solid fa-shield-halved mr-1"></i>
+                    {{ $totalFines > 0 ? '₹' . number_format($totalFines, 2) . ' fines recorded' : ($overdueCount > 0 ? $overdueCount . ' overdue return(s)' : 'Zero Overdue Fines') }}
                 </div>
             </div>
-            <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-xl">
+            <div class="w-12 h-12 rounded-xl {{ $overdueCount > 0 ? 'bg-rose-50 text-rose-600' : 'bg-purple-50 text-purple-600' }} flex items-center justify-center text-xl">
                 <i class="fa-solid fa-receipt"></i>
             </div>
         </div>
@@ -160,7 +168,10 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($issues as $iss)
-                            <tr class="hover:bg-slate-50/80 transition">
+                            @php
+                                $isOverdue = ($iss->status === 'Overdue') || ($iss->status === 'Issued' && !empty($iss->due_date) && \Carbon\Carbon::parse($iss->due_date)->isPast());
+                            @endphp
+                            <tr class="hover:bg-slate-50/80 transition library-filter-row">
                                 <td class="py-3.5 px-4 font-bold text-slate-900">
                                     <div class="flex items-center space-x-2">
                                         <i class="fa-solid fa-book text-slate-400"></i>
@@ -169,16 +180,20 @@
                                 </td>
                                 <td class="py-3.5 px-4">
                                     <div class="font-bold text-slate-900">{{ $iss->member_name }}</div>
-                                    <span class="inline-flex items-center px-2 py-0.2 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                                         {{ $iss->member_type }}
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-4 font-medium text-slate-700">{{ $iss->issue_date }}</td>
-                                <td class="py-3.5 px-4 font-medium text-slate-700">{{ $iss->due_date }}</td>
+                                <td class="py-3.5 px-4 font-medium {{ $isOverdue ? 'text-rose-600 font-bold' : 'text-slate-700' }}">{{ $iss->due_date }}</td>
                                 <td class="py-3.5 px-4">
                                     @if($iss->status == 'Returned')
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                             <i class="fa-solid fa-check mr-1 text-emerald-600"></i> Returned
+                                        </span>
+                                    @elseif($isOverdue)
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                            <i class="fa-solid fa-triangle-exclamation mr-1 text-rose-600"></i> Overdue
                                         </span>
                                     @else
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
@@ -188,7 +203,7 @@
                                 </td>
                                 <td class="py-3.5 px-4 text-right">
                                     @if($iss->status == 'Issued')
-                                        <button type="button" onclick="alert('Book returned successfully! Stock updated.');" class="inline-flex items-center space-x-1 bg-white hover:bg-emerald-50 border border-slate-300 hover:border-emerald-300 text-emerald-700 font-semibold text-xs px-2.5 py-1.5 rounded-lg shadow-sm transition">
+                                        <button type="button" onclick="alert('Book returned successfully! Stock updated.');" class="inline-flex items-center space-x-1 bg-white hover:bg-emerald-50 border border-slate-300 hover:border-emerald-300 text-emerald-700 font-semibold text-xs px-2.5 py-1.5 rounded-lg shadow-sm transition cursor-pointer">
                                             <i class="fa-solid fa-rotate-left text-[11px]"></i>
                                             <span>Return Book</span>
                                         </button>
@@ -235,8 +250,8 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                        @foreach($categories as $c)
-                            <tr class="hover:bg-slate-50/80 transition">
+                        @forelse($categories as $c)
+                            <tr class="hover:bg-slate-50/80 transition library-filter-row">
                                 <td class="py-3.5 px-4 font-bold text-slate-900">{{ $c->name }}</td>
                                 <td class="py-3.5 px-4">
                                     <span class="font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200 font-semibold">{{ $c->code }}</span>
@@ -246,7 +261,11 @@
                                     {{ $books->where('category_id', $c->id)->count() }} titles
                                 </td>
                             </tr>
-                        @endforeach
+                        @empty
+                            <tr>
+                                <td colspan="4" class="text-center py-12 text-slate-400">No book categories configured yet.</td>
+                            </tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
@@ -289,7 +308,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($books as $b)
-                            <tr class="hover:bg-slate-50/80 transition library-book-row">
+                            <tr class="hover:bg-slate-50/80 transition library-book-row library-filter-row">
                                 <td class="py-3.5 px-4 font-bold text-slate-900">
                                     <div class="flex items-center space-x-2">
                                         <i class="fa-solid fa-book text-slate-400"></i>
@@ -322,7 +341,9 @@
                                     <div class="text-[10px] text-slate-500">copies available</div>
                                 </td>
                                 <td class="py-3.5 px-4 text-right">
-                                    <button type="button" onclick="alert('Barcode label: [ {{ $b->isbn_no ?? $b->book_no }} ]\nReady for barcode thermal printer.')" class="inline-flex items-center space-x-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-xs px-2.5 py-1.5 rounded-lg shadow-sm transition">
+                                    <button type="button"
+                                            onclick="openBarcodeModal(@js($b->title), @js($b->isbn_no ?? $b->book_no ?? 'LIB-' . $b->id), @js($b->rack_no ?? 'Rack A-1'))"
+                                            class="inline-flex items-center space-x-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-xs px-2.5 py-1.5 rounded-lg shadow-sm transition cursor-pointer">
                                         <i class="fa-solid fa-barcode text-[11px]"></i>
                                         <span>Barcode</span>
                                     </button>
@@ -344,7 +365,7 @@
 <!-- ========================================================================= -->
 <!-- 🔥 TAILWIND PURE MODAL: ADD NEW BOOK                                      -->
 <!-- ========================================================================= -->
-<div id="addBookModal" class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+<div id="addBookModal" onclick="if(event.target===this) closeModal('addBookModal')" class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all">
         <div class="flex items-center justify-between px-6 py-4 bg-slate-50 border-b border-slate-200">
             <div class="flex items-center space-x-2.5">
@@ -353,7 +374,7 @@
                 </div>
                 <h3 class="font-bold text-slate-900 text-sm">Add New Book to Master Catalog</h3>
             </div>
-            <button type="button" onclick="closeModal('addBookModal')" class="text-slate-400 hover:text-slate-600 text-lg p-1 rounded-lg">
+            <button type="button" onclick="closeModal('addBookModal')" class="text-slate-400 hover:text-slate-600 text-lg p-1 rounded-lg cursor-pointer">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
@@ -416,7 +437,7 @@
 <!-- ========================================================================= -->
 <!-- 🔥 TAILWIND PURE MODAL: ISSUE BOOK                                        -->
 <!-- ========================================================================= -->
-<div id="issueBookModal" class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+<div id="issueBookModal" onclick="if(event.target===this) closeModal('issueBookModal')" class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all">
         <div class="flex items-center justify-between px-6 py-4 bg-slate-50 border-b border-slate-200">
             <div class="flex items-center space-x-2.5">
@@ -425,7 +446,7 @@
                 </div>
                 <h3 class="font-bold text-slate-900 text-sm">Issue Book at Circulation Desk</h3>
             </div>
-            <button type="button" onclick="closeModal('issueBookModal')" class="text-slate-400 hover:text-slate-600 text-lg p-1 rounded-lg">
+            <button type="button" onclick="closeModal('issueBookModal')" class="text-slate-400 hover:text-slate-600 text-lg p-1 rounded-lg cursor-pointer">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
@@ -477,10 +498,62 @@
     </div>
 </div>
 
+<!-- ========================================================================= -->
+<!-- TAILWIND MODAL: BARCODE LABEL PREVIEW                                     -->
+<!-- ========================================================================= -->
+<div id="barcodeModal" onclick="if(event.target===this) closeModal('barcodeModal')" class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3.5 bg-slate-50 border-b border-slate-200">
+            <div class="flex items-center gap-2 text-xs font-bold text-slate-900">
+                <i class="fa-solid fa-barcode text-blue-600"></i>
+                <span>Library Barcode Label</span>
+            </div>
+            <button type="button" onclick="closeModal('barcodeModal')" class="text-slate-400 hover:text-slate-600 text-base p-1 rounded-lg cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="p-6 text-center space-y-3">
+            <div class="text-xs font-bold text-slate-800" id="bcBookTitle"></div>
+            <div class="border-2 border-dashed border-slate-300 rounded-xl py-4 px-5 bg-slate-50">
+                <div class="font-mono text-lg font-black tracking-widest text-slate-900" id="bcBookCode"></div>
+                <div class="text-[11px] text-slate-500 mt-1" id="bcBookRack"></div>
+            </div>
+            <button type="button" onclick="window.print()" class="w-full py-2 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer">
+                <i class="fa-solid fa-print mr-1.5"></i> Print Thermal Label
+            </button>
+        </div>
+    </div>
+</div>
+
 <script>
+function openModal(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('hidden');
+    el.classList.add('flex');
+}
+function closeModal(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add('hidden');
+    el.classList.remove('flex');
+}
+function openBarcodeModal(title, code, rack) {
+    document.getElementById('bcBookTitle').textContent = title || 'Book';
+    document.getElementById('bcBookCode').textContent = code || 'N/A';
+    document.getElementById('bcBookRack').textContent = 'Rack Location: ' + (rack || 'Rack A-1');
+    openModal('barcodeModal');
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        closeModal('addBookModal');
+        closeModal('issueBookModal');
+        closeModal('barcodeModal');
+    }
+});
 function filterLibraryTable() {
-    const q = (document.getElementById('librarySearchInput').value || '').toLowerCase();
-    const rows = document.querySelectorAll('.library-book-row');
+    const q = (document.getElementById('librarySearchInput')?.value || '').toLowerCase();
+    const rows = document.querySelectorAll('.library-filter-row');
     rows.forEach(r => {
         const text = r.textContent.toLowerCase();
         r.style.display = text.includes(q) ? '' : 'none';

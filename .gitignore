@@ -15,4 +15,6 @@ yarn-error.log
 /.vscode
 /scratch
 scratch_test.py
+/public/uploads/students/*
+/public/uploads/guardians/*
 

@@ -107,7 +107,7 @@ class FeeCollectionService
     {
         // The same form submitted twice (double click, back button, retry) records one receipt.
         $key = trim((string) ($data['idempotency_key'] ?? '')) ?: null;
-        if ($key && $existing = FeePayment::withVoided()->where('idempotency_key', $key)->first()) {
+        if ($key && $existing = FeePayment::withVoided()->where('idempotency_key', $key)->where('student_id', $student->id)->first()) {
             return $existing;
         }
 
@@ -119,6 +119,9 @@ class FeeCollectionService
             }
             // A concurrent submit with the same key won the race.
             if ($key && $existing = FeePayment::withVoided()->where('idempotency_key', $key)->first()) {
+                if ((int) $existing->student_id !== (int) $student->id) {
+                    throw ValidationException::withMessages(['idempotency_key' => 'Duplicate payment token mismatch. Refresh the page and try again.']);
+                }
                 return $existing;
             }
             if (!empty($data['manual_receipt_no'])) {
@@ -154,7 +157,9 @@ class FeeCollectionService
                 ]);
             }
             $mode = self::SPLIT_MODE;
-        } elseif ($mode !== self::SPLIT_MODE && $mode !== 'Split Tender' && !array_key_exists($mode, config('fees.payment_modes'))) {
+        } elseif ($mode === self::SPLIT_MODE) {
+            throw ValidationException::withMessages(['tenders' => 'Enter at least one split payment amount.']);
+        } elseif (!array_key_exists($mode, config('fees.payment_modes'))) {
             throw ValidationException::withMessages(['payment_mode' => 'Unknown payment mode.']);
         }
 
@@ -176,6 +181,11 @@ class FeeCollectionService
         $userId = $data['received_by'] ?? null;
 
         return DB::transaction(function () use ($student, $items, $tenders, $total, $mode, $manualNo, $paymentDate, $data, $userId, $waiverReason, $waiverNote, $key, $advance) {
+            if ($advance > 0) {
+                // Lock student before allocations (matching FeeCredit::apply) to prevent deadlocks.
+                $this->credit->lockStudent($student->id);
+            }
+
             /** @var Collection<int, StudentFeeAllocation> $allocations */
             $allocations = StudentFeeAllocation::with('feeMaster.feeType')
                 ->whereIn('id', array_keys($items))
@@ -324,7 +334,7 @@ class FeeCollectionService
             }
 
             foreach ($allocations as $allocation) {
-                $allocation->syncStatus();
+                $allocation->syncStatus(force: $allocation->isAdjustedAway());
                 \App\Services\Fees\FeeLedger::within(
                     ['type' => 'void', 'fee_payment_id' => $payment->id, 'reference' => $payment->invoice_no, 'note' => $reason, 'user_id' => $userId],
                     fn () => $allocation->save()
@@ -333,7 +343,10 @@ class FeeCollectionService
 
             if ($payment->cashier_shift_id) {
                 $tenders = DB::table('fee_payment_splits')->where('fee_payment_id', $payment->id)->get()
-                    ->mapWithKeys(fn ($s) => [array_search($s->tender_mode, self::TENDERS, true) => ['amount' => (float) $s->amount]])
+                    ->mapWithKeys(function ($s) {
+                        $tKey = array_search($s->tender_mode, self::TENDERS, true);
+                        return $tKey !== false ? [$tKey => ['amount' => (float) $s->amount]] : [];
+                    })
                     ->all();
                 $amounts = $this->shiftAmounts($payment->payment_method, (float) $payment->amount_paid, $tenders);
 
@@ -450,7 +463,7 @@ class FeeCollectionService
 
             $name = $allocation->feeMaster?->feeType?->name ?? "Fee item #{$allocationId}";
 
-            if ($line['amount'] > 0 && \App\Models\AcademicSession::feesLocked($allocation->feeMaster?->session_id)) {
+            if (($line['amount'] > 0 || $line['fine'] > 0) && \App\Models\AcademicSession::feesLocked($allocation->feeMaster?->session_id)) {
                 $errors[] = "{$name}: fees for this session are closed (year-end done), so nothing more can be collected on it.";
                 continue;
             }

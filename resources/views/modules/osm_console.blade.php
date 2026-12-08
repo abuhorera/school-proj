@@ -12,22 +12,20 @@
         </div>
     </div>
 
-    <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
-        <div>
-            <span class="bg-rose-500/30 text-rose-300 font-bold text-[10px] uppercase px-2.5 py-1 rounded-full border border-rose-500/40">
-                Digital Evaluation Active
-            </span>
-            <h2 class="text-xl font-bold mt-2">CBSE Pattern On-Screen Marking Suite</h2>
-            <p class="text-xs text-slate-300 mt-1 max-w-xl leading-relaxed">
-                Scan, upload, and digitally evaluate student physical answer booklets. Evaluators can annotate tick marks, crosses, step marks, and rubric scores with automated reconciliation.
-            </p>
-        </div>
-        <div class="flex flex-col gap-2 shrink-0">
-            <button onclick="alert('Starting evaluation session')" class="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition text-center shadow">
-                Launch Evaluator Workspace
+    <x-glass-banner
+        theme="purple"
+        eyebrow="Digital Evaluation Active"
+        title="CBSE Pattern On-Screen Marking Suite"
+        subtitle="Scan, upload, and digitally evaluate student physical answer booklets. Evaluators can annotate tick marks, crosses, step marks, and rubric scores with automated reconciliation."
+        icon="fa-solid fa-pen-ruler"
+    >
+        <x-slot:actions>
+            <button type="button" onclick="alert('Starting evaluation session')" class="inline-flex items-center space-x-1.5 font-bold text-xs px-5 py-2.5 rounded-full hover:brightness-110 transition cursor-pointer whitespace-nowrap" style="background: linear-gradient(135deg, #e11d48 0%, #be123c 100%); color: #ffffff; box-shadow: 0 8px 20px -4px rgba(225, 29, 72, 0.45);">
+                <i class="fa-solid fa-play text-[10px]"></i>
+                <span>Launch Evaluator Workspace</span>
             </button>
-        </div>
-    </div>
+        </x-slot:actions>
+    </x-glass-banner>
 </div>
 @endsection
 

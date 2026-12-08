@@ -12,6 +12,9 @@ use App\Models\SchoolClass;
 use App\Models\Staff;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use App\Services\Ai\AiUsageTracker;
+use App\Services\Ai\GeminiClient;
+use App\Services\Ai\PiiSanitizer;
 
 class SurveyController extends Controller
 {
@@ -470,6 +473,178 @@ class SurveyController extends Controller
         }
 
         return view('surveys.report', compact('survey', 'analytics'));
+    }
+
+    /**
+     * AI Sentiment & Theme Summary for Survey Responses (PII-scrubbed)
+     */
+    public function aiSummarize(Request $request, $id, GeminiClient $gemini, AiUsageTracker $tracker)
+    {
+        if (! $gemini->isAvailable()) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'AI service is not configured or is currently disabled in Settings.',
+            ], 503);
+        }
+
+        if (! $tracker->hasRemainingQuota($request->user())) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Daily AI usage quota reached. Please try again tomorrow or increase quota in Settings.',
+            ], 429);
+        }
+
+        $survey = Survey::with(['questions.answers', 'responses'])->findOrFail($id);
+
+        if ($survey->responses->isEmpty() && $survey->questions->every(fn ($q) => $q->answers->isEmpty())) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Is survey par abhi koi responses record nahi hue hain summarize karne ke liye.',
+            ], 422);
+        }
+
+        $questionSummaries = [];
+        $openEndedCount = 0;
+
+        foreach ($survey->questions as $q) {
+            $answers = $q->answers;
+            $item = [
+                'order' => $q->order_num,
+                'question' => PiiSanitizer::scrub((string) $q->question_text),
+                'type' => $q->question_type,
+                'total_answered' => $answers->count(),
+            ];
+
+            if (in_array($q->question_type, ['rating_scale', 'nps_score'], true)) {
+                $item['average_score'] = $answers->count() > 0 ? round((float) $answers->avg('numeric_value'), 2) : 0;
+                $item['scale'] = "{$q->scale_min}-{$q->scale_max}";
+            } elseif ($q->question_type === 'yes_no') {
+                $item['yes_count'] = $answers->filter(fn ($a) => strtolower((string) ($a->answer_text ?? '')) === 'yes')->count();
+                $item['no_count'] = $answers->filter(fn ($a) => strtolower((string) ($a->answer_text ?? '')) === 'no')->count();
+            } else {
+                $texts = [];
+                foreach ($answers as $ans) {
+                    $raw = trim((string) ($ans->answer_text ?? ''));
+                    if ($raw === '') {
+                        continue;
+                    }
+                    $scrubbed = PiiSanitizer::scrub(Str::limit($raw, 350));
+                    $texts[] = $scrubbed;
+                    $openEndedCount++;
+                    if (count($texts) >= 25 || $openEndedCount >= 60) {
+                        break;
+                    }
+                }
+                $item['anonymized_responses'] = $texts;
+            }
+
+            $questionSummaries[] = $item;
+        }
+
+        $payload = [
+            'survey_title' => PiiSanitizer::scrub((string) $survey->title),
+            'kind' => $survey->kind,
+            'total_responses' => max($survey->responses->count(), (int) $survey->responses_count),
+            'response_rate_percent' => $survey->response_rate,
+            'questions' => $questionSummaries,
+        ];
+
+        $prompt = "You are a school leadership feedback analyst. Analyze the following ANONYMIZED survey statistics and open-ended submissions (all PII has already been stripped). "
+            . "Do NOT invent any counts, scores, or themes not supported by the input JSON.\n\n"
+            . "Survey Data JSON:\n" . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n\n"
+            . "Return strictly valid JSON with:\n"
+            . "- overall_sentiment: one of 'positive', 'mixed', 'negative', 'neutral'\n"
+            . "- sentiment_score: integer 0-100 reflecting overall satisfaction\n"
+            . "- executive_summary: concise 2-3 sentence summary in clear English\n"
+            . "- key_themes: array of 2-5 objects {theme, sentiment, note}\n"
+            . "- praise_highlights: array of concise bullet strings\n"
+            . "- concern_areas: array of concise bullet strings\n"
+            . "- action_items: array of 2-4 concrete recommended actions for school leadership";
+
+        $schema = [
+            'type' => 'OBJECT',
+            'properties' => [
+                'overall_sentiment' => ['type' => 'STRING'],
+                'sentiment_score' => ['type' => 'INTEGER'],
+                'executive_summary' => ['type' => 'STRING'],
+                'key_themes' => [
+                    'type' => 'ARRAY',
+                    'items' => [
+                        'type' => 'OBJECT',
+                        'properties' => [
+                            'theme' => ['type' => 'STRING'],
+                            'sentiment' => ['type' => 'STRING'],
+                            'note' => ['type' => 'STRING'],
+                        ],
+                        'required' => ['theme', 'sentiment', 'note'],
+                    ],
+                ],
+                'praise_highlights' => [
+                    'type' => 'ARRAY',
+                    'items' => ['type' => 'STRING'],
+                ],
+                'concern_areas' => [
+                    'type' => 'ARRAY',
+                    'items' => ['type' => 'STRING'],
+                ],
+                'action_items' => [
+                    'type' => 'ARRAY',
+                    'items' => ['type' => 'STRING'],
+                ],
+            ],
+            'required' => [
+                'overall_sentiment',
+                'sentiment_score',
+                'executive_summary',
+                'key_themes',
+                'praise_highlights',
+                'concern_areas',
+                'action_items',
+            ],
+        ];
+
+        $start = microtime(true);
+        try {
+            $result = $gemini->generateJson($prompt, $schema, [
+                'thinking_level' => 'LOW',
+                'max_output_tokens' => 1024,
+            ]);
+            $latencyMs = (int) round((microtime(true) - $start) * 1000);
+
+            $tracker->record(
+                $request->user(),
+                'surveys',
+                'survey_sentiment_summary',
+                $result['model'] ?? config('services.gemini.model', 'gemini-3.5-flash-lite'),
+                $result['usage'] ?? [],
+                $latencyMs,
+                'success'
+            );
+
+            return response()->json([
+                'ok' => true,
+                'summary' => $result['data'] ?? [],
+                'model' => $result['model'] ?? null,
+                'responses_analyzed' => $payload['total_responses'],
+            ]);
+        } catch (\Throwable $e) {
+            $latencyMs = (int) round((microtime(true) - $start) * 1000);
+            $tracker->record(
+                $request->user(),
+                'surveys',
+                'survey_sentiment_summary',
+                (string) config('services.gemini.model', 'gemini-3.5-flash-lite'),
+                [],
+                $latencyMs,
+                'error',
+                $e->getMessage()
+            );
+
+            return response()->json([
+                'ok' => false,
+                'message' => 'AI summary generation failed: ' . $e->getMessage(),
+            ], 502);
+        }
     }
 
     /**

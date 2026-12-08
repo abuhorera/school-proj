@@ -45,6 +45,7 @@ class FeeController extends Controller
 
         // Top defaulters: largest amount owed first, with the oldest unpaid due date
         $owed = StudentFeeAllocation::outstanding()
+            ->whereHas('student')
             ->join('fee_masters', 'fee_masters.id', '=', 'student_fee_allocations.fee_master_id')
             ->groupBy('student_fee_allocations.student_id')
             ->selectRaw('student_fee_allocations.student_id, SUM(' . StudentFeeAllocation::balanceSql() . ') as due, MIN(fee_masters.due_date) as oldest_due')
@@ -110,7 +111,7 @@ class FeeController extends Controller
 
         $totals = ['Cash' => 0.0, 'UPI' => 0.0, 'Card' => 0.0, 'Bank / Cheque' => 0.0, 'Other' => 0.0];
 
-        $direct = FeePayment::where('payment_method', '!=', \App\Services\Fees\FeeCollectionService::SPLIT_MODE)
+        $direct = FeePayment::whereNotIn('payment_method', [\App\Services\Fees\FeeCollectionService::SPLIT_MODE, 'Split Tender'])
             ->selectRaw('payment_method, SUM(amount_paid) as total')
             ->groupBy('payment_method')
             ->pluck('total', 'payment_method');
@@ -197,6 +198,7 @@ class FeeController extends Controller
             $paymentHistory = FeePayment::withVoided()->with(['allocation.feeMaster.feeType.feeGroup', 'items.allocation.feeMaster.feeType.feeGroup', 'voidedBy'])
                 ->where('student_id', $selectedStudent->id)
                 ->orderBy('payment_date', 'desc')
+                ->orderByDesc('id')
                 ->get();
         }
 
@@ -289,10 +291,12 @@ class FeeController extends Controller
         if (empty($ids) && $request->filled('student_fee_id')) {
             $anchor = StudentFeeAllocation::with('feeMaster.feeType')->findOrFail($request->student_fee_id);
             $groupId = $anchor->feeMaster?->feeType?->fee_group_id;
-            $ids = StudentFeeAllocation::where('student_id', $anchor->student_id)
-                ->whereHas('feeMaster.feeType', fn ($q) => $q->where('fee_group_id', $groupId))
-                ->pluck('id')
-                ->all();
+            $ids = $groupId !== null
+                ? StudentFeeAllocation::where('student_id', $anchor->student_id)
+                    ->whereHas('feeMaster.feeType', fn ($q) => $q->where('fee_group_id', $groupId))
+                    ->pluck('id')
+                    ->all()
+                : [$anchor->id];
         }
 
         $discount = FeeDiscount::findOrFail($request->fee_discount_id);
@@ -511,7 +515,7 @@ class FeeController extends Controller
         $activeShift = DB::table('cashier_shifts')->where('status', 'open')->where('user_id', $request->user()->id)->latest('id')->first();
         $otherOpenShifts = DB::table('cashier_shifts')->where('status', 'open')->where('user_id', '!=', $request->user()->id)->get();
         $canForceClose = Gate::allows('fees.shift.force');
-        $pastShifts = DB::table('cashier_shifts')->where('status', 'closed')->latest('id')->take(20)->get();
+        $pastShifts = DB::table('cashier_shifts')->where('status', 'closed')->latest('id')->paginate(20)->withQueryString();
         return view('fees.shifts', compact('school', 'activeShift', 'otherOpenShifts', 'pastShifts', 'canForceClose'));
     }
 
@@ -520,23 +524,31 @@ class FeeController extends Controller
         $request->validate(['opening_float' => 'nullable|numeric|min:0']);
         $user = $request->user();
 
-        $existing = DB::table('cashier_shifts')->where('status', 'open')->where('user_id', $user->id)->first();
-        if ($existing) {
-            return redirect()->route('fees.shifts')->with('error', "You already have shift #{$existing->id} open. Close it before opening another.");
+        $result = DB::transaction(function () use ($request, $user) {
+            $existing = DB::table('cashier_shifts')->where('status', 'open')->where('user_id', $user->id)->lockForUpdate()->first();
+            if ($existing) {
+                return ['error' => "You already have shift #{$existing->id} open. Close it before opening another."];
+            }
+
+            $id = DB::table('cashier_shifts')->insertGetId([
+                'school_id' => School::first()->id ?? 1,
+                'user_id' => $user->id,
+                'cashier_name' => $user->name,
+                'opened_at' => now(),
+                'opening_float' => (float) $request->input('opening_float', 0),
+                'status' => 'open',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return ['id' => $id];
+        });
+
+        if (!empty($result['error'])) {
+            return redirect()->route('fees.shifts')->with('error', $result['error']);
         }
 
-        $id = DB::table('cashier_shifts')->insertGetId([
-            'school_id' => School::first()->id ?? 1,
-            'user_id' => $user->id,
-            'cashier_name' => $user->name,
-            'opened_at' => now(),
-            'opening_float' => (float) $request->input('opening_float', 0),
-            'status' => 'open',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return redirect()->route('fees.shifts')->with('success', "Shift #{$id} opened. Payments you take now count towards this drawer.");
+        return redirect()->route('fees.shifts')->with('success', "Shift #{$result['id']} opened. Payments you take now count towards this drawer.");
     }
 
     public function closeShift($id, Request $request)
@@ -621,8 +633,14 @@ class FeeController extends Controller
         $backdated = FeePayment::where('cashier_shift_id', $id)
             ->whereDate('payment_date', '<', \Carbon\Carbon::parse($shift->opened_at)->toDateString())
             ->get(['id', 'invoice_no', 'payment_date', 'amount_paid']);
+        $refunds = \Illuminate\Support\Facades\Schema::hasTable('fee_refunds')
+            ? DB::table('fee_refunds')->join('students', 'students.id', '=', 'fee_refunds.student_id')
+                ->where('fee_refunds.cashier_shift_id', $id)->where('fee_refunds.status', 'approved')
+                ->select('fee_refunds.id', 'fee_refunds.amount', 'fee_refunds.mode', 'students.first_name', 'students.last_name', 'students.admission_no')
+                ->get()
+            : collect();
 
-        return view('fees.z_report', compact('school', 'shift', 'adjustments', 'backdated'));
+        return view('fees.z_report', compact('school', 'shift', 'adjustments', 'backdated', 'refunds'));
     }
 
     // =========================================================================
@@ -642,13 +660,17 @@ class FeeController extends Controller
         $bucket = array_key_exists((string) $request->input('ageing'), DueService::BUCKETS) ? $request->input('ageing') : null;
         $includeLeft = $request->boolean('include_left');
 
-        $inGroup = function ($q) use ($groupId, $filterSession, $bucket) {
+        $inBase = function ($q) use ($groupId, $filterSession) {
             if ($groupId) {
                 $q->whereHas('feeMaster.feeType', fn ($t) => $t->where('fee_group_id', $groupId));
             }
             if ($filterSession) {
                 $q->whereHas('feeMaster', fn ($m) => $m->where('session_id', $filterSession));
             }
+            return $q;
+        };
+        $inGroup = function ($q) use ($inBase, $bucket) {
+            $inBase($q);
             if ($bucket) {
                 DueService::whereInBucket($q, $bucket);
             }
@@ -684,11 +706,28 @@ class FeeController extends Controller
             $dueStudentsQuery->where(fn ($q) => $q->where('first_name', 'like', "%{$term}%")->orWhere('last_name', 'like', "%{$term}%")->orWhere('admission_no', 'like', "%{$term}%"));
         }
 
-        // Ageing summary over the whole filtered list, not just the page shown.
-        $allIds = (clone $dueStudentsQuery)->pluck('students.id');
+        // Ageing summary over the whole filtered cohort (excluding bucket filter so sibling cards stay informative).
+        $baseIdsQuery = Student::query()
+            ->whereHas('feeAllocations', fn ($q) => $inBase($q->whereIn('status', StudentFeeAllocation::OUTSTANDING)));
+        if (!$includeLeft) {
+            $baseIdsQuery->where('status', 'active');
+        }
+        if ($request->filled('class_id')) {
+            $baseIdsQuery->whereHas('latestEnrollment', fn ($q) => $q->where('class_id', $request->class_id));
+        }
+        if ($request->filled('section_id')) {
+            $baseIdsQuery->whereHas('latestEnrollment', fn ($q) => $q->where('section_id', $request->section_id));
+        }
+        if ($request->filled('search')) {
+            $term = trim($request->search);
+            $baseIdsQuery->where(fn ($q) => $q->where('first_name', 'like', "%{$term}%")->orWhere('last_name', 'like', "%{$term}%")->orWhere('admission_no', 'like', "%{$term}%"));
+        }
         $ageing = $dues->ageing(
-            StudentFeeAllocation::with('feeMaster:id,due_date')->whereIn('student_id', $allIds)->whereIn('status', StudentFeeAllocation::OUTSTANDING)
-                ->when($groupId || $filterSession || $bucket, fn ($q) => $inGroup($q))->get(),
+            StudentFeeAllocation::with('feeMaster:id,due_date')
+                ->whereIn('student_id', $baseIdsQuery->pluck('students.id'))
+                ->whereIn('status', StudentFeeAllocation::OUTSTANDING)
+                ->when($groupId || $filterSession, fn ($q) => $inBase($q))
+                ->get(),
         );
         $leftCount = $includeLeft ? 0 : Student::where('status', '!=', 'active')
             ->whereHas('feeAllocations', fn ($q) => $q->whereIn('status', StudentFeeAllocation::OUTSTANDING))->count();
@@ -764,26 +803,37 @@ class FeeController extends Controller
     public function transactions(Request $request)
     {
         $school = School::first();
-        $paymentsQuery = FeePayment::withVoided()->with(['student.latestEnrollment.schoolClass', 'allocation.feeMaster.feeType'])
-            ->latest('payment_date');
+        $paymentsQuery = FeePayment::withVoided()
+            ->with(['student' => fn ($q) => $q->withTrashed()->with('latestEnrollment.schoolClass'), 'allocation.feeMaster.feeType'])
+            ->latest('payment_date')
+            ->orderByDesc('id');
 
         if ($request->filled('mode')) {
-            $paymentsQuery->where('payment_method', $request->mode);
+            $mode = $request->mode;
+            if (in_array($mode, ['UPI', 'QR / UPI'], true)) {
+                $paymentsQuery->whereIn('payment_method', ['UPI', 'QR / UPI']);
+            } else {
+                $paymentsQuery->where('payment_method', $mode);
+            }
         }
 
         if ($request->filled('search')) {
-            $s = $request->search;
+            $s = trim($request->search);
             $paymentsQuery->where(function ($q) use ($s) {
                 $q->whereHas('student', function ($sq) use ($s) {
-                    $sq->where('first_name', 'like', "%{$s}%")
-                       ->orWhere('admission_no', 'like', "%{$s}%");
+                    $sq->withTrashed()->where(function ($nq) use ($s) {
+                        $nq->where('first_name', 'like', "%{$s}%")
+                           ->orWhere('last_name', 'like', "%{$s}%")
+                           ->orWhere('admission_no', 'like', "%{$s}%");
+                    });
                 })->orWhere('invoice_no', 'like', "%{$s}%")
+                  ->orWhere('manual_receipt_no', 'like', "%{$s}%")
                   ->orWhere('transaction_id', 'like', "%{$s}%");
             });
         }
 
-        $payments = $paymentsQuery->paginate(20);
-        $totalAmount = FeePayment::sum('amount_paid');
+        $totalAmount = (clone $paymentsQuery)->where('status', '!=', FeePayment::STATUS_VOIDED)->sum('amount_paid');
+        $payments = $paymentsQuery->paginate(20)->withQueryString();
 
         return view('fees.transactions', compact('school', 'payments', 'totalAmount'));
     }
@@ -861,7 +911,7 @@ class FeeController extends Controller
         $request->validate([
             'fee_group_id' => 'required|exists:fee_groups,id',
             'student_ids' => 'required|array|min:1',
-            'student_ids.*' => 'integer',
+            'student_ids.*' => 'integer|exists:students,id',
         ], ['student_ids.required' => 'Select at least one student.']);
 
         $group = FeeGroup::with(['feeTypes.feeMasters'])->findOrFail($request->fee_group_id);
@@ -916,6 +966,8 @@ class FeeController extends Controller
             'description' => 'nullable|string',
             'session_id' => 'nullable|integer|exists:academic_sessions,id',
             'fees' => 'required|array|min:1',
+            'fees.*.fee_type_name' => 'nullable|string|max:120',
+            'fees.*.class_id' => 'nullable|integer|exists:classes,id',
         ], ['fees.required' => 'Add at least one fee head.']);
 
         $group = $structure->saveGroup($request->only('name', 'description', 'session_id', 'fees'));
@@ -965,6 +1017,8 @@ class FeeController extends Controller
             'description' => 'nullable|string',
             'session_id' => 'nullable|integer|exists:academic_sessions,id',
             'fees' => 'required|array|min:1',
+            'fees.*.fee_type_name' => 'nullable|string|max:120',
+            'fees.*.class_id' => 'nullable|integer|exists:classes,id',
         ], ['fees.required' => 'A group needs at least one fee head.']);
 
         $group = FeeGroup::findOrFail($id);
@@ -980,6 +1034,10 @@ class FeeController extends Controller
     {
         $group = FeeGroup::with(['feeTypes.feeMasters'])->findOrFail($id);
 
+        if (\App\Models\AcademicSession::feesLocked($group->session_id)) {
+            return redirect()->route('fees.groups', ['session_id' => $group->session_id])
+                ->with('error', "Cannot delete \"{$group->name}\" — fees for this session are closed (year-end done).");
+        }
         if ($group->assigned_students_count > 0) {
             return redirect()->route('fees.groups')->with('error', "Cannot delete \"{$group->name}\" — {$group->assigned_students_count} student(s) are already assigned to this group. To maintain accounting integrity, assigned fee structures are locked.");
         }
@@ -1109,19 +1167,23 @@ class FeeController extends Controller
             'code' => 'nullable|string|max:30',
             'description' => 'nullable|string|max:500',
         ]);
-        $exists = \App\Models\FeeHead::whereRaw('LOWER(name) = ?', [mb_strtolower(trim($request->name))])->exists();
+        $schoolId = School::first()->id ?? 1;
+        $cleanName = trim(preg_replace('/\s+/', ' ', $request->name));
+        $exists = \App\Models\FeeHead::where('school_id', $schoolId)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($cleanName)])
+            ->exists();
         if ($exists) {
-            return back()->withInput()->withErrors(['name' => "A fee head called \"{$request->name}\" already exists."]);
+            return back()->withInput()->withErrors(['name' => "A fee head called \"{$cleanName}\" already exists."]);
         }
         \App\Models\FeeHead::create([
-            'school_id' => School::first()->id ?? 1,
-            'name' => trim(preg_replace('/\s+/', ' ', $request->name)),
-            'code' => $request->code ? strtoupper($request->code) : null,
+            'school_id' => $schoolId,
+            'name' => $cleanName,
+            'code' => trim((string) $request->code) ? strtoupper(trim((string) $request->code)) : null,
             'description' => $request->description,
             'is_active' => true,
         ]);
 
-        return back()->with('success', "Fee head \"{$request->name}\" added. Use it in any fee group.");
+        return back()->with('success', "Fee head \"{$cleanName}\" added. Use it in any fee group.");
     }
 
     // =========================================================================
@@ -1131,7 +1193,7 @@ class FeeController extends Controller
     {
         $school = School::first();
         $discounts = FeeDiscount::orderByDesc('is_active')->orderBy('name')->get();
-        $heads = \App\Models\FeeHead::orderBy('name')->get();
+        $heads = \App\Models\FeeHead::where('is_active', true)->orderBy('name')->get();
         $pending = \App\Models\FeeConcessionRequest::with(['student', 'discount', 'requester'])
             ->where('status', \App\Models\FeeConcessionRequest::PENDING)->latest('id')->get();
 
@@ -1141,7 +1203,10 @@ class FeeController extends Controller
             ->when($request->filled('discount_id'), fn ($q) => $q->where('fee_discount_id', $request->discount_id))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
             ->latest('id')->paginate(25)->withQueryString();
-        $registerTotal = (float) \App\Models\FeeConcessionRequest::where('status', \App\Models\FeeConcessionRequest::APPROVED)->sum('amount');
+        $registerTotal = (float) \App\Models\FeeConcessionRequest::where('status', \App\Models\FeeConcessionRequest::APPROVED)
+            ->when($request->filled('discount_id'), fn ($q) => $q->where('fee_discount_id', $request->discount_id))
+            ->when($request->filled('status') && $request->status !== \App\Models\FeeConcessionRequest::APPROVED, fn ($q) => $q->whereRaw('1 = 0'))
+            ->sum('amount');
         $canApprove = \Illuminate\Support\Facades\Gate::allows('fees.concession.approve');
 
         return view('fees.discounts', compact('school', 'discounts', 'heads', 'pending', 'register', 'registerTotal', 'canApprove'));
@@ -1158,7 +1223,7 @@ class FeeController extends Controller
             'applies_to_head_ids' => 'nullable|array',
             'applies_to_head_ids.*' => 'integer|exists:fee_heads,id',
             'valid_from' => 'nullable|date',
-            'valid_to' => 'nullable|date|after_or_equal:valid_from',
+            'valid_to' => ['nullable', 'date', \Illuminate\Validation\Rule::when($request->filled('valid_from'), 'after_or_equal:valid_from')],
         ], ['code.unique' => 'Another discount already uses this code.']);
 
         if ($data['type'] === 'percentage' && $data['amount'] > 100) {
@@ -1215,7 +1280,14 @@ class FeeController extends Controller
         $classes = SchoolClass::with('sections')->get();
         $month = $this->slipMonth($request);
         $basis = in_array($request->input('basis'), ['both', 'arrears', 'current'], true) ? $request->input('basis') : 'both';
-        $payBy = $request->filled('pay_by') ? Carbon::parse($request->pay_by) : $month->copy()->startOfMonth()->addDays(14);
+        $payBy = $month->copy()->startOfMonth()->addDays(14);
+        if ($request->filled('pay_by')) {
+            try {
+                $payBy = Carbon::parse($request->pay_by);
+            } catch (\Throwable $e) {
+                // Keep default pay-by date if query parameter is malformed.
+            }
+        }
 
         $preview = $this->slipPreview($request, $dues, $month, $basis);
         $existing = \App\Models\FeeDueSlip::where('month', $month->format('F Y'))->whereIn('student_id', $preview->pluck('student.id'))->pluck('slip_code', 'student_id');
@@ -1308,7 +1380,7 @@ class FeeController extends Controller
         $history = \App\Models\FeeDueSlip::with(['student.latestEnrollment.schoolClass', 'student.latestEnrollment.section'])
             ->when($request->filled('month'), fn ($q) => $q->where('month', $request->month))
             ->orderByDesc('id')->paginate(30)->withQueryString();
-        $months = \App\Models\FeeDueSlip::distinct()->orderByDesc('generated_on')->pluck('month');
+        $months = \App\Models\FeeDueSlip::groupBy('month')->orderByRaw('MAX(generated_on) DESC')->pluck('month');
 
         return view('fees.due_slip_history', compact('school', 'history', 'months'));
     }
@@ -1353,15 +1425,16 @@ class FeeController extends Controller
     {
         $school = School::first();
         $rules = \App\Models\FeeFineRule::with(['feeGroup', 'feeHead'])->orderByDesc('is_active')->orderBy('id')->get();
-        $heads = \App\Models\FeeHead::orderBy('name')->get();
+        $heads = \App\Models\FeeHead::where('is_active', true)->orderBy('name')->get();
         $groups = FeeGroup::with('feeTypes.feeMasters')->get();
 
         // Per group, today: earliest due date, late fine still due, students with a fine.
         $groupStats = [];
         foreach ($groups as $g) {
             $masterIds = $g->feeTypes->flatMap->feeMasters->pluck('id');
-            $open = StudentFeeAllocation::with('feeMaster')
+            $open = StudentFeeAllocation::with('feeMaster.feeType')
                 ->whereIn('fee_master_id', $masterIds)
+                ->whereIn('status', StudentFeeAllocation::OUTSTANDING)
                 ->get();
             $withFine = $open->map(fn ($a) => ['student' => $a->student_id, 'fine' => $fines->due($a)])
                 ->filter(fn ($r) => $r['fine'] > 0);
@@ -1442,7 +1515,7 @@ class FeeController extends Controller
     {
         $school = School::first();
         $payment = FeePayment::withVoided()->with([
-            'student.latestEnrollment.schoolClass', 'student.latestEnrollment.section', 'student.guardian',
+            'student' => fn ($q) => $q->withTrashed()->with(['latestEnrollment.schoolClass', 'latestEnrollment.section', 'guardian']),
             'allocation.feeMaster.feeType.feeGroup', 'items.allocation.feeMaster.feeType.feeGroup',
         ])->findOrFail($id);
         $splits = DB::table('fee_payment_splits')->where('fee_payment_id', $id)->get();
@@ -1480,10 +1553,18 @@ class FeeController extends Controller
         $balanceAfter = null;
         if (!$payment->isVoided() && $payment->items->isNotEmpty()) {
             $balanceAfter = 0.0;
+            $payDate = \Carbon\Carbon::parse($payment->payment_date)->toDateString();
             foreach ($payment->items->pluck('allocation')->filter()->unique('id') as $alloc) {
                 $paidUpTo = (float) DB::table('fee_payment_items as i')
                     ->join('fee_payments as p', 'p.id', '=', 'i.fee_payment_id')
-                    ->where('i.allocation_id', $alloc->id)->where('p.status', '!=', FeePayment::STATUS_VOIDED)->where('i.fee_payment_id', '<=', $payment->id)
+                    ->where('i.allocation_id', $alloc->id)
+                    ->where('p.status', '!=', FeePayment::STATUS_VOIDED)
+                    ->where(function ($q) use ($payDate, $payment) {
+                        $q->whereDate('p.payment_date', '<', $payDate)
+                          ->orWhere(function ($q2) use ($payDate, $payment) {
+                              $q2->whereDate('p.payment_date', '=', $payDate)->where('p.id', '<=', $payment->id);
+                          });
+                    })
                     ->sum('i.amount');
                 $balanceAfter += max(0.0, (float) $alloc->final_amount - $paidUpTo);
             }

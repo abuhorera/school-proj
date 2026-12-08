@@ -46,7 +46,12 @@ class DataReviewController extends Controller
         $untyped = StudentFeeAllocation::with(['student', 'feeMaster.feeType'])->where('discount_amount', '>', 0)->whereNull('fee_discount_id')
             ->whereNotIn('id', $reviewed('concession'))->orderBy('student_id')->get();
 
-        $recent = DB::table('fee_review_marks')->orderByDesc('id')->take(15)->get();
+        $recent = DB::table('fee_review_marks')
+            ->leftJoin('users', 'users.id', '=', 'fee_review_marks.user_id')
+            ->select('fee_review_marks.*', 'users.name as reviewer_name')
+            ->orderByDesc('fee_review_marks.id')
+            ->take(15)
+            ->get();
 
         return view('fees.data_review', [
             'school' => School::first(), 'itemRows' => $itemRows, 'strays' => $strays, 'candidates' => $candidates,
@@ -67,9 +72,10 @@ class DataReviewController extends Controller
 
         DB::transaction(function () use ($data, $request) {
             foreach (array_unique($data['ids']) as $id) {
-                DB::table('fee_review_marks')->insertOrIgnore([
-                    'kind' => $data['kind'], 'subject_id' => $id, 'note' => $data['note'], 'user_id' => $request->user()->id, 'created_at' => now(),
-                ]);
+                DB::table('fee_review_marks')->updateOrInsert(
+                    ['kind' => $data['kind'], 'subject_id' => $id],
+                    ['note' => $data['note'], 'user_id' => $request->user()->id, 'created_at' => now()]
+                );
                 if ($data['kind'] === 'item') {
                     // Through the model, so the change is in the audit log with the person's name.
                     StudentFeeAllocation::whereKey($id)->get()->each(fn ($a) => $a->update(['needs_review' => false]));

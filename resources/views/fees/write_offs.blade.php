@@ -4,10 +4,15 @@
 
 @section('content')
 <div class="space-y-6">
-    <div class="pb-4 border-b border-slate-200">
-        <div class="text-xs font-semibold text-rose-600 uppercase tracking-wider mb-1"><i class="fa-solid fa-eraser mr-1"></i> Dues not collected</div>
-        <h1 class="text-2xl font-bold text-slate-800">Fee Write-offs</h1>
-        <p class="text-xs text-slate-500 mt-1">Clears unpaid fees (and the late fine on them) that the school will not collect. It needs a reason and, unless you are an approver, a second person's approval. Every write-off stays on record; it cannot be undone from here.</p>
+    <div class="pb-4 border-b border-slate-200 flex items-start gap-3.5">
+        <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-sm shrink-0" style="background: linear-gradient(135deg, #be123c 0%, #e11d48 100%);">
+            <i class="fa-solid fa-eraser text-lg"></i>
+        </div>
+        <div>
+            <div class="text-xs font-semibold text-rose-700 uppercase tracking-wider mb-1">Dues not collected</div>
+            <h1 class="text-2xl font-bold text-slate-800">Fee Write-offs</h1>
+            <p class="text-xs text-slate-500 mt-1">Clears unpaid fees (and the late fine on them) that the school will not collect. It needs a reason and, unless you are an approver, a second person's approval. Every write-off stays on record; it cannot be undone from here.</p>
+        </div>
     </div>
 
     @if($errors->any())<div class="rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs px-4 py-2">{{ $errors->first() }}</div>@endif
@@ -19,14 +24,14 @@
                 @foreach($pending as $w)
                     <div class="bg-white rounded-lg border border-amber-200 p-3 flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <span class="font-bold">{{ $w->student?->first_name }} {{ $w->student?->last_name }}</span> <span class="font-mono text-slate-400">{{ $w->student?->admission_no }}</span>
+                            <span class="font-bold">{{ $w->student?->first_name }} {{ $w->student?->last_name }}</span> <span class="font-mono text-slate-500">{{ $w->student?->admission_no }}</span>
                             — ₹{{ number_format($w->amount, 2) }} fee + ₹{{ number_format($w->fine_amount, 2) }} fine
                             <div class="text-slate-500">{{ \App\Models\FeeWriteOff::REASONS[$w->reason_code] ?? $w->reason_code }}{{ $w->note ? ' — ' . $w->note : '' }} · asked by {{ $w->requester?->name ?? '?' }}</div>
                         </div>
                         <div class="flex items-center gap-2">
                             <form method="POST" action="{{ route('fees.write-offs.approve', $w->id) }}" class="flex gap-1">@csrf
                                 <input name="decision_note" placeholder="Note (optional)" class="border border-slate-300 rounded px-2 py-1 w-36">
-                                <button class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded">Approve</button>
+                                <button class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-2.5 py-1 rounded">Approve</button>
                             </form>
                             <form method="POST" action="{{ route('fees.write-offs.reject', $w->id) }}" class="flex gap-1">@csrf
                                 <input name="decision_note" required minlength="3" placeholder="Why rejected?" class="border border-slate-300 rounded px-2 py-1 w-36">
@@ -45,7 +50,7 @@
             <div class="flex flex-wrap gap-2">
                 @foreach($leavers as $l)
                     <a href="{{ route('fees.write-offs', ['admission_no' => $l->student->admission_no]) }}" class="border border-slate-300 rounded-lg px-2.5 py-1 hover:bg-slate-50">
-                        {{ $l->student->first_name }} {{ $l->student->last_name }} <span class="font-mono text-slate-400">{{ $l->student->admission_no }}</span> · <strong class="text-red-600">₹{{ number_format($l->due, 2) }}</strong>
+                        {{ $l->student->first_name }} {{ $l->student->last_name }} <span class="font-mono text-slate-500">{{ $l->student->admission_no }}</span> · <strong class="text-red-700">₹{{ number_format($l->due, 2) }}</strong>
                     </a>
                 @endforeach
             </div>
@@ -65,15 +70,17 @@
             <div class="mt-3 text-xs text-red-600">No student with that admission number.</div>
         @elseif($student)
             <div class="mt-4 text-xs">
-                <div class="font-bold text-slate-800">{{ $student->first_name }} {{ $student->last_name }} <span class="font-mono text-slate-400">{{ $student->admission_no }}</span>
+                <div class="font-bold text-slate-800">{{ $student->first_name }} {{ $student->last_name }} <span class="font-mono text-slate-500">{{ $student->admission_no }}</span>
                     @if($student->status !== 'active')<span class="ml-1 bg-slate-200 text-slate-700 font-bold px-1.5 py-0.5 rounded text-[9px] uppercase">Left · {{ $student->status }}</span>@endif
                 </div>
                 @if($items->isEmpty())
                     <div class="mt-2 text-slate-500">Nothing is unpaid for this student.</div>
                 @else
+                    @can('fees.configure')
                     <form method="POST" action="{{ route('fees.write-offs.store') }}" class="mt-3 space-y-3" onsubmit="return confirm('Write off the ticked fees? This clears what the student owes on them.')">
                         @csrf
                         <input type="hidden" name="student_id" value="{{ $student->id }}">
+                        <input type="hidden" name="has_allocation_selection" value="1">
                         <table class="w-full text-left">
                             <thead class="text-[10px] uppercase text-slate-500"><tr><th class="py-1 w-8"></th><th class="py-1">Fee</th><th class="py-1 text-right">Unpaid</th><th class="py-1 text-right">Late fine due</th></tr></thead>
                             <tbody>
@@ -96,14 +103,15 @@
                                 </select>
                             </div>
                             <div class="md:col-span-2">
-                                <label class="block font-bold text-slate-700 mb-1">Note</label>
-                                <input name="note" maxlength="1000" value="{{ old('note') }}" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50" placeholder="What was tried, who agreed…">
+                                <label class="block font-bold text-slate-700 mb-1">Note @cannot('fees.concession.approve')<span class="text-rose-600">* (required for approval)</span>@endcannot</label>
+                                <input name="note" maxlength="1000" @cannot('fees.concession.approve') required minlength="3" @endcannot value="{{ old('note') }}" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50" placeholder="What was tried, who agreed…">
                             </div>
                         </div>
                         <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 px-4 rounded-lg shadow-sm">
                             @can('fees.concession.approve') Write off @else Send for approval @endcan
                         </button>
                     </form>
+                    @endcan
                 @endif
             </div>
         @endif
@@ -128,7 +136,7 @@
                                 @php $cls = ['approved' => 'bg-emerald-100 text-emerald-800', 'pending' => 'bg-amber-100 text-amber-800', 'rejected' => 'bg-red-100 text-red-800', 'cancelled' => 'bg-slate-200 text-slate-700'][$w->status] ?? 'bg-slate-100'; @endphp
                                 <span class="{{ $cls }} font-bold px-2 py-0.5 rounded-full text-[10px] capitalize">{{ $w->status }}</span>
                                 @if($w->decision_note)<div class="text-slate-500">{{ $w->decision_note }}</div>@endif
-                                @if($w->status === 'pending' && (auth()->id() === $w->requested_by))
+                                @if($w->status === 'pending' && (auth()->id() === $w->requested_by || \Illuminate\Support\Facades\Gate::allows('fees.concession.approve')))
                                     <form method="POST" action="{{ route('fees.write-offs.cancel', $w->id) }}" class="mt-1">@csrf<button class="underline text-slate-600">Withdraw</button></form>
                                 @endif
                             </td>

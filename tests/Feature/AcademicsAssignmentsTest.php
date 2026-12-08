@@ -333,4 +333,23 @@ class AcademicsAssignmentsTest extends TestCase
             'is_elective' => 1,
         ]);
     }
+
+    public function test_assign_subjects_page_renders_and_enforces_school_scoping(): void
+    {
+        $maths = Subject::create(['school_id' => 1, 'name' => 'Maths', 'code' => 'MTH']);
+        $this->postSubjects([$maths->id]);
+
+        $this->get(route('academics.assign-subjects'))
+            ->assertOk()
+            ->assertSee('Curriculum Configuration')
+            ->assertSee('curriculum-banner-waves.svg')
+            ->assertSee('curriculum-icon.svg')
+            ->assertSee('Maths');
+
+        $otherSchool = \App\Models\School::create(['name' => 'Other School', 'code' => 'OTH-2']);
+        $otherSubject = Subject::create(['school_id' => $otherSchool->id, 'name' => 'Other Bio']);
+
+        $this->postSubjects([$otherSubject->id])
+            ->assertSessionHasErrors(['subject_ids.0']);
+    }
 }

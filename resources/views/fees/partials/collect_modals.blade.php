@@ -34,7 +34,7 @@
                     <div class="row">
                         <div class="form-group col-md-5">
                             <label class="pay-label" for="collect-payment-date">Payment date</label>
-                            <input type="date" name="payment_date" id="collect-payment-date" value="{{ date('Y-m-d') }}" class="form-control form-control-sm" required>
+                            <input type="date" name="payment_date" id="collect-payment-date" value="{{ date('Y-m-d') }}" max="{{ date('Y-m-d') }}" class="form-control form-control-sm" required>
                             <small class="form-text text-muted mt-1">Late fines are worked out for this date.</small>
                         </div>
                         <div class="form-group col-md-7">

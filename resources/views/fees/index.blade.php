@@ -7,12 +7,17 @@
 
     <!-- Header & Action -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div>
-            <h1 class="text-xl font-bold text-slate-900">Fee Management & Ledger</h1>
-            <p class="text-xs text-slate-500">Collect counter payments, inspect revenue trends, and audit transaction records</p>
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #047857 0%, #059669 100%); color: #ffffff;">
+                <i class="fa-solid fa-wallet" style="color: #ffffff;"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-slate-900">Fee Management & Ledger</h1>
+                <p class="text-xs text-slate-600">Collect counter payments, inspect revenue trends, and audit transaction records</p>
+            </div>
         </div>
-        <a href="{{ route('fees.collect') }}" class="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-sm transition">
-            <i class="fa-solid fa-cash-register text-xs"></i>
+        <a href="{{ route('fees.collect') }}" class="inline-flex items-center space-x-1.5 bg-emerald-700 hover:brightness-110 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-sm transition" style="background: linear-gradient(135deg, #047857 0%, #059669 100%); color: #ffffff;">
+            <i class="fa-solid fa-cash-register text-xs" style="color: #ffffff;"></i>
             <span>Open Fee Counter (POS)</span>
         </a>
     </div>
@@ -20,30 +25,30 @@
     <!-- 3 Financial Metric Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
-            <div class="flex items-center justify-between text-xs text-slate-500">
+            <div class="flex items-center justify-between text-xs text-slate-600">
                 <span class="font-bold uppercase tracking-wider text-[10px]">Total Fees Collected</span>
-                <span class="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg"><i class="fa-solid fa-check"></i></span>
+                <span class="p-1.5 bg-emerald-50 text-emerald-700 rounded-lg"><i class="fa-solid fa-check"></i></span>
             </div>
-            <div class="text-2xl font-black text-emerald-600 mt-2">₹{{ number_format($totalCollected, 0) }}</div>
-            <div class="text-[10px] text-slate-400 mt-1">Recorded receipts across all sessions</div>
+            <div class="text-2xl font-black text-emerald-700 mt-2">₹{{ number_format($totalCollected, 0) }}</div>
+            <div class="text-[10px] text-slate-500 mt-1">Recorded receipts across all sessions</div>
         </div>
 
         <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
-            <div class="flex items-center justify-between text-xs text-slate-500">
+            <div class="flex items-center justify-between text-xs text-slate-600">
                 <span class="font-bold uppercase tracking-wider text-[10px]">Collected Today</span>
-                <span class="p-1.5 bg-blue-50 text-blue-600 rounded-lg"><i class="fa-solid fa-calendar-day"></i></span>
+                <span class="p-1.5 bg-blue-50 text-blue-700 rounded-lg"><i class="fa-solid fa-calendar-day"></i></span>
             </div>
-            <div class="text-2xl font-black text-blue-600 mt-2">₹{{ number_format($collectedToday, 0) }}</div>
-            <div class="text-[10px] text-slate-400 mt-1">Cash, UPI & bank receipts today</div>
+            <div class="text-2xl font-black text-blue-700 mt-2">₹{{ number_format($collectedToday, 0) }}</div>
+            <div class="text-[10px] text-slate-500 mt-1">Cash, UPI & bank receipts today</div>
         </div>
 
         <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
-            <div class="flex items-center justify-between text-xs text-slate-500">
+            <div class="flex items-center justify-between text-xs text-slate-600">
                 <span class="font-bold uppercase tracking-wider text-[10px]">Outstanding Dues</span>
-                <span class="p-1.5 bg-rose-50 text-rose-600 rounded-lg"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                <span class="p-1.5 bg-rose-50 text-rose-700 rounded-lg"><i class="fa-solid fa-triangle-exclamation"></i></span>
             </div>
-            <div class="text-2xl font-black text-rose-600 mt-2">₹{{ number_format($totalDue, 0) }}</div>
-            <div class="text-[10px] text-rose-500 font-semibold mt-1">Pending student balances</div>
+            <div class="text-2xl font-black text-rose-700 mt-2">₹{{ number_format($totalDue, 0) }}</div>
+            <div class="text-[10px] text-rose-700 font-semibold mt-1">Pending student balances</div>
         </div>
     </div>
 
@@ -91,7 +96,7 @@
                             <td class="py-3 px-4 text-slate-600">
                                 {{ $p->student->latestEnrollment->schoolClass->name ?? 'N/A' }}
                             </td>
-                            <td class="py-3 px-4 font-black text-emerald-600">₹{{ number_format($p->amount_paid, 0) }}</td>
+                            <td class="py-3 px-4 font-black text-emerald-700">₹{{ number_format($p->amount_paid, 0) }}</td>
                             <td class="py-3 px-4">
                                 <span class="bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded text-[10px]">
                                     {{ $p->payment_method }}

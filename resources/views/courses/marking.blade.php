@@ -1,101 +1,151 @@
 @extends('layouts.app')
-@section('flash_success_handled', '1')
 
-@section('title', 'Marking Queue · Online Courses & LMS')
-
-@push('styles')
-<link rel="stylesheet" href="{{ asset('css/courses.css') }}">
-@endpush
+@section('title', 'Marking Queue - Online Courses & LMS')
 
 @section('content')
-<div class="content-wrapper">
-    <div class="content">
-        <div class="container-fluid pt-3">
-            @include('courses._header', ['activeTab' => 'marking'])
+<link rel="stylesheet" href="{{ asset('css/courses.css') }}">
 
-            @if(session('success'))
-                <div class="alert alert-success alert-dismissible fade show" role="alert">
-                    <i class="fas fa-check-circle mr-2"></i>{{ session('success') }}
-                    <button type="button" class="close" data-dismiss="alert">&times;</button>
-                </div>
+<div class="px-4 py-3 space-y-6">
+    @include('courses._header', [
+        'title' => 'Instructor Marking Queue',
+        'subtitle' => 'Review student assignment hand-ins, award scores, and send constructive feedback.',
+        'activeTab' => 'marking'
+    ])
+
+    <!-- Course Filter & KPI Summary -->
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+        <form method="GET" action="{{ route('courses.marking') }}" class="md:col-span-5 flex items-center gap-2">
+            <select aria-label="Course" name="course" onchange="this.form.submit()"
+                    class="flex-1 text-xs py-2.5 px-3.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none">
+                <option value="">All courses</option>
+                @foreach(\App\Models\Course::orderBy('title')->get() as $c)
+                    <option value="{{ $c->id }}" {{ request('course') == $c->id ? 'selected' : '' }}>{{ $c->title }}</option>
+                @endforeach
+            </select>
+            @if(request()->filled('course'))
+                <a href="{{ route('courses.marking') }}" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-600">Reset</a>
             @endif
+        </form>
 
-            <form class="mb-3" method="GET" action="{{ route('courses.marking') }}" style="max-width:360px">
-                <select aria-label="Course" class="form-control form-control-sm" name="course" onchange="this.form.submit()">
-                    <option value="">All my courses</option>
-                    @foreach(\App\Models\Course::orderBy('title')->get() as $c)
-                        <option value="{{ $c->id }}" {{ request('course') == $c->id ? 'selected' : '' }}>{{ $c->title }}</option>
-                    @endforeach
-                </select>
-            </form>
-
-            <div class="cr-stats">
-                <div class="cr-stat">
-                    <span class="tpl-ico is-green"><i class="fas fa-pen"></i></span>
-                    <div>
-                        <div class="cr-stat-val">0</div>
-                        <div class="cr-stat-lbl">quiz answers to mark</div>
-                    </div>
-                </div>
-                <div class="cr-stat">
-                    <span class="tpl-ico is-amber"><i class="fas fa-tasks"></i></span>
-                    <div>
-                        <div class="cr-stat-val">{{ $submissions->count() }}</div>
-                        <div class="cr-stat-lbl">hand-ins to mark</div>
-                    </div>
+        <div class="md:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex items-center gap-3">
+                <span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-list-check"></i>
+                </span>
+                <div>
+                    <div class="text-xl font-black text-slate-900 leading-none">{{ $submissions->count() }}</div>
+                    <div class="text-[11px] font-semibold text-slate-500 mt-1">Hand-ins waiting</div>
                 </div>
             </div>
 
-            <div class="co-grid">
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex items-center gap-3">
+                <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-check-double"></i>
+                </span>
                 <div>
-                    <h6 class="text-uppercase co-muted font-weight-bold small mb-3">Quiz review</h6>
-                    <div class="card p-4 text-center text-muted" style="border: 1px dashed #cbd5e1; border-radius: 8px;">
-                        <i class="fas fa-check-double fa-2x text-success mb-2"></i>
-                        <p class="mb-0">No short-answer or open questions awaiting review. Quizzes are automatically graded.</p>
-                    </div>
+                    <div class="text-xl font-black text-slate-900 leading-none">{{ $markedCount }}</div>
+                    <div class="text-[11px] font-semibold text-slate-500 mt-1">Already evaluated</div>
                 </div>
+            </div>
 
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex items-center gap-3 col-span-2 sm:col-span-1">
+                <span class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-bolt"></i>
+                </span>
                 <div>
-                    <h6 class="text-uppercase co-muted font-weight-bold small mb-3">Assignment hand-ins</h6>
-                    @forelse($submissions as $sub)
-                        <div class="co-mark mb-3">
-                            <div class="who">
-                                <b class="text-dark">
-                                    {{ $sub->learner_name }}
-                                    @if($sub->enrolment && $sub->enrolment->student && $sub->enrolment->student->schoolClass)
-                                        · Class {{ $sub->enrolment->student->schoolClass->name }} ({{ $sub->enrolment->student->section->name ?? 'A' }})
-                                    @endif
-                                </b>
-                                · {{ $sub->course->title ?? 'Course' }}
-                                · {{ $sub->lesson->title ?? 'Mini project / hand-in' }}
-                                · {{ $sub->submitted_at ? $sub->submitted_at->diffForHumans() : 'recently' }}
-                            </div>
-                            <div class="answer" style="white-space: pre-wrap; font-family: monospace; background: #f8fafc; padding: 12px; border-radius: 6px; border: 1px solid #e2e8f0; margin: 8px 0;">{{ $sub->assignment_answer ?: 'No text submitted.' }}</div>
-                            <form action="{{ route('courses.marking.grade', $sub->id) }}" class="form-row align-items-end mt-2" method="POST">
-                                @csrf
-                                <div class="col-sm-4 mb-1">
-                                    <label class="small mb-0">Marks (of {{ $sub->lesson->max_score ?? 10 }}{{ $sub->lesson->pass_score ? ', pass ' . $sub->lesson->pass_score : '' }})</label>
-                                    <input class="form-control form-control-sm" max="{{ $sub->lesson->max_score ?? 10 }}" min="0" name="marks" required step="0.25" type="number" placeholder="Marks" value="{{ old('marks') }}">
-                                </div>
-                                <div class="col-sm-6 mb-1">
-                                    <label class="small mb-0">Feedback</label>
-                                    <input class="form-control form-control-sm" maxlength="4000" name="feedback" type="text" placeholder="Add helpful feedback for the learner">
-                                </div>
-                                <div class="col-sm-2 mb-1">
-                                    <button type="submit" class="btn tpl-btn-primary btn-sm btn-block">Mark</button>
-                                </div>
-                            </form>
-                        </div>
-                    @empty
-                        <div class="card p-4 text-center text-muted" style="border: 1px dashed #cbd5e1; border-radius: 8px;">
-                            <i class="fas fa-inbox fa-2x text-muted mb-2"></i>
-                            <p class="mb-0">All caught up! No student assignment hand-ins are waiting for evaluation.</p>
-                        </div>
-                    @endforelse
+                    <div class="text-xl font-black text-slate-900 leading-none">Auto</div>
+                    <div class="text-[11px] font-semibold text-slate-500 mt-1">Quizzes self-grade</div>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- 2-Column Evaluation Workbench -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 4 Columns: Auto Quiz Status -->
+        <div class="lg:col-span-4 space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5 space-y-3">
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-question text-indigo-500"></i> Quiz Evaluation Status
+                </h2>
+                <div class="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center">
+                    <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-2.5 text-lg">
+                        <i class="fa-solid fa-check-double"></i>
+                    </div>
+                    <div class="text-xs font-bold text-slate-800">All quizzes auto-graded</div>
+                    <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                        Multiple-choice and objective check-in assessments are scored automatically as soon as learners submit.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right 8 Columns: Assignment Hand-ins -->
+        <div class="lg:col-span-8 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-800">
+                    Assignment Hand-ins Queue ({{ $submissions->count() }})
+                </h2>
+            </div>
+
+            @forelse($submissions as $sub)
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                        <div>
+                            <div class="text-sm font-black text-slate-900">
+                                {{ $sub->learner_name }}
+                                @if($sub->enrolment && $sub->enrolment->student && $sub->enrolment->student->schoolClass)
+                                    <span class="text-xs font-semibold text-indigo-600 ml-1">
+                                        · Class {{ $sub->enrolment->student->schoolClass->name }} ({{ $sub->enrolment->student->section->name ?? 'A' }})
+                                    </span>
+                                @endif
+                            </div>
+                            <div class="text-xs text-slate-500 mt-0.5">
+                                <strong>{{ $sub->course->title ?? 'Course' }}</strong> · {{ $sub->lesson->title ?? 'Assignment Hand-in' }}
+                            </div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                            Submitted {{ $sub->submitted_at ? $sub->submitted_at->diffForHumans() : 'recently' }}
+                        </span>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 font-mono text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">{{ $sub->assignment_answer ?: 'No text submitted.' }}</div>
+
+                    <form action="{{ route('courses.marking.grade', $sub->id) }}" method="POST"
+                          class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-1">
+                        @csrf
+                        <div class="sm:col-span-3">
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                                Score (of {{ $sub->lesson->max_score ?? 10 }}{{ $sub->lesson->pass_score ? ', pass ' . $sub->lesson->pass_score : '' }})
+                            </label>
+                            <input type="number" name="score" required step="0.25" min="0" max="{{ $sub->lesson->max_score ?? 10 }}"
+                                   placeholder="0.00" value="{{ old('score') }}"
+                                   class="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none font-bold">
+                        </div>
+                        <div class="sm:col-span-7">
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Instructor Feedback</label>
+                            <input type="text" name="feedback" maxlength="4000" placeholder="Add helpful remarks for the learner..."
+                                   class="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <button type="submit"
+                                    class="w-full py-2 px-4 rounded-xl text-xs font-bold text-white transition cursor-pointer hover:brightness-110"
+                                    style="background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);">
+                                Save Grade
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            @empty
+                <div class="bg-white rounded-2xl border border-dashed border-slate-200 p-10 text-center">
+                    <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl">
+                        <i class="fa-solid fa-inbox"></i>
+                    </div>
+                    <div class="text-sm font-black text-slate-800">All caught up!</div>
+                    <p class="text-xs text-slate-500 mt-1">No student assignment hand-ins are waiting for evaluation.</p>
+                </div>
+            @endforelse
+        </div>
+    </div>
 </div>
 @endsection
-

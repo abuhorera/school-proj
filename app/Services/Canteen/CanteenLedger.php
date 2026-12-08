@@ -113,7 +113,7 @@ class CanteenLedger
                     $this->assertWalletCanPay($wallet, $tenders['wallet'], $in['pin'] ?? null);
                 }
 
-                $shift = $this->openShift($userId);
+                $shift = $this->openShift($userId, isset($in['shift_id']) ? (int) $in['shift_id'] : null);
                 $methods = array_keys(array_filter($tenders, fn ($v) => $v > 0));
 
                 $order = CanteenOrder::create([
@@ -346,6 +346,68 @@ class CanteenLedger
         });
     }
 
+    /**
+     * Confirms a pending parent/online canteen top-up request and credits the wallet once.
+     */
+    public function confirmPendingTopup(int $topupId, ?int $userId, ?string $reference = null): array
+    {
+        return DB::transaction(function () use ($topupId, $userId, $reference) {
+            $topup = CanteenTopup::lockForUpdate()->findOrFail($topupId);
+            if ($topup->status !== 'pending') {
+                $this->fail('topup', "Top-up {$topup->topup_no} is already {$topup->status}.");
+            }
+
+            $wallet = CanteenWallet::lockForUpdate()->findOrFail($topup->wallet_id);
+            if ($wallet->status !== 'active') {
+                $this->fail('wallet_id', "This wallet is {$wallet->status}; it cannot be credited.");
+            }
+
+            $shift = $this->openShift($userId);
+            $topup->update([
+                'status' => 'success',
+                'cashier_id' => $userId,
+                'shift_id' => $shift?->id,
+                'gateway_ref' => $reference ?: $topup->gateway_ref,
+            ]);
+
+            $this->move($wallet, 'credit', (float) $topup->amount, [
+                'type' => 'topup',
+                'method' => $topup->method,
+                'description' => 'Confirmed parent top-up (' . $topup->method . ')',
+                'reference_no' => $topup->topup_no,
+                'created_by' => $userId,
+            ]);
+
+            return ['topup' => $topup->fresh(), 'wallet' => $wallet->fresh()];
+        });
+    }
+
+    /**
+     * Marks a pending canteen top-up request as failed/rejected without crediting the wallet.
+     */
+    public function rejectPendingTopup(int $topupId, ?int $userId, ?string $reason = null): CanteenTopup
+    {
+        return DB::transaction(function () use ($topupId, $userId, $reason) {
+            $topup = CanteenTopup::lockForUpdate()->findOrFail($topupId);
+            if ($topup->status !== 'pending') {
+                $this->fail('topup', "Top-up {$topup->topup_no} is already {$topup->status}.");
+            }
+
+            $note = trim((string) ($topup->notes ?? ''));
+            if ($reason) {
+                $note = trim($note . ' [Rejected: ' . trim($reason) . ']');
+            }
+
+            $topup->update([
+                'status' => 'failed',
+                'cashier_id' => $userId,
+                'notes' => $note ?: 'Rejected by cashier/admin',
+            ]);
+
+            return $topup->fresh();
+        });
+    }
+
     public function adjust(int $walletId, string $direction, float $amount, string $reason, ?int $userId): CanteenWallet
     {
         $amount = round($amount, 2);
@@ -569,9 +631,16 @@ class CanteenLedger
         return $balance;
     }
 
-    /** The open canteen shift of this cashier, else the latest open one. */
-    private function openShift(?int $userId): ?CanteenShift
+    /** The specified open canteen shift if still open, else this cashier's / latest open one. */
+    private function openShift(?int $userId, ?int $shiftId = null): ?CanteenShift
     {
+        if ($shiftId) {
+            $requested = CanteenShift::where('id', $shiftId)->where('status', 'open')->first();
+            if ($requested) {
+                return $requested;
+            }
+        }
+
         return CanteenShift::where('status', 'open')
             ->orderByRaw('CASE WHEN staff_id = ? THEN 0 ELSE 1 END', [$userId ?? 0])
             ->latest('id')

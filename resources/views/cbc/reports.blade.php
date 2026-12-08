@@ -96,31 +96,45 @@
     </div>
 
     <!-- Student Quick Report Lookup -->
-    <div class="bg-gradient-to-r from-violet-600 to-indigo-700 rounded-2xl shadow-md p-6 text-white">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div class="max-w-xl">
-                <span class="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full inline-block mb-2">NEP 2020 Holistic Progress Card</span>
-                <h2 class="text-lg font-black">Generate Individual Student CBC Competency Profile</h2>
-                <p class="text-xs text-indigo-100 mt-1">View the official printable 360-degree assessment report complete with learning outcomes, 4-tier rubric badges, and teacher qualitative reflections.</p>
+    <x-glass-banner
+        theme="purple"
+        eyebrow="NEP 2020 Holistic Progress Card"
+        title="Generate Individual Student CBC Competency Profile"
+        subtitle="View the official printable 360-degree assessment report complete with learning outcomes, 4-tier rubric badges, and teacher qualitative reflections."
+        icon="fa-solid fa-user-graduate"
+    >
+        <x-slot:actions>
+            <div class="w-full sm:w-auto flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white/85 backdrop-blur-md p-1.5 rounded-2xl border border-purple-200/80 shadow-xs">
+                <div class="relative w-full sm:w-52 xl:w-60">
+                    <i class="fa-solid fa-user-graduate text-[11px] text-purple-500 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <select id="quickStudentSelect" aria-label="Choose a Student"
+                            class="w-full appearance-none bg-slate-50/90 hover:bg-white focus:bg-white text-slate-700 text-xs font-semibold rounded-xl pl-8 pr-8 py-2 border border-slate-200/90 focus:border-purple-400 focus:ring-2 focus:ring-purple-500/20 outline-none transition cursor-pointer">
+                        <option value="" class="bg-white text-slate-500 font-medium">-- Choose a Student --</option>
+                        @foreach($students as $st)
+                        {{-- `admission_number` is not a column on students; it is `admission_no`,
+                             so every option fell through to the invented "ID: {id}". --}}
+                        <option value="{{ $st->id }}" class="bg-white text-slate-800 font-medium">{{ $st->first_name }} {{ $st->last_name }}{{ $st->admission_no ? ' (' . $st->admission_no . ')' : '' }}</option>
+                        @endforeach
+                    </select>
+                    <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"></i>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+                    <button type="button" onclick="goToStudentProfile()"
+                            class="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-full bg-white hover:bg-purple-50 text-purple-700 font-bold text-xs border border-purple-200/90 shadow-2xs transition whitespace-nowrap cursor-pointer"
+                            title="Record core competency observations and the holistic summary">
+                        <i class="fa-solid fa-pen-to-square text-[11px] text-purple-600"></i>
+                        <span>Record</span>
+                    </button>
+                    <button type="button" onclick="goToStudentReport()"
+                            class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full font-bold text-xs hover:brightness-110 transition whitespace-nowrap cursor-pointer"
+                            style="background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); color: #ffffff; box-shadow: 0 6px 16px -4px rgba(124, 58, 237, 0.45);">
+                        <span>View Card</span>
+                        <i class="fa-solid fa-arrow-right text-[10px] opacity-90"></i>
+                    </button>
+                </div>
             </div>
-            <div class="flex items-center space-x-2 bg-white/10 p-2 rounded-xl backdrop-blur-xs">
-                <select id="quickStudentSelect" class="bg-white text-slate-800 text-xs font-semibold rounded-lg px-3 py-2 border-0 focus:ring-2 focus:ring-white">
-                    <option value="">-- Choose a Student --</option>
-                    @foreach($students as $st)
-                    {{-- `admission_number` is not a column on students; it is `admission_no`,
-                         so every option fell through to the invented "ID: {id}". --}}
-                    <option value="{{ $st->id }}">{{ $st->first_name }} {{ $st->last_name }}{{ $st->admission_no ? ' (' . $st->admission_no . ')' : '' }}</option>
-                    @endforeach
-                </select>
-                <button onclick="goToStudentProfile()" class="px-4 py-2 bg-white/15 text-white hover:bg-white/25 font-bold rounded-lg text-xs transition border border-white/30" title="Record core competency observations and the holistic summary">
-                    Record <i class="fa-solid fa-pen ml-1"></i>
-                </button>
-                <button onclick="goToStudentReport()" class="px-4 py-2 bg-white text-indigo-700 hover:bg-indigo-50 font-black rounded-lg text-xs transition shadow-xs">
-                    View Card <i class="fa-solid fa-arrow-right ml-1"></i>
-                </button>
-            </div>
-        </div>
-    </div>
+        </x-slot:actions>
+    </x-glass-banner>
 
     <!-- Class-wise Report Readiness Table -->
     <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">

@@ -18,18 +18,18 @@
                 <span class="text-blue-600 font-semibold">{{ ucfirst($tab) }}</span>
             </div>
             <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-lg shadow-sm">
-                    <i class="fa-solid fa-id-card"></i>
+                <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                    <i class="fa-solid fa-id-card" style="color: #ffffff;"></i>
                 </div>
                 <div>
                     <h1 class="text-xl font-bold text-slate-900 tracking-tight">ID Cards</h1>
-                    <p class="text-xs text-slate-500">Print student and staff identity cards &mdash; pick people, pick a design, print the sheet.</p>
+                    <p class="text-xs text-slate-600">Print student and staff identity cards &mdash; pick people, pick a design, print the sheet.</p>
                 </div>
             </div>
         </div>
         <div class="flex items-center space-x-2.5">
-            <button type="button" onclick="openModal('newTemplateModal')" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm shadow-blue-500/20 transition cursor-pointer">
-                <i class="fa-solid fa-plus"></i>
+            <button type="button" onclick="openNewDesignModal('{{ $tab === 'staff' ? 'Staff' : 'Student' }}')" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:brightness-110 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff; box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.35);">
+                <i class="fa-solid fa-plus" style="color: #ffffff;"></i>
                 <span>New Card Design</span>
             </button>
         </div>
@@ -57,25 +57,25 @@
 
     <!-- Sub Navigation Pill Tabs -->
     <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
-        <div class="flex flex-wrap items-center gap-1.5 bg-slate-100/80 p-1 rounded-lg text-xs font-semibold">
-            <a href="{{ route('id-cards.students') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'students' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
+        <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-lg text-xs font-semibold">
+            <a href="{{ route('id-cards.students') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'students' ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs' : 'text-slate-700 hover:text-slate-900 hover:bg-white/60' }}">
                 <i class="fa-solid fa-user-graduate"></i>
                 <span>Student ID Cards</span>
-                <span class="ml-1 bg-blue-100 text-blue-700 text-[10px] px-1.5 py-0.2 rounded-full font-bold">{{ count($students) }}</span>
+                <span class="ml-1 bg-blue-100 text-blue-800 text-[10px] px-1.5 py-0.5 rounded-full font-bold">{{ count($students) }}</span>
             </a>
-            <a href="{{ route('id-cards.staff') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'staff' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
+            <a href="{{ route('id-cards.staff') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'staff' ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs' : 'text-slate-700 hover:text-slate-900 hover:bg-white/60' }}">
                 <i class="fa-solid fa-chalkboard-user"></i>
                 <span>Staff ID Cards</span>
-                <span class="ml-1 bg-emerald-100 text-emerald-700 text-[10px] px-1.5 py-0.2 rounded-full font-bold">{{ count($staff) }}</span>
+                <span class="ml-1 bg-emerald-100 text-emerald-800 text-[10px] px-1.5 py-0.5 rounded-full font-bold">{{ count($staff) }}</span>
             </a>
-            <a href="{{ route('id-cards.designs') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'designs' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
+            <a href="{{ route('id-cards.designs') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-md transition {{ $tab === 'designs' ? 'bg-white text-blue-700 border border-slate-200/80 shadow-xs' : 'text-slate-700 hover:text-slate-900 hover:bg-white/60' }}">
                 <i class="fa-solid fa-palette"></i>
                 <span>Card Designs</span>
-                <span class="ml-1 bg-purple-100 text-purple-700 text-[10px] px-1.5 py-0.2 rounded-full font-bold">{{ count($templates) }}</span>
+                <span class="ml-1 bg-purple-100 text-purple-800 text-[10px] px-1.5 py-0.5 rounded-full font-bold">{{ count($templates) }}</span>
             </a>
         </div>
         <div class="flex items-center space-x-2 text-xs">
-            <a href="{{ route('modules.certificates') }}" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 transition">
+            <a href="{{ route('modules.certificates') }}" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 transition">
                 <i class="fa-solid fa-certificate"></i>
                 <span>Certificates &rarr;</span>
             </a>
@@ -88,11 +88,11 @@
     @if($tab === 'students')
         <!-- Choose a Class Filter Card -->
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-            <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Choose a Class</h2>
-            <form id="filter-form" method="GET" action="{{ route('id-cards.students') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5">Choose a Class</h2>
+            <form id="filter-form" method="GET" action="{{ route('id-cards.students') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Class</label>
-                    <select name="class_id" id="class-filter" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white font-medium">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Class</label>
+                    <select name="class_id" id="class-filter" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white font-medium text-slate-800">
                         <option value="">-- All Classes --</option>
                         @foreach($classes as $c)
                             <option value="{{ $c->id }}" {{ $classId == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
@@ -100,8 +100,8 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Section</label>
-                    <select name="section_id" id="section-filter" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white font-medium">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Section</label>
+                    <select name="section_id" id="section-filter" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white font-medium text-slate-800">
                         <option value="">-- All Sections --</option>
                         @foreach($activeSections as $sec)
                             <option value="{{ $sec->id }}" {{ $sectionId == $sec->id ? 'selected' : '' }}>{{ $sec->name }}</option>
@@ -109,15 +109,15 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Search Student</label>
-                    <input type="text" name="search" value="{{ $search }}" placeholder="Name, roll or admission no..." class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Search Student</label>
+                    <input type="text" name="search" value="{{ $search }}" placeholder="Name, roll or admission no..." class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                 </div>
                 <div class="flex items-center space-x-2">
                     <button type="submit" class="flex-1 inline-flex items-center justify-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2 px-4 rounded-lg transition cursor-pointer">
                         <i class="fa-solid fa-users"></i>
                         <span>Show Students</span>
                     </button>
-                    <a href="{{ route('id-cards.students') }}" class="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition">
+                    <a href="{{ route('id-cards.students') }}" class="px-3 py-2 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg transition">
                         Reset
                     </a>
                 </div>
@@ -151,10 +151,10 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Card Design <span class="text-rose-500">*</span></label>
-                                <select name="template_id" id="studentTemplateSelect" onchange="updateStudentPreviewDesign(this)" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white font-medium">
+                                <select name="template_id" id="studentTemplateSelect" onchange="updateStudentPreviewDesign(this)" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white font-medium text-slate-800">
                                     @foreach($studentTemplates as $tpl)
                                         <option value="{{ $tpl->id }}" 
                                                 data-bg="{{ $tpl->bg_color }}" 
@@ -171,7 +171,7 @@
 
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Print As</label>
-                                <select name="generation_mode" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white font-medium">
+                                <select name="generation_mode" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white font-medium text-slate-800">
                                     <option value="id_card_grid">Sheet of cards (many per page)</option>
                                     <option value="single">One card per page (Card Printer Direct)</option>
                                 </select>
@@ -202,8 +202,8 @@
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 text-xs">
                                 <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Card Size</label>
-                                    <select name="card_size" id="studentCardSizeSelect" onchange="toggleCustomDimensions('student', this.value)" class="w-full text-xs rounded-lg border-slate-200 bg-white py-1.5 px-2.5">
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Card Size</label>
+                                    <select name="card_size" id="studentCardSizeSelect" onchange="toggleCustomDimensions('student', this.value)" class="w-full text-xs rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-slate-800">
                                         <option value="template">Use template size</option>
                                         <option value="cr80_portrait" selected>CR80 Portrait &mdash; 54 &times; 85.6 mm</option>
                                         <option value="cr80_landscape">CR80 Landscape &mdash; 85.6 &times; 54 mm</option>
@@ -214,35 +214,35 @@
                                     </select>
                                 </div>
                                 <div id="studentCustomW" class="hidden">
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">W (mm)</label>
-                                    <input type="number" step="0.1" name="custom_card_width_mm" value="54" min="20" max="500" class="w-full text-xs rounded-lg border-slate-200 bg-white py-1.5 px-2.5">
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">W (mm)</label>
+                                    <input type="number" step="0.1" name="custom_card_width_mm" value="54" min="20" max="500" class="w-full text-xs rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-slate-800">
                                 </div>
                                 <div id="studentCustomH" class="hidden">
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">H (mm)</label>
-                                    <input type="number" step="0.1" name="custom_card_height_mm" value="85.6" min="20" max="500" class="w-full text-xs rounded-lg border-slate-200 bg-white py-1.5 px-2.5">
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">H (mm)</label>
+                                    <input type="number" step="0.1" name="custom_card_height_mm" value="85.6" min="20" max="500" class="w-full text-xs rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-slate-800">
                                 </div>
                                 <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Paper</label>
-                                    <select name="paper" class="w-full text-xs rounded-lg border-slate-200 bg-white py-1.5 px-2.5">
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Paper</label>
+                                    <select name="paper" class="w-full text-xs rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-slate-800">
                                         <option value="a4" selected>A4 (210 &times; 297 mm)</option>
                                         <option value="a3">A3 (297 &times; 420 mm)</option>
                                         <option value="letter">Letter (8.5 &times; 11 in)</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Orientation</label>
-                                    <select name="paper_orientation" class="w-full text-xs rounded-lg border-slate-200 bg-white py-1.5 px-2.5">
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Orientation</label>
+                                    <select name="paper_orientation" class="w-full text-xs rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-slate-800">
                                         <option value="portrait" selected>Portrait</option>
                                         <option value="landscape">Landscape</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Margin (mm)</label>
-                                    <input type="number" name="margin_mm" value="10" min="0" max="50" class="w-full text-xs rounded-lg border-slate-200 bg-white py-1.5 px-2.5">
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Margin (mm)</label>
+                                    <input type="number" name="margin_mm" value="10" min="0" max="50" class="w-full text-xs rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-slate-800">
                                 </div>
                                 <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Gap (mm)</label>
-                                    <input type="number" name="gap_mm" value="3" min="0" max="30" class="w-full text-xs rounded-lg border-slate-200 bg-white py-1.5 px-2.5">
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Gap (mm)</label>
+                                    <input type="number" name="gap_mm" value="3" min="0" max="30" class="w-full text-xs rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-slate-800">
                                 </div>
                                 <div class="col-span-2 flex items-center space-x-3 pt-2">
                                     <label class="flex items-center space-x-1.5 cursor-pointer text-[11px] text-slate-700">
@@ -269,16 +269,16 @@
                                 <i class="fa-solid fa-circle-info text-blue-500"></i>
                                 <span>Select the students below to include on the print sheet.</span>
                             </div>
-                            <div class="flex items-center space-x-2">
-                                <button type="submit" onclick="return submitGenerateForm('generate-form', 'preview', 0)" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm shadow-blue-500/20 transition cursor-pointer">
-                                    <i class="fa-solid fa-eye"></i>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="submit" onclick="return submitGenerateForm('generate-form', 'preview', 0)" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:brightness-110 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                                    <i class="fa-solid fa-eye" style="color: #ffffff;"></i>
                                     <span>Print Preview</span>
                                 </button>
-                                <button type="submit" onclick="return submitGenerateForm('generate-form', 'pdf', 0)" class="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer">
+                                <button type="submit" onclick="return submitGenerateForm('generate-form', 'pdf', 0)" class="inline-flex items-center space-x-1.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer">
                                     <i class="fa-solid fa-file-pdf"></i>
                                     <span>Download PDF</span>
                                 </button>
-                                <button type="submit" onclick="return submitGenerateForm('generate-form', 'images', 1)" class="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm shadow-emerald-600/20 transition cursor-pointer" title="Generates individual 300DPI PNG identity cards inside a downloadable ZIP package.">
+                                <button type="submit" onclick="return submitGenerateForm('generate-form', 'images', 1)" class="inline-flex items-center space-x-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm transition cursor-pointer" title="Generates individual 300DPI PNG identity cards inside a downloadable ZIP package.">
                                     <i class="fa-solid fa-file-zipper"></i>
                                     <span>Download as Images (ZIP)</span>
                                 </button>
@@ -304,7 +304,7 @@
                         <div class="overflow-x-auto">
                             <table class="w-full text-left border-collapse text-xs">
                                 <thead>
-                                    <tr class="bg-slate-50/75 border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                    <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
                                         <th class="py-3 px-4 w-10 text-center">Select</th>
                                         <th class="py-3 px-4">Photo</th>
                                         <th class="py-3 px-4">Student Name</th>
@@ -335,7 +335,7 @@
                                             <td class="py-3 px-4 font-bold text-slate-900 whitespace-nowrap">
                                                 {{ $std->first_name }} {{ $std->last_name }}
                                                 @if(empty($std->photo))
-                                                    <span class="ml-1 text-[9px] px-1.5 py-0.2 bg-amber-100 text-amber-800 rounded font-normal">no photo</span>
+                                                    <span class="ml-1 text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-800 border border-amber-200 rounded font-semibold">no photo</span>
                                                 @endif
                                             </td>
                                             <td class="py-3 px-4 whitespace-nowrap font-mono text-slate-600">
@@ -344,7 +344,7 @@
                                             <td class="py-3 px-4 whitespace-nowrap font-semibold text-slate-800">
                                                 {{ ($std->roll_no ?? '') !== '' ? $std->roll_no : '—' }}
                                             </td>
-                                            <td class="py-3 px-4 whitespace-nowrap font-semibold {{ $card['className'] ? 'text-blue-600' : 'text-amber-600' }}">
+                                            <td class="py-3 px-4 whitespace-nowrap font-semibold {{ $card['className'] ? 'text-blue-700' : 'text-amber-700' }}">
                                                 {{-- The card prints the class from the student's latest enrolment. A student
                                                      with none has no class to print, which the row says rather than
                                                      defaulting to "Class • A" as it used to. --}}
@@ -369,8 +369,8 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="8" class="py-12 text-center text-slate-400">
-                                                <i class="fa-solid fa-users text-3xl mb-2 text-slate-300 block"></i>
+                                            <td colspan="8" class="py-12 text-center text-slate-500">
+                                                <i class="fa-solid fa-users text-3xl mb-2 text-slate-400 block"></i>
                                                 No students found matching your criteria. Pick a class from the top filter.
                                             </td>
                                         </tr>
@@ -395,17 +395,22 @@
                         </div>
 
                         <!-- Rendered Interactive Mockup -->
-                        <div class="p-4 bg-slate-50/80 rounded-xl border border-dashed border-slate-300 flex items-center justify-center min-h-[320px]">
-                            <div id="studentPreviewCardBox" class="w-48 h-72 rounded-2xl shadow-lg border border-slate-200 overflow-hidden flex flex-col justify-between bg-white text-center transition-all duration-300">
-                                <div id="studentPreviewTopBand" class="p-2.5 text-white text-center" style="background: {{ $selectedTemplate->bg_color ?? '#1e40af' }};">
-                                    <div class="text-[8px] font-black uppercase tracking-wider">{{ $school->name ?? 'ACADEMY' }}</div>
-                                    <div class="text-[6.5px] text-white/80 font-medium">STUDENT IDENTITY CARD</div>
+                        @php
+                            $stuBandBg = $selectedTemplate->bg_color ?? '#1e40af';
+                            $stuBandText = \App\Support\IdCard::contrastText($stuBandBg);
+                            $stuHorizontal = ($selectedTemplate->layout ?? 'Vertical') === 'Horizontal';
+                        @endphp
+                        <div class="p-4 bg-slate-50/90 rounded-xl border border-dashed border-slate-300 flex items-center justify-center min-h-[320px]">
+                            <div id="studentPreviewCardBox" class="{{ $stuHorizontal ? 'w-64 min-h-[176px]' : 'w-48 min-h-[288px]' }} rounded-2xl shadow-lg border border-slate-300/80 overflow-hidden flex flex-col justify-between bg-white text-center transition-all duration-300">
+                                <div id="studentPreviewTopBand" class="p-2.5 text-center" style="background: {{ $stuBandBg }}; color: {{ $stuBandText }};">
+                                    <div class="text-[8.5px] font-black uppercase tracking-wider">{{ $school->name ?? 'ACADEMY' }}</div>
+                                    <div class="text-[7px] opacity-90 font-semibold">STUDENT IDENTITY CARD</div>
                                 </div>
-                                @include('modules.partials.id_card_mini', ['card' => $previewCard, 'accent' => $selectedTemplate->bg_color ?? '#1e40af'])
+                                @include('modules.partials.id_card_mini', ['card' => $previewCard, 'accent' => $stuBandBg])
                             </div>
                         </div>
 
-                        <div class="text-[11px] text-slate-500 text-center">
+                        <div class="text-[11px] text-slate-600 font-medium text-center">
                             Standard CR-80 PVC (54 &times; 85.6 mm) &bull; 300 DPI Imposition
                         </div>
                     </div>
@@ -421,11 +426,11 @@
     @if($tab === 'staff')
         <!-- Select Criteria Filter Card -->
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-            <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Select Criteria</h2>
-            <form id="filter-form-staff" method="GET" action="{{ route('id-cards.staff') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5">Select Criteria</h2>
+            <form id="filter-form-staff" method="GET" action="{{ route('id-cards.staff') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Department</label>
-                    <select name="department" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white font-medium">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Department</label>
+                    <select name="department" onchange="this.form.submit()" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white font-medium text-slate-800">
                         <option value="">-- All Departments --</option>
                         @foreach($departments as $dept)
                             <option value="{{ $dept }}" {{ $departmentId == $dept ? 'selected' : '' }}>{{ $dept }}</option>
@@ -433,8 +438,8 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Designation</label>
-                    <select name="designation" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white font-medium">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Designation</label>
+                    <select name="designation" onchange="this.form.submit()" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white font-medium text-slate-800">
                         <option value="">-- All Designations --</option>
                         @foreach($designations as $desig)
                             <option value="{{ $desig }}" {{ $designationId == $desig ? 'selected' : '' }}>{{ $desig }}</option>
@@ -442,15 +447,15 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Search Staff</label>
-                    <input type="text" name="search" value="{{ $search }}" placeholder="Name, employee code, phone..." class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Search Staff</label>
+                    <input type="text" name="search" value="{{ $search }}" placeholder="Name, employee code, phone..." class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                 </div>
                 <div class="flex items-center space-x-2">
                     <button type="submit" class="flex-1 inline-flex items-center justify-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2 px-4 rounded-lg transition cursor-pointer">
                         <i class="fa-solid fa-magnifying-glass"></i>
                         <span>Search Staff</span>
                     </button>
-                    <a href="{{ route('id-cards.staff') }}" class="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition">
+                    <a href="{{ route('id-cards.staff') }}" class="px-3 py-2 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg transition">
                         Reset
                     </a>
                 </div>
@@ -484,10 +489,10 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Card Design <span class="text-rose-500">*</span></label>
-                                <select name="template_id" id="staffTemplateSelect" onchange="updateStaffPreviewDesign(this)" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white font-medium">
+                                <select name="template_id" id="staffTemplateSelect" onchange="updateStaffPreviewDesign(this)" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white font-medium text-slate-800">
                                     @foreach($staffTemplates as $tpl)
                                         <option value="{{ $tpl->id }}" 
                                                 data-bg="{{ $tpl->bg_color }}" 
@@ -504,7 +509,7 @@
 
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Print As</label>
-                                <select name="generation_mode" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3 bg-white font-medium">
+                                <select name="generation_mode" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white font-medium text-slate-800">
                                     <option value="id_card_grid">Sheet of cards (many per page)</option>
                                     <option value="single">One card per page (Card Printer Direct)</option>
                                 </select>
@@ -602,16 +607,16 @@
                                 <i class="fa-solid fa-circle-info text-emerald-600"></i>
                                 <span>Select faculty &amp; staff members below to include on the print sheet.</span>
                             </div>
-                            <div class="flex items-center space-x-2">
-                                <button type="submit" onclick="return submitGenerateForm('generate-form-staff', 'preview', 0)" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm shadow-blue-500/20 transition cursor-pointer">
-                                    <i class="fa-solid fa-eye"></i>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="submit" onclick="return submitGenerateForm('generate-form-staff', 'preview', 0)" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:brightness-110 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                                    <i class="fa-solid fa-eye" style="color: #ffffff;"></i>
                                     <span>Print Preview</span>
                                 </button>
-                                <button type="submit" onclick="return submitGenerateForm('generate-form-staff', 'pdf', 0)" class="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer">
+                                <button type="submit" onclick="return submitGenerateForm('generate-form-staff', 'pdf', 0)" class="inline-flex items-center space-x-1.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer">
                                     <i class="fa-solid fa-file-pdf"></i>
                                     <span>Download PDF</span>
                                 </button>
-                                <button type="submit" onclick="return submitGenerateForm('generate-form-staff', 'images', 1)" class="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm shadow-emerald-600/20 transition cursor-pointer" title="Generates individual 300DPI PNG staff badges inside a downloadable ZIP package.">
+                                <button type="submit" onclick="return submitGenerateForm('generate-form-staff', 'images', 1)" class="inline-flex items-center space-x-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs px-3.5 py-2.5 rounded-lg shadow-sm transition cursor-pointer" title="Generates individual 300DPI PNG staff badges inside a downloadable ZIP package.">
                                     <i class="fa-solid fa-file-zipper"></i>
                                     <span>Download as Images (ZIP)</span>
                                 </button>
@@ -637,7 +642,7 @@
                         <div class="overflow-x-auto">
                             <table class="w-full text-left border-collapse text-xs">
                                 <thead>
-                                    <tr class="bg-slate-50/75 border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                    <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
                                         <th class="py-3 px-4 w-10 text-center">Select</th>
                                         <th class="py-3 px-4">Photo</th>
                                         <th class="py-3 px-4">Staff Name</th>
@@ -693,8 +698,8 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="8" class="py-12 text-center text-slate-400">
-                                                <i class="fa-solid fa-chalkboard-user text-3xl mb-2 text-slate-300 block"></i>
+                                            <td colspan="8" class="py-12 text-center text-slate-500">
+                                                <i class="fa-solid fa-chalkboard-user text-3xl mb-2 text-slate-400 block"></i>
                                                 No staff members found matching criteria.
                                             </td>
                                         </tr>
@@ -719,17 +724,22 @@
                         </div>
 
                         <!-- Rendered Interactive Mockup (Staff) -->
-                        <div class="p-4 bg-slate-50/80 rounded-xl border border-dashed border-slate-300 flex items-center justify-center min-h-[320px]">
-                            <div id="staffPreviewCardBox" class="w-48 h-72 rounded-2xl shadow-lg border border-slate-200 overflow-hidden flex flex-col justify-between bg-white text-center transition-all duration-300">
-                                <div id="staffPreviewTopBand" class="p-2.5 text-white text-center" style="background: {{ $selectedTemplate->bg_color ?? '#0f172a' }};">
-                                    <div class="text-[8px] font-black uppercase tracking-wider">{{ $school->name ?? 'ACADEMY' }}</div>
-                                    <div class="text-[6.5px] text-white/80 font-medium">FACULTY &amp; STAFF ID</div>
+                        @php
+                            $stfBandBg = $selectedTemplate->bg_color ?? '#0f172a';
+                            $stfBandText = \App\Support\IdCard::contrastText($stfBandBg);
+                            $stfHorizontal = ($selectedTemplate->layout ?? 'Vertical') === 'Horizontal';
+                        @endphp
+                        <div class="p-4 bg-slate-50/90 rounded-xl border border-dashed border-slate-300 flex items-center justify-center min-h-[320px]">
+                            <div id="staffPreviewCardBox" class="{{ $stfHorizontal ? 'w-64 min-h-[176px]' : 'w-48 min-h-[288px]' }} rounded-2xl shadow-lg border border-slate-300/80 overflow-hidden flex flex-col justify-between bg-white text-center transition-all duration-300">
+                                <div id="staffPreviewTopBand" class="p-2.5 text-center" style="background: {{ $stfBandBg }}; color: {{ $stfBandText }};">
+                                    <div class="text-[8.5px] font-black uppercase tracking-wider">{{ $school->name ?? 'ACADEMY' }}</div>
+                                    <div class="text-[7px] opacity-90 font-semibold">FACULTY &amp; STAFF ID</div>
                                 </div>
-                                @include('modules.partials.id_card_mini', ['card' => $previewCard, 'accent' => $selectedTemplate->bg_color ?? '#0f172a'])
+                                @include('modules.partials.id_card_mini', ['card' => $previewCard, 'accent' => $stfBandBg])
                             </div>
                         </div>
 
-                        <div class="text-[11px] text-slate-500 text-center">
+                        <div class="text-[11px] text-slate-600 font-medium text-center">
                             Standard CR-80 PVC (54 &times; 85.6 mm) &bull; 300 DPI Imposition
                         </div>
                     </div>
@@ -750,9 +760,9 @@
                     <div class="flex items-center space-x-2">
                         <i class="fa-solid fa-user-graduate text-blue-600"></i>
                         <h2 class="text-sm font-bold text-slate-900">Student Card Designs</h2>
-                        <span class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full font-bold">{{ count($studentTemplates) }}</span>
+                        <span class="bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded-full font-bold">{{ count($studentTemplates) }}</span>
                     </div>
-                    <button type="button" onclick="openModal('newTemplateModal')" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center space-x-1 cursor-pointer">
+                    <button type="button" onclick="openNewDesignModal('Student')" class="text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 cursor-pointer transition">
                         <i class="fa-solid fa-plus text-[10px]"></i>
                         <span>Add Student Design</span>
                     </button>
@@ -760,75 +770,106 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                     @foreach($studentTemplates as $tpl)
-                        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between hover:border-slate-300 transition group">
+                        @php
+                            $tplContrast = \App\Support\IdCard::contrastText($tpl->bg_color);
+                            $tplReadable = \App\Support\IdCard::readableOnWhite($tpl->bg_color);
+                            $isHoriz = $tpl->layout === 'Horizontal';
+                        @endphp
+                        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between hover:border-slate-300 hover:shadow-md transition group">
                             <!-- Live Miniature Card Mockup Preview -->
-                            <div class="p-5 bg-slate-50 flex items-center justify-center border-b border-slate-100 min-h-[170px]">
-                                <div class="w-32 {{ $tpl->layout === 'Horizontal' ? 'h-20' : 'h-36' }} rounded-xl shadow-md border border-slate-200 overflow-hidden flex flex-col justify-between bg-white text-center transform group-hover:scale-105 transition duration-200">
-                                    <div class="p-1 text-white text-[7px] font-black uppercase tracking-wider" style="background: {{ $tpl->bg_color }};">
-                                        {{ $school->name ?? 'ACADEMY' }}
-                                    </div>
-                                    <div class="flex-1 flex flex-col items-center justify-center p-1 space-y-1">
-                                        <div class="w-7 h-7 rounded bg-slate-200 flex items-center justify-center text-[10px] text-slate-400">
-                                            <i class="fa-regular fa-image"></i>
+                            <div class="p-5 bg-slate-100/70 flex items-center justify-center border-b border-slate-200/80 min-h-[190px]">
+                                @if($isHoriz)
+                                    <div class="w-48 h-28 rounded-xl shadow-md border border-slate-300/80 overflow-hidden grid grid-cols-12 bg-white transform group-hover:scale-105 transition duration-200">
+                                        <div class="col-span-4 p-1.5 flex flex-col items-center justify-center text-center" style="background: {{ $tpl->bg_color }}; color: {{ $tplContrast }};">
+                                            <div class="w-8 h-8 rounded-full bg-white/25 border border-white/40 flex items-center justify-center text-xs mb-1">
+                                                <i class="fa-regular fa-image"></i>
+                                            </div>
+                                            <div class="text-[6px] font-black uppercase tracking-wider leading-tight line-clamp-2">{{ $school->name ?? 'ACADEMY' }}</div>
                                         </div>
-                                        <div class="w-16 h-1 rounded bg-slate-300"></div>
-                                        <div class="w-10 h-1 rounded" style="background: {{ $tpl->bg_color }}; opacity: 0.6;"></div>
-                                        <div class="w-20 space-y-0.5 pt-0.5">
-                                            <div class="h-0.5 rounded bg-slate-200"></div>
-                                            <div class="h-0.5 rounded bg-slate-200"></div>
-                                            <div class="h-0.5 rounded bg-slate-200"></div>
+                                        <div class="col-span-8 p-2 flex flex-col justify-between text-left">
+                                            <div class="space-y-1">
+                                                <div class="w-20 h-1.5 rounded bg-slate-700/80"></div>
+                                                <div class="w-12 h-1 rounded" style="background: {{ $tplReadable }}; opacity: 0.75;"></div>
+                                                <div class="pt-1 space-y-1">
+                                                    <div class="h-0.5 w-full rounded bg-slate-300"></div>
+                                                    <div class="h-0.5 w-4/5 rounded bg-slate-300"></div>
+                                                    <div class="h-0.5 w-3/4 rounded bg-slate-300"></div>
+                                                </div>
+                                            </div>
+                                            <div class="pt-1 border-t border-slate-200 text-[6px] font-bold text-slate-600 uppercase tracking-wider">Landscape Mock-up</div>
                                         </div>
                                     </div>
-                                    <div class="p-0.5 bg-slate-100 border-t border-slate-200 text-[6px] font-semibold text-slate-400 uppercase tracking-wider">
-                                        Layout mock-up
+                                @else
+                                    <div class="w-32 h-40 rounded-xl shadow-md border border-slate-300/80 overflow-hidden flex flex-col justify-between bg-white text-center transform group-hover:scale-105 transition duration-200">
+                                        <div class="px-1.5 py-1.5 text-[7px] font-black uppercase tracking-wider truncate" style="background: {{ $tpl->bg_color }}; color: {{ $tplContrast }};">
+                                            {{ $school->name ?? 'ACADEMY' }}
+                                        </div>
+                                        <div class="flex-1 flex flex-col items-center justify-center p-1.5 space-y-1.5">
+                                            <div class="w-8 h-8 rounded-full bg-slate-200 border border-slate-300 flex items-center justify-center text-[11px] text-slate-600">
+                                                <i class="fa-regular fa-image"></i>
+                                            </div>
+                                            <div class="w-16 h-1.5 rounded bg-slate-700/80"></div>
+                                            <div class="w-10 h-1 rounded" style="background: {{ $tplReadable }}; opacity: 0.75;"></div>
+                                            <div class="w-20 space-y-1 pt-0.5">
+                                                <div class="h-0.5 rounded bg-slate-300"></div>
+                                                <div class="h-0.5 rounded bg-slate-300"></div>
+                                            </div>
+                                        </div>
+                                        <div class="p-1 bg-slate-100 border-t border-slate-200 text-[6.5px] font-bold text-slate-600 uppercase tracking-wider">
+                                            Layout mock-up
+                                        </div>
                                     </div>
-                                </div>
+                                @endif
                             </div>
 
                             <!-- Card Details & Actions -->
-                            <div class="p-4 space-y-3">
+                            <div class="p-4 space-y-3 flex-1 flex flex-col justify-between">
                                 <div>
-                                    <div class="flex items-center justify-between">
+                                    <div class="flex items-center justify-between gap-2">
                                         <h3 class="text-xs font-bold text-slate-900 truncate" title="{{ $tpl->title }}">{{ $tpl->title }}</h3>
                                         @if($tpl->is_default)
-                                            <span class="text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.2 rounded-full">Default</span>
+                                            <span class="text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full shrink-0">Default</span>
                                         @endif
                                     </div>
-                                    <div class="text-[11px] text-slate-500 flex items-center space-x-2 mt-1">
-                                        <span class="bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded text-[10px] font-semibold">{{ $tpl->card_type }}</span>
+                                    <div class="text-[11px] text-slate-600 flex flex-wrap items-center gap-1.5 mt-1.5">
+                                        <span class="bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded text-[10px] font-semibold">{{ $tpl->card_type }}</span>
                                         <span>&bull;</span>
                                         <span>{{ $tpl->width_mm ?? 54 }} &times; {{ $tpl->height_mm ?? 85.6 }} mm</span>
                                         <span>&bull;</span>
                                         <span>{{ $tpl->layout }}</span>
+                                        <span class="inline-flex items-center gap-1 ml-auto font-mono text-[10px] text-slate-600" title="Accent colour">
+                                            <span class="w-3 h-3 rounded-full border border-slate-300 inline-block" style="background: {{ $tpl->bg_color }};"></span>
+                                            {{ strtoupper($tpl->bg_color) }}
+                                        </span>
                                     </div>
 
                                     @php
                                         $tplFields = \App\Support\IdCard::fieldsFor($tpl, $tpl->card_type);
                                         $tplMissing = \App\Support\IdCard::unprintableFields($tpl, $tpl->card_type);
                                     @endphp
-                                    <div class="mt-2 flex flex-wrap gap-1">
+                                    <div class="mt-2.5 flex flex-wrap gap-1">
                                         @foreach($tplFields as $f)
-                                            <span class="text-[9px] font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">{{ $f }}</span>
+                                            <span class="text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 px-1.5 py-0.5 rounded">{{ $f }}</span>
                                         @endforeach
                                     </div>
                                     @if(count($tplMissing))
-                                        <div class="mt-2 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
+                                        <div class="mt-2 text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
                                             <i class="fa-solid fa-triangle-exclamation"></i>
                                             Nothing in the records answers {{ implode(', ', $tplMissing) }}, so {{ count($tplMissing) === 1 ? 'it is' : 'they are' }} left off the card.
                                         </div>
                                     @endif
                                 </div>
 
-                                <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                                    <a href="{{ route('id-cards.students', ['template_id' => $tpl->id]) }}" class="font-semibold text-blue-600 hover:text-blue-700 flex items-center space-x-1">
+                                <div class="flex items-center justify-between pt-2.5 border-t border-slate-100 text-xs">
+                                    <a href="{{ route('id-cards.students', ['template_id' => $tpl->id]) }}" class="font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg flex items-center space-x-1 transition">
                                         <span>Use for Students</span>
                                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
                                     </a>
-                                    <div class="flex items-center space-x-1">
+                                    <div class="flex items-center space-x-1.5">
                                         @if(!$tpl->is_default)
                                             <form method="POST" action="{{ route('id-cards.templates.default', $tpl->id) }}">
                                                 @csrf
-                                                <button type="submit" class="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded transition cursor-pointer" title="Set as Default">
+                                                <button type="submit" class="px-2 py-1 text-[11px] font-semibold text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded-lg transition cursor-pointer" title="Set as Default">
                                                     Set Default
                                                 </button>
                                             </form>
@@ -836,7 +877,7 @@
                                         <form method="POST" action="{{ route('id-cards.templates.delete', $tpl->id) }}" onsubmit="return confirm('Delete the design &quot;{{ $tpl->title }}&quot;? Cards already printed are unaffected.')">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer" title="Delete">
+                                            <button type="submit" class="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer" title="Delete">
                                                 <i class="fa-solid fa-trash-can text-xs"></i>
                                             </button>
                                         </form>
@@ -852,11 +893,11 @@
             <div class="space-y-4 pt-4">
                 <div class="flex items-center justify-between border-b border-slate-200 pb-3">
                     <div class="flex items-center space-x-2">
-                        <i class="fa-solid fa-chalkboard-user text-emerald-600"></i>
+                        <i class="fa-solid fa-chalkboard-user text-emerald-700"></i>
                         <h2 class="text-sm font-bold text-slate-900">Staff Card Designs</h2>
-                        <span class="bg-emerald-100 text-emerald-700 text-xs px-2 py-0.5 rounded-full font-bold">{{ count($staffTemplates) }}</span>
+                        <span class="bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5 rounded-full font-bold">{{ count($staffTemplates) }}</span>
                     </div>
-                    <button type="button" onclick="openModal('newTemplateModal')" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1 cursor-pointer">
+                    <button type="button" onclick="openNewDesignModal('Staff')" class="text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 cursor-pointer transition">
                         <i class="fa-solid fa-plus text-[10px]"></i>
                         <span>Add Staff Design</span>
                     </button>
@@ -864,75 +905,106 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                     @foreach($staffTemplates as $tpl)
-                        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between hover:border-slate-300 transition group">
+                        @php
+                            $tplContrast = \App\Support\IdCard::contrastText($tpl->bg_color);
+                            $tplReadable = \App\Support\IdCard::readableOnWhite($tpl->bg_color);
+                            $isHoriz = $tpl->layout === 'Horizontal';
+                        @endphp
+                        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between hover:border-slate-300 hover:shadow-md transition group">
                             <!-- Live Miniature Card Mockup Preview -->
-                            <div class="p-5 bg-slate-50 flex items-center justify-center border-b border-slate-100 min-h-[170px]">
-                                <div class="w-32 {{ $tpl->layout === 'Horizontal' ? 'h-20' : 'h-36' }} rounded-xl shadow-md border border-slate-200 overflow-hidden flex flex-col justify-between bg-white text-center transform group-hover:scale-105 transition duration-200">
-                                    <div class="p-1 text-white text-[7px] font-black uppercase tracking-wider" style="background: {{ $tpl->bg_color }};">
-                                        {{ $school->name ?? 'ACADEMY' }}
-                                    </div>
-                                    <div class="flex-1 flex flex-col items-center justify-center p-1 space-y-1">
-                                        <div class="w-7 h-7 rounded bg-slate-200 flex items-center justify-center text-[10px] text-slate-400">
-                                            <i class="fa-regular fa-image"></i>
+                            <div class="p-5 bg-slate-100/70 flex items-center justify-center border-b border-slate-200/80 min-h-[190px]">
+                                @if($isHoriz)
+                                    <div class="w-48 h-28 rounded-xl shadow-md border border-slate-300/80 overflow-hidden grid grid-cols-12 bg-white transform group-hover:scale-105 transition duration-200">
+                                        <div class="col-span-4 p-1.5 flex flex-col items-center justify-center text-center" style="background: {{ $tpl->bg_color }}; color: {{ $tplContrast }};">
+                                            <div class="w-8 h-8 rounded-full bg-white/25 border border-white/40 flex items-center justify-center text-xs mb-1">
+                                                <i class="fa-regular fa-image"></i>
+                                            </div>
+                                            <div class="text-[6px] font-black uppercase tracking-wider leading-tight line-clamp-2">{{ $school->name ?? 'ACADEMY' }}</div>
                                         </div>
-                                        <div class="w-16 h-1 rounded bg-slate-300"></div>
-                                        <div class="w-10 h-1 rounded" style="background: {{ $tpl->bg_color }}; opacity: 0.6;"></div>
-                                        <div class="w-20 space-y-0.5 pt-0.5">
-                                            <div class="h-0.5 rounded bg-slate-200"></div>
-                                            <div class="h-0.5 rounded bg-slate-200"></div>
-                                            <div class="h-0.5 rounded bg-slate-200"></div>
+                                        <div class="col-span-8 p-2 flex flex-col justify-between text-left">
+                                            <div class="space-y-1">
+                                                <div class="w-20 h-1.5 rounded bg-slate-700/80"></div>
+                                                <div class="w-12 h-1 rounded" style="background: {{ $tplReadable }}; opacity: 0.75;"></div>
+                                                <div class="pt-1 space-y-1">
+                                                    <div class="h-0.5 w-full rounded bg-slate-300"></div>
+                                                    <div class="h-0.5 w-4/5 rounded bg-slate-300"></div>
+                                                    <div class="h-0.5 w-3/4 rounded bg-slate-300"></div>
+                                                </div>
+                                            </div>
+                                            <div class="pt-1 border-t border-slate-200 text-[6px] font-bold text-slate-600 uppercase tracking-wider">Landscape Mock-up</div>
                                         </div>
                                     </div>
-                                    <div class="p-0.5 bg-slate-100 border-t border-slate-200 text-[6px] font-semibold text-slate-400 uppercase tracking-wider">
-                                        Layout mock-up
+                                @else
+                                    <div class="w-32 h-40 rounded-xl shadow-md border border-slate-300/80 overflow-hidden flex flex-col justify-between bg-white text-center transform group-hover:scale-105 transition duration-200">
+                                        <div class="px-1.5 py-1.5 text-[7px] font-black uppercase tracking-wider truncate" style="background: {{ $tpl->bg_color }}; color: {{ $tplContrast }};">
+                                            {{ $school->name ?? 'ACADEMY' }}
+                                        </div>
+                                        <div class="flex-1 flex flex-col items-center justify-center p-1.5 space-y-1.5">
+                                            <div class="w-8 h-8 rounded-full bg-slate-200 border border-slate-300 flex items-center justify-center text-[11px] text-slate-600">
+                                                <i class="fa-regular fa-image"></i>
+                                            </div>
+                                            <div class="w-16 h-1.5 rounded bg-slate-700/80"></div>
+                                            <div class="w-10 h-1 rounded" style="background: {{ $tplReadable }}; opacity: 0.75;"></div>
+                                            <div class="w-20 space-y-1 pt-0.5">
+                                                <div class="h-0.5 rounded bg-slate-300"></div>
+                                                <div class="h-0.5 rounded bg-slate-300"></div>
+                                            </div>
+                                        </div>
+                                        <div class="p-1 bg-slate-100 border-t border-slate-200 text-[6.5px] font-bold text-slate-600 uppercase tracking-wider">
+                                            Layout mock-up
+                                        </div>
                                     </div>
-                                </div>
+                                @endif
                             </div>
 
                             <!-- Card Details & Actions -->
-                            <div class="p-4 space-y-3">
+                            <div class="p-4 space-y-3 flex-1 flex flex-col justify-between">
                                 <div>
-                                    <div class="flex items-center justify-between">
+                                    <div class="flex items-center justify-between gap-2">
                                         <h3 class="text-xs font-bold text-slate-900 truncate" title="{{ $tpl->title }}">{{ $tpl->title }}</h3>
                                         @if($tpl->is_default)
-                                            <span class="text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.2 rounded-full">Default</span>
+                                            <span class="text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full shrink-0">Default</span>
                                         @endif
                                     </div>
-                                    <div class="text-[11px] text-slate-500 flex items-center space-x-2 mt-1">
-                                        <span class="bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded text-[10px] font-semibold">{{ $tpl->card_type }}</span>
+                                    <div class="text-[11px] text-slate-600 flex flex-wrap items-center gap-1.5 mt-1.5">
+                                        <span class="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded text-[10px] font-semibold">{{ $tpl->card_type }}</span>
                                         <span>&bull;</span>
                                         <span>{{ $tpl->width_mm ?? 54 }} &times; {{ $tpl->height_mm ?? 85.6 }} mm</span>
                                         <span>&bull;</span>
                                         <span>{{ $tpl->layout }}</span>
+                                        <span class="inline-flex items-center gap-1 ml-auto font-mono text-[10px] text-slate-600" title="Accent colour">
+                                            <span class="w-3 h-3 rounded-full border border-slate-300 inline-block" style="background: {{ $tpl->bg_color }};"></span>
+                                            {{ strtoupper($tpl->bg_color) }}
+                                        </span>
                                     </div>
 
                                     @php
                                         $tplFields = \App\Support\IdCard::fieldsFor($tpl, $tpl->card_type);
                                         $tplMissing = \App\Support\IdCard::unprintableFields($tpl, $tpl->card_type);
                                     @endphp
-                                    <div class="mt-2 flex flex-wrap gap-1">
+                                    <div class="mt-2.5 flex flex-wrap gap-1">
                                         @foreach($tplFields as $f)
-                                            <span class="text-[9px] font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">{{ $f }}</span>
+                                            <span class="text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 px-1.5 py-0.5 rounded">{{ $f }}</span>
                                         @endforeach
                                     </div>
                                     @if(count($tplMissing))
-                                        <div class="mt-2 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
+                                        <div class="mt-2 text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
                                             <i class="fa-solid fa-triangle-exclamation"></i>
                                             Nothing in the records answers {{ implode(', ', $tplMissing) }}, so {{ count($tplMissing) === 1 ? 'it is' : 'they are' }} left off the card.
                                         </div>
                                     @endif
                                 </div>
 
-                                <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                                    <a href="{{ route('id-cards.staff', ['template_id' => $tpl->id]) }}" class="font-semibold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1">
+                                <div class="flex items-center justify-between pt-2.5 border-t border-slate-100 text-xs">
+                                    <a href="{{ route('id-cards.staff', ['template_id' => $tpl->id]) }}" class="font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg flex items-center space-x-1 transition">
                                         <span>Use for Staff</span>
                                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
                                     </a>
-                                    <div class="flex items-center space-x-1">
+                                    <div class="flex items-center space-x-1.5">
                                         @if(!$tpl->is_default)
                                             <form method="POST" action="{{ route('id-cards.templates.default', $tpl->id) }}">
                                                 @csrf
-                                                <button type="submit" class="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded transition cursor-pointer" title="Set as Default">
+                                                <button type="submit" class="px-2 py-1 text-[11px] font-semibold text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded-lg transition cursor-pointer" title="Set as Default">
                                                     Set Default
                                                 </button>
                                             </form>
@@ -940,7 +1012,7 @@
                                         <form method="POST" action="{{ route('id-cards.templates.delete', $tpl->id) }}" onsubmit="return confirm('Delete the design &quot;{{ $tpl->title }}&quot;? Cards already printed are unaffected.')">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer" title="Delete">
+                                            <button type="submit" class="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer" title="Delete">
                                                 <i class="fa-solid fa-trash-can text-xs"></i>
                                             </button>
                                         </form>
@@ -962,10 +1034,15 @@
 
 <!-- Modal 1: Add New Card Template Modal -->
 <div id="newTemplateModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4" onclick="if(event.target === this) closeModal('newTemplateModal')">
-    <div class="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl p-6 space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h3 class="text-sm font-bold text-slate-900">Create New Card Design</h3>
-            <button type="button" onclick="closeModal('newTemplateModal')" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+    <div class="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div class="flex items-center space-x-2.5">
+                <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-palette"></i>
+                </span>
+                <h3 class="text-sm font-bold text-slate-900">Create New Card Design</h3>
+            </div>
+            <button type="button" onclick="closeModal('newTemplateModal')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 text-lg font-bold flex items-center justify-center cursor-pointer">&times;</button>
         </div>
 
         <form method="POST" action="{{ route('id-cards.templates.store') }}" class="space-y-4">
@@ -973,20 +1050,20 @@
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Design Title <span class="text-rose-500">*</span></label>
-                <input type="text" name="title" required placeholder="e.g. Modern Minimalist Gold 2026" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                <input type="text" name="title" required placeholder="e.g. Modern Minimalist Gold 2026" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Card Category <span class="text-rose-500">*</span></label>
-                    <select name="card_type" required onchange="filterDesignFields(this.value)" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                    <select name="card_type" id="modalCardTypeSelect" required onchange="filterDesignFields(this.value)" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800 font-medium">
                         <option value="Student">Student ID Card</option>
                         <option value="Staff">Faculty &amp; Staff Badge</option>
                     </select>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Orientation <span class="text-rose-500">*</span></label>
-                    <select name="layout" id="modalLayoutSelect" onchange="updateModalDimensions(this.value)" required class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                    <select name="layout" id="modalLayoutSelect" onchange="updateModalDimensions(this.value)" required class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800 font-medium">
                         <option value="Vertical">Vertical (Portrait 54x85.6mm)</option>
                         <option value="Horizontal">Horizontal (Landscape 85.6x54mm)</option>
                     </select>
@@ -996,28 +1073,28 @@
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Width (mm)</label>
-                    <input type="number" step="0.1" name="width_mm" id="modalWidthInput" value="54.0" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                    <input type="number" step="0.1" name="width_mm" id="modalWidthInput" value="54.0" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Height (mm)</label>
-                    <input type="number" step="0.1" name="height_mm" id="modalHeightInput" value="85.6" class="w-full text-xs rounded-lg border-slate-200 focus:border-blue-500 py-2 px-3 bg-white">
+                    <input type="number" step="0.1" name="height_mm" id="modalHeightInput" value="85.6" class="w-full text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none py-2 px-3 bg-slate-50/70 focus:bg-white text-slate-800">
                 </div>
             </div>
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">What the card prints</label>
-                <p class="text-[11px] text-slate-500 mb-2">Tick the lines this design carries. A line whose value is not on the record is left off that card rather than filled in.</p>
-                <div class="max-h-44 overflow-y-auto border border-slate-200 rounded-lg p-2 grid grid-cols-2 gap-1" id="modalFieldList">
+                <p class="text-[11px] text-slate-600 mb-2">Tick the lines this design carries. A line whose value is not on the record is left off that card rather than filled in.</p>
+                <div class="max-h-44 overflow-y-auto border border-slate-300 bg-slate-50/50 rounded-lg p-2.5 grid grid-cols-2 gap-1.5" id="modalFieldList">
                     @foreach(\App\Support\IdCard::FIELDS as $label => $spec)
                         @continue($spec['kind'] === 'none')
-                        <label class="flex items-start space-x-1.5 text-[11px] text-slate-700 cursor-pointer p-1 rounded hover:bg-slate-50"
+                        <label class="flex items-start space-x-1.5 text-[11px] text-slate-800 cursor-pointer p-1 rounded hover:bg-white"
                                data-for="{{ $spec['for'] }}">
                             <input type="checkbox" name="fields[]" value="{{ $label }}"
                                    @checked(in_array($label, \App\Support\IdCard::DEFAULT_STUDENT_FIELDS, true))
                                    class="mt-0.5 rounded border-slate-300 text-blue-600">
                             <span>
                                 {{ $label }}
-                                <span class="block text-[9px] text-slate-400 font-mono">{{ $spec['source'] }}</span>
+                                <span class="block text-[9px] text-slate-500 font-mono">{{ $spec['source'] }}</span>
                             </span>
                         </label>
                     @endforeach
@@ -1025,16 +1102,21 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Header Theme Accent Color</label>
-                <div class="flex items-center space-x-2">
-                    <input type="color" name="bg_color" value="#1e40af" class="w-9 h-9 p-0.5 rounded border border-slate-200 cursor-pointer">
-                    <span class="text-xs text-slate-500">Pick theme accent for card header &amp; highlights</span>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Header Theme Accent Color</label>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <input type="color" id="modalBgColorInput" name="bg_color" value="#1e40af" oninput="document.getElementById('modalColorHex').textContent = this.value.toUpperCase()" class="w-9 h-9 p-0.5 rounded-lg border border-slate-300 cursor-pointer bg-white">
+                    <span id="modalColorHex" class="font-mono text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-1 rounded">#1E40AF</span>
+                    <div class="flex items-center space-x-1.5 ml-auto">
+                        @foreach(['#1e40af', '#0f172a', '#047857', '#881337', '#b45309', '#4f46e5'] as $swatch)
+                            <button type="button" onclick="setModalBgColor('{{ $swatch }}')" class="w-5 h-5 rounded-full border border-slate-300 cursor-pointer hover:scale-110 transition" style="background: {{ $swatch }};" title="{{ $swatch }}"></button>
+                        @endforeach
+                    </div>
                 </div>
             </div>
 
-            <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100">
-                <button type="button" onclick="closeModal('newTemplateModal')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
-                <button type="submit" class="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-sm cursor-pointer">Save Design</button>
+            <div class="flex items-center justify-end space-x-2 pt-3 border-t border-slate-200">
+                <button type="button" onclick="closeModal('newTemplateModal')" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
+                <button type="submit" class="px-4 py-2 text-xs font-semibold bg-blue-600 hover:brightness-110 text-white rounded-lg shadow-sm cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">Save Design</button>
             </div>
         </form>
     </div>
@@ -1043,44 +1125,70 @@
 <!-- Modal 2: Single Card Fullscreen Preview Modal -->
 <div id="singleCardPreviewModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4" onclick="if(event.target === this) closeModal('singleCardPreviewModal')">
     <div class="bg-white rounded-2xl max-w-sm w-full border border-slate-200 shadow-2xl p-6 space-y-4 text-center">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
             <h3 class="text-sm font-bold text-slate-900">PVC Card Preview</h3>
-            <button type="button" onclick="closeModal('singleCardPreviewModal')" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+            <button type="button" onclick="closeModal('singleCardPreviewModal')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 text-lg font-bold flex items-center justify-center cursor-pointer">&times;</button>
         </div>
 
         <!-- Rendered Card Container (CR-80 Dimensions) -->
-        <div class="mx-auto w-56 h-88 rounded-2xl shadow-xl border border-slate-300 overflow-hidden flex flex-col justify-between bg-white text-center" style="box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);">
-            <div id="pvchTopBand" class="p-2.5 text-white bg-blue-600 text-center">
-                <div class="text-[9px] font-black uppercase tracking-wider">{{ $school->name ?? 'INTERNATIONAL SCHOOL' }}</div>
-                <div id="pvchCardSubtitle" class="text-[7.5px] text-white/80 font-medium">STUDENT IDENTITY CARD</div>
+        <div class="mx-auto w-60 min-h-[340px] rounded-2xl shadow-xl border border-slate-300 overflow-hidden flex flex-col justify-between bg-white text-center" style="box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08);">
+            <div id="pvchTopBand" class="p-3 text-white bg-blue-600 text-center">
+                <div class="text-[9.5px] font-black uppercase tracking-wider">{{ $school->name ?? 'INTERNATIONAL SCHOOL' }}</div>
+                <div id="pvchCardSubtitle" class="text-[7.5px] opacity-90 font-semibold mt-0.5">STUDENT IDENTITY CARD</div>
             </div>
 
-            <div class="p-3 flex-1 flex flex-col items-center justify-between space-y-1.5">
-                <div id="pvchPhotoWrap" class="w-16 h-16 rounded-full bg-slate-100 border-2 border-white shadow-sm overflow-hidden flex items-center justify-center">
-                    <i class="fa-solid fa-user text-slate-400 text-2xl"></i>
+            <div class="p-3.5 flex-1 flex flex-col items-center justify-between space-y-2">
+                <div id="pvchPhotoWrap" class="w-16 h-16 rounded-full bg-slate-100 border border-slate-300 shadow-xs overflow-hidden flex items-center justify-center">
+                    <i class="fa-solid fa-user text-slate-500 text-2xl"></i>
                 </div>
                 <div>
                     <h4 id="pvchName" class="text-xs font-bold text-slate-900"></h4>
-                    <p id="pvchSubinfo" class="text-[10px] text-blue-600 font-semibold"></p>
+                    <p id="pvchSubinfo" class="text-[10.5px] text-blue-700 font-bold"></p>
                 </div>
-                <div id="pvchRows" class="w-full text-[9px] border-t border-slate-100 pt-1.5 space-y-1 text-slate-600 text-left font-medium"></div>
+                <div id="pvchRows" class="w-full text-[9.5px] border-t border-slate-200 pt-2 space-y-1 text-slate-700 text-left font-medium"></div>
             </div>
 
-            <div class="px-3 py-1.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-                <div id="pvchBarcode" class="font-mono text-[8px] text-slate-500 flex items-center space-x-1"></div>
-                <div class="text-[7px] text-slate-400 border-t border-slate-400 pt-0.5 font-serif italic">
+            <div class="px-3 py-2 bg-slate-100 border-t border-slate-200 flex items-center justify-between">
+                <div id="pvchBarcode" class="font-mono text-[8.5px] font-bold text-slate-700 flex items-center space-x-1"></div>
+                <div class="text-[7.5px] text-slate-700 border-t border-slate-500 pt-0.5 font-serif italic">
                     Authorized Sign
                 </div>
             </div>
         </div>
 
-        <button type="button" onclick="closeModal('singleCardPreviewModal')" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl cursor-pointer">
+        <button type="button" onclick="closeModal('singleCardPreviewModal')" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-xl cursor-pointer transition">
             Close Preview
         </button>
     </div>
 </div>
 
 <script>
+// WCAG Contrast helpers for dynamic template band & white-body accent colors
+function parseHexRgb(hex, fallback) {
+    let raw = String(hex || fallback || '#1e40af').trim().replace(/^#/, '');
+    if (raw.length === 3) raw = raw[0]+raw[0]+raw[1]+raw[1]+raw[2]+raw[2];
+    if (!/^[0-9a-fA-F]{6}$/.test(raw)) raw = String(fallback || '#1e40af').replace(/^#/, '');
+    return [parseInt(raw.slice(0,2), 16), parseInt(raw.slice(2,4), 16), parseInt(raw.slice(4,6), 16)];
+}
+function relativeLuminanceRgb(r, g, b) {
+    const lin = v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+function contrastTextHex(bgHex) {
+    const [r, g, b] = parseHexRgb(bgHex, '#1e40af');
+    return relativeLuminanceRgb(r, g, b) > 0.25 ? '#0f172a' : '#ffffff';
+}
+function readableOnWhiteHex(hex) {
+    const [r, g, b] = parseHexRgb(hex, '#1e40af');
+    if (relativeLuminanceRgb(r, g, b) <= 0.183) return '#' + [r,g,b].map(v => v.toString(16).padStart(2,'0')).join('');
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 16; i++) {
+        const mid = (lo + hi) / 2;
+        if (relativeLuminanceRgb(Math.round(r*mid), Math.round(g*mid), Math.round(b*mid)) <= 0.18) lo = mid; else hi = mid;
+    }
+    return '#' + [Math.round(r*lo), Math.round(g*lo), Math.round(b*lo)].map(v => v.toString(16).padStart(2,'0')).join('');
+}
+
 // Local Fallback Modal Controllers
 function openModal(id) {
     const el = document.getElementById(id);
@@ -1093,6 +1201,22 @@ function openModal(id) {
     document.body.classList.add('overflow-hidden');
 }
 
+function openNewDesignModal(cardType) {
+    const typeSelect = document.getElementById('modalCardTypeSelect');
+    if (typeSelect && (cardType === 'Student' || cardType === 'Staff')) {
+        typeSelect.value = cardType;
+        filterDesignFields(cardType);
+    }
+    openModal('newTemplateModal');
+}
+
+function setModalBgColor(hex) {
+    const inp = document.getElementById('modalBgColorInput');
+    const readout = document.getElementById('modalColorHex');
+    if (inp) inp.value = hex;
+    if (readout) readout.textContent = hex.toUpperCase();
+}
+
 function closeModal(id) {
     const el = document.getElementById(id);
     if (!el) return;
@@ -1100,6 +1224,12 @@ function closeModal(id) {
     el.classList.remove('flex');
     document.body.classList.remove('overflow-hidden');
 }
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        ['newTemplateModal', 'singleCardPreviewModal'].forEach(closeModal);
+    }
+});
 
 // Show only the fields that apply to the chosen card type, and untick the rest so
 // the form cannot post a staff field on a student design (the server drops those too).
@@ -1237,13 +1367,16 @@ function updateStudentPreviewDesign(select) {
     const cardBox = document.getElementById('studentPreviewCardBox');
     const tplName = document.getElementById('studentLiveTplName');
 
-    if (topBand) topBand.style.background = bg;
+    if (topBand) {
+        topBand.style.background = bg;
+        topBand.style.color = contrastTextHex(bg);
+    }
     if (tplName) tplName.textContent = title;
     if (cardBox) {
         if (layout === 'Horizontal') {
-            cardBox.className = 'w-64 h-44 rounded-2xl shadow-lg border border-slate-200 overflow-hidden flex flex-col justify-between bg-white text-center transition-all duration-300';
+            cardBox.className = 'w-64 min-h-[176px] rounded-2xl shadow-lg border border-slate-300/80 overflow-hidden flex flex-col justify-between bg-white text-center transition-all duration-300';
         } else {
-            cardBox.className = 'w-48 h-72 rounded-2xl shadow-lg border border-slate-200 overflow-hidden flex flex-col justify-between bg-white text-center transition-all duration-300';
+            cardBox.className = 'w-48 min-h-[288px] rounded-2xl shadow-lg border border-slate-300/80 overflow-hidden flex flex-col justify-between bg-white text-center transition-all duration-300';
         }
     }
 }
@@ -1260,13 +1393,16 @@ function updateStaffPreviewDesign(select) {
     const cardBox = document.getElementById('staffPreviewCardBox');
     const tplName = document.getElementById('staffLiveTplName');
 
-    if (topBand) topBand.style.background = bg;
+    if (topBand) {
+        topBand.style.background = bg;
+        topBand.style.color = contrastTextHex(bg);
+    }
     if (tplName) tplName.textContent = title;
     if (cardBox) {
         if (layout === 'Horizontal') {
-            cardBox.className = 'w-64 h-44 rounded-2xl shadow-lg border border-slate-200 overflow-hidden flex flex-col justify-between bg-white text-center transition-all duration-300';
+            cardBox.className = 'w-64 min-h-[176px] rounded-2xl shadow-lg border border-slate-300/80 overflow-hidden flex flex-col justify-between bg-white text-center transition-all duration-300';
         } else {
-            cardBox.className = 'w-48 h-72 rounded-2xl shadow-lg border border-slate-200 overflow-hidden flex flex-col justify-between bg-white text-center transition-all duration-300';
+            cardBox.className = 'w-48 min-h-[288px] rounded-2xl shadow-lg border border-slate-300/80 overflow-hidden flex flex-col justify-between bg-white text-center transition-all duration-300';
         }
     }
 }
@@ -1319,16 +1455,21 @@ function previewCardFromBtn(btn) {
         card = {};
     }
 
-    var accent = type === 'staff' ? '#0f172a' : '#1e40af';
+    var tplSelect = document.getElementById(type === 'staff' ? 'staffTemplateSelect' : 'studentTemplateSelect');
+    var selectedOpt = tplSelect && tplSelect.options[tplSelect.selectedIndex];
+    var accent = (selectedOpt && selectedOpt.getAttribute('data-bg')) || (type === 'staff' ? '#0f172a' : '#1e40af');
 
     document.getElementById('pvchName').textContent = card.name || 'No name on record';
     var sub = document.getElementById('pvchSubinfo');
     sub.textContent = card.subtitle || '';
-    sub.className = 'text-[10px] font-semibold ' + (type === 'staff' ? 'text-emerald-600' : 'text-blue-600');
+    sub.className = 'text-[10.5px] font-bold';
+    sub.style.color = readableOnWhiteHex(accent);
 
     document.getElementById('pvchCardSubtitle').textContent =
         type === 'staff' ? 'STAFF IDENTITY CARD' : 'STUDENT IDENTITY CARD';
-    document.getElementById('pvchTopBand').style.background = accent;
+    var topBand = document.getElementById('pvchTopBand');
+    topBand.style.background = accent;
+    topBand.style.color = contrastTextHex(accent);
 
     var rows = document.getElementById('pvchRows');
     rows.innerHTML = '';
@@ -1337,11 +1478,11 @@ function previewCardFromBtn(btn) {
         line.className = 'flex justify-between gap-2';
 
         var label = document.createElement('span');
-        label.className = 'text-slate-400';
+        label.className = 'text-slate-600';
         label.textContent = row.label + ':';
 
         var value = document.createElement('span');
-        value.className = 'font-bold text-right ' + (row.accent ? 'text-rose-600' : 'text-slate-800')
+        value.className = 'font-bold text-right ' + (row.accent ? 'text-rose-700' : 'text-slate-900')
             + (row.mono ? ' font-mono' : '');
         value.textContent = row.value;
 
@@ -1351,7 +1492,7 @@ function previewCardFromBtn(btn) {
     });
     if (!rows.children.length) {
         var none = document.createElement('div');
-        none.className = 'text-slate-400 italic';
+        none.className = 'text-slate-500 italic';
         none.textContent = 'This design prints no detail rows for this record.';
         rows.appendChild(none);
     }
@@ -1369,7 +1510,7 @@ function previewCardFromBtn(btn) {
             photoWrap.appendChild(img);
         } else {
             var initial = document.createElement('span');
-            initial.className = 'text-2xl font-bold text-slate-400';
+            initial.className = 'text-2xl font-bold text-slate-600';
             initial.textContent = card.initial || '?';
             photoWrap.appendChild(initial);
         }

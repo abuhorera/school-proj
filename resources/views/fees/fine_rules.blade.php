@@ -5,29 +5,32 @@
 @section('content')
 <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-            <div class="text-xs font-semibold text-rose-600 uppercase tracking-wider mb-1 flex items-center space-x-1.5">
-                <i class="fa-solid fa-clock"></i>
-                <span>Late Fines</span>
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-rose-700 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #be123c 0%, #e11d48 100%); color: #ffffff;">
+                <i class="fa-solid fa-clock" style="color: #ffffff;"></i>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Late Fine Rules</h1>
-            <p class="text-xs text-slate-500 mt-1">
-                Fines are worked out live whenever a fee is shown or paid, from the rules below.
-                For each fee the most specific rules win: rules for its <strong>fee head</strong>, else for its <strong>fee group</strong>, else the <strong>whole-school</strong> rules.
-                Several rules at the same level are {{ $fineCombine === 'max' ? 'not added — the highest one is charged' : 'added together' }}.
-                A fee item with its own fine amount in the fee group uses that one-time fine instead.
-                @unless(config('fees.late_fines_enabled'))<strong class="text-rose-600">Late fines are switched off for this school (FEE_LATE_FINES).</strong>@endunless
-            </p>
+            <div>
+                <div class="text-[11px] font-bold text-rose-700 uppercase tracking-wider">Late Fines</div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Late Fine Rules</h1>
+                <p class="text-xs text-slate-600 mt-0.5">
+                    Fines are worked out live whenever a fee is shown or paid, from the rules below.
+                    For each fee the most specific rules win: rules for its <strong>fee head</strong>, else for its <strong>fee group</strong>, else the <strong>whole-school</strong> rules.
+                    Several rules at the same level are {{ $fineCombine === 'max' ? 'not added — the highest one is charged' : 'added together' }}.
+                    A fee item with its own fine amount in the fee group uses that one-time fine instead.
+                    @unless(config('fees.late_fines_enabled'))<strong class="text-rose-700">Late fines are switched off for this school (FEE_LATE_FINES).</strong>@endunless
+                </p>
+            </div>
         </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         @can('fees.configure')
-        <form id="ruleForm" method="POST" action="{{ route('fees.fine-rules.store') }}" data-store="{{ route('fees.fine-rules.store') }}" class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3 text-xs h-max">
+        <form id="ruleForm" method="POST" action="{{ old('editing_url') ?: route('fees.fine-rules.store') }}" data-store="{{ route('fees.fine-rules.store') }}" class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3 text-xs h-max">
             @csrf
+            <input type="hidden" name="editing_url" id="r_editing_url" value="{{ old('editing_url') }}">
             <div class="flex items-center justify-between">
-                <h3 id="ruleFormTitle" class="font-bold text-sm text-slate-800"><i class="fa-solid fa-plus text-rose-600 mr-1"></i> Add fine rule</h3>
-                <button type="button" id="ruleFormReset" class="hidden text-slate-500 underline">Cancel edit</button>
+                <h3 id="ruleFormTitle" class="font-bold text-sm text-slate-800"><i class="fa-solid fa-plus text-rose-600 mr-1"></i> {{ old('editing_url') ? 'Edit fine rule' : 'Add fine rule' }}</h3>
+                <button type="button" id="ruleFormReset" class="{{ old('editing_url') ? '' : 'hidden' }} text-slate-500 underline">Cancel edit</button>
             </div>
             <div>
                 <label for="r_name" class="block font-bold text-slate-700 mb-1">Name *</label>
@@ -200,6 +203,7 @@
         btn.addEventListener('click', function () {
             var r = JSON.parse(btn.getAttribute('data-rule'));
             form.action = r.url;
+            $('r_editing_url').value = r.url;
             $('r_name').value = r.name; $('r_type').value = r.type; $('r_amount').value = r.amount;
             $('r_grace').value = r.grace; $('r_max').value = r.max === null ? '' : r.max;
             $('r_scope').value = r.scope; $('r_group').value = r.group || ''; $('r_head').value = r.head || '';
@@ -214,6 +218,7 @@
     reset.addEventListener('click', function () {
         form.reset();
         form.action = form.getAttribute('data-store');
+        $('r_editing_url').value = '';
         title.innerHTML = '<i class="fa-solid fa-plus text-rose-600 mr-1"></i> Add fine rule';
         submit.textContent = 'Add fine rule';
         reset.classList.add('hidden');

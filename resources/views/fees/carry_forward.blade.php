@@ -1,13 +1,19 @@
 @extends('layouts.app')
+@section('flash_handled', '1')
 
 @section('title', 'Fees Carry Forward')
 
 @section('content')
 <div class="space-y-6">
-    <div class="pb-4 border-b border-slate-200">
-        <div class="text-xs font-semibold text-amber-600 uppercase tracking-wider mb-1"><i class="fa-solid fa-forward mr-1"></i> Year-end</div>
-        <h1 class="text-2xl font-bold text-slate-800">Fees Carry Forward</h1>
-        <p class="text-xs text-slate-500 mt-1">Moves each student's unpaid fees of the closing session into one "Arrears" fee in the next session. The old fees stop showing as owed, so nothing is counted twice. Late fine already built up stays on the old fees and can still be collected.</p>
+    <div class="pb-4 border-b border-slate-200 flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-700 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #b45309 0%, #d97706 100%); color: #ffffff;">
+            <i class="fa-solid fa-forward" style="color: #ffffff;"></i>
+        </div>
+        <div>
+            <div class="text-[11px] font-bold text-amber-700 uppercase tracking-wider">Year-end</div>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Fees Carry Forward</h1>
+            <p class="text-xs text-slate-600 mt-0.5">Moves each student's unpaid fees of the closing session into one "Arrears" fee in the next session. The old fees stop showing as owed, so nothing is counted twice. Late fine already built up stays on the old fees and can still be collected.</p>
+        </div>
     </div>
 
     @if($errors->any())<div class="rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs px-4 py-2">{{ $errors->first() }}</div>@endif
@@ -53,7 +59,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach($plan['rows']->take(200) as $r)
                             <tr>
-                                <td class="py-2 px-4 font-bold text-slate-800">{{ $r['student']->first_name }} {{ $r['student']->last_name }} <span class="font-mono font-normal text-slate-400">{{ $r['student']->admission_no }}</span>@if($r['student']->status !== 'active')<span class="ml-1 bg-slate-200 text-slate-700 font-bold px-1.5 py-0.5 rounded text-[9px] uppercase">Left</span>@endif</td>
+                                <td class="py-2 px-4 font-bold text-slate-800">{{ $r['student']->first_name }} {{ $r['student']->last_name }} <span class="font-mono font-normal text-slate-500">{{ $r['student']->admission_no }}</span>@if($r['student']->status !== 'active')<span class="ml-1 bg-slate-200 text-slate-700 font-bold px-1.5 py-0.5 rounded text-[9px] uppercase">Left</span>@endif</td>
                                 <td class="py-2 px-4 text-slate-600">{{ $r['student']->latestEnrollment?->schoolClass?->name ?? '—' }}</td>
                                 <td class="py-2 px-4 text-slate-600">{{ $r['items']->map(fn ($a) => $a->feeMaster?->feeType?->name)->filter()->implode(', ') }}</td>
                                 <td class="py-2 px-4 text-right font-mono font-bold">₹{{ number_format($r['amount'], 2) }}</td>
@@ -64,6 +70,7 @@
                 @if($plan['rows']->count() > 200)<div class="px-5 py-2 text-xs text-slate-400">Showing the first 200; all {{ $plan['rows']->count() }} are carried.</div>@endif
             </div>
             @if($plan['rows']->count())
+            @can('fees.configure')
             <form method="POST" action="{{ route('fees.carry-forward.run') }}" class="p-4 border-t border-slate-200 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs items-end" onsubmit="return confirm('Carry ₹{{ number_format($plan['total'], 2) }} from {{ $plan['rows']->count() }} student(s) into {{ $to->name }}? This changes their fee records.')">
                 @csrf
                 <input type="hidden" name="from_session_id" value="{{ $from->id }}">
@@ -74,8 +81,9 @@
                     <input id="arrDue" type="date" name="due_date" required value="{{ $suggestedDue }}" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
                 </div>
                 <label class="flex items-center space-x-2 text-slate-700 md:col-span-2"><input type="checkbox" name="lock_from" value="1" checked class="rounded border-slate-300"><span>Close {{ $from->name }} for fees afterwards (no more payments, assignments or price changes)</span></label>
-                <div><button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-4 rounded-lg shadow-sm">Carry forward</button></div>
+                <div><button type="submit" class="w-full bg-amber-700 hover:bg-amber-800 text-white font-bold py-2 px-4 rounded-lg shadow-sm cursor-pointer">Carry forward</button></div>
             </form>
+            @endcan
             @endif
         </div>
     @endif
@@ -96,9 +104,13 @@
                         </td>
                         <td class="py-2 px-4 text-right">
                             @if($s->fees_locked_at)
+                                @can('fees.concession.approve')
                                 <form method="POST" action="{{ route('fees.sessions.unlock', $s->id) }}" class="inline" onsubmit="return confirm('Open {{ $s->name }} for fees again?')">@csrf<button class="text-slate-600 underline font-semibold">Open again</button></form>
+                                @endcan
                             @else
+                                @can('fees.configure')
                                 <form method="POST" action="{{ route('fees.sessions.lock', $s->id) }}" class="inline" onsubmit="return confirm('Close {{ $s->name }} for fees? No payments, new assignments or price changes will be possible on it.')">@csrf<button class="text-amber-700 underline font-semibold">Close for fees</button></form>
+                                @endcan
                             @endif
                         </td>
                     </tr>

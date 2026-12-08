@@ -26,30 +26,33 @@
     <div class="bg-white p-8 rounded-2xl border border-slate-200 shadow-md space-y-6">
         <!-- Header -->
         <div class="text-center border-b-2 border-slate-900 pb-5">
-            <h1 class="text-xl font-black uppercase tracking-tight text-slate-900">{{ $school->name }}</h1>
-            <p class="text-xs text-slate-500">{{ $school->address }} • Phone: {{ $school->phone }}</p>
+            <h1 class="text-xl font-black uppercase tracking-tight text-slate-900">{{ $school?->name ?? config('app.name') }}</h1>
+            <p class="text-xs text-slate-500">{{ $school?->address }} @if($school?->phone)• Phone: {{ $school->phone }}@endif</p>
             <div class="mt-3 inline-block bg-slate-900 text-white text-xs font-black uppercase px-4 py-1.5 rounded-full tracking-wider">
                 DAILY POS CASHIER Z-REPORT #Z-{{ str_pad($shift->id, 4, '0', STR_PAD_LEFT) }}
             </div>
-            <p class="text-[11px] text-slate-400 mt-1">Generated: {{ date('d M Y, h:i A') }}</p>
+            @if(!empty($shift->force_closed))
+                <div class="mt-1.5"><span class="inline-block bg-amber-100 text-amber-900 text-[10px] font-black uppercase px-2.5 py-0.5 rounded">Force Closed by Supervisor</span></div>
+            @endif
+            <p class="text-[11px] text-slate-500 mt-1">Generated: {{ date('d M Y, h:i A') }}</p>
         </div>
 
         <!-- Meta Summary Grid -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs bg-slate-50 p-4 rounded-xl border border-slate-100">
             <div>
-                <span class="text-slate-400 block text-[10px] uppercase font-bold">Shift Session</span>
+                <span class="text-slate-600 block text-[10px] uppercase font-bold">Shift Session</span>
                 <span class="font-bold text-slate-900 font-mono">SHIFT-{{ $shift->id }}</span>
             </div>
             <div>
-                <span class="text-slate-400 block text-[10px] uppercase font-bold">Cashier Terminal</span>
+                <span class="text-slate-600 block text-[10px] uppercase font-bold">Cashier Terminal</span>
                 <span class="font-bold text-slate-900">{{ $shift->cashier_name ?? 'Main Counter' }}</span>
             </div>
             <div>
-                <span class="text-slate-400 block text-[10px] uppercase font-bold">Shift Opened</span>
+                <span class="text-slate-600 block text-[10px] uppercase font-bold">Shift Opened</span>
                 <span class="text-slate-700 font-mono">{{ date('d M, h:i A', strtotime($shift->opened_at)) }}</span>
             </div>
             <div>
-                <span class="text-slate-400 block text-[10px] uppercase font-bold">Shift Closed</span>
+                <span class="text-slate-600 block text-[10px] uppercase font-bold">Shift Closed</span>
                 <span class="text-slate-700 font-mono">{{ $shift->closed_at ? date('d M, h:i A', strtotime($shift->closed_at)) : 'Currently Active' }}</span>
             </div>
         </div>
@@ -133,20 +136,47 @@
                     <span class="text-base font-black text-blue-700 font-mono">₹{{ number_format($shift->opening_float + $shift->expected_cash, 2) }}</span>
                 </div>
                 <div class="p-3 bg-white rounded-lg border border-slate-200">
-                    <span class="text-slate-400 block text-[10px] uppercase font-bold">Actual Counted Cash</span>
-                    <span class="text-base font-black text-slate-900 font-mono">₹{{ number_format($shift->actual_cash ?? ($shift->opening_float + $shift->expected_cash), 2) }}</span>
+                    <span class="text-slate-500 block text-[10px] uppercase font-bold">Actual Counted Cash</span>
+                    <span class="text-base font-black text-slate-900 font-mono">
+                        @if($shift->status === 'open')
+                            Pending Close
+                        @else
+                            ₹{{ number_format((float) $shift->actual_cash, 2) }}
+                        @endif
+                    </span>
                 </div>
             </div>
 
             <!-- Variance Badge -->
+            @if($shift->status === 'open')
+            <div class="p-3 rounded-lg border bg-amber-50 border-amber-200 text-amber-900 flex items-center justify-between text-xs font-bold">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-clock text-amber-700"></i>
+                    <span>Drawer Balancing Status: SHIFT STILL OPEN (Cash not counted yet)</span>
+                </div>
+            </div>
+            @else
             <div class="p-3 rounded-lg border {{ ($shift->variance ?? 0) == 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800' }} flex items-center justify-between text-xs font-bold">
                 <div class="flex items-center space-x-2">
                     <i class="fa-solid {{ ($shift->variance ?? 0) == 0 ? 'fa-check-circle text-emerald-600' : 'fa-triangle-exclamation text-rose-600' }}"></i>
                     <span>Drawer Balancing Status: {{ ($shift->variance ?? 0) == 0 ? 'PERFECT MATCH (Zero Variance)' : 'DISCREPANCY DETECTED' }}</span>
                 </div>
-                <span class="font-mono text-sm">Variance: ₹{{ number_format($shift->variance ?? 0, 2) }}</span>
+                <span class="font-mono text-sm">Variance: {{ ($shift->variance ?? 0) < 0 ? '−' : '' }}₹{{ number_format(abs($shift->variance ?? 0), 2) }}</span>
             </div>
+            @endif
         </div>
+
+        @if(!empty($refunds) && $refunds->count())
+            <div class="text-xs bg-sky-50 p-3 rounded-lg border border-sky-200">
+                <div class="font-bold text-sky-900 mb-1">Cash Refunds Paid Out From Drawer ({{ $refunds->count() }})</div>
+                @foreach($refunds as $rf)
+                    <div class="flex justify-between text-sky-900">
+                        <span>REF-{{ $rf->id }} — {{ $rf->first_name }} {{ $rf->last_name }} ({{ $rf->admission_no }})</span>
+                        <span class="font-mono font-bold">−₹{{ number_format($rf->amount, 2) }}</span>
+                    </div>
+                @endforeach
+            </div>
+        @endif
 
         <!-- Cashier Notes -->
         @if($shift->notes)
@@ -168,7 +198,8 @@
                                 taken on shift #{{ $adj->original_shift_id }}, refunded from this drawer
                             @endif
                         </span>
-                        <span class="font-mono font-bold">₹{{ number_format($adj->expected_cash + $adj->expected_upi + $adj->expected_card + $adj->expected_bank + $adj->expected_cheque + $adj->expected_other, 2) }}</span>
+                        @php $adjNet = (float) ($adj->expected_cash + $adj->expected_upi + $adj->expected_card + $adj->expected_bank + $adj->expected_cheque + $adj->expected_other); @endphp
+                        <span class="font-mono font-bold">{{ $adjNet < 0 ? '−' : '' }}₹{{ number_format(abs($adjNet), 2) }}</span>
                     </div>
                 @endforeach
             </div>
@@ -193,10 +224,10 @@
                 <div class="text-[10px] uppercase font-semibold text-slate-500">Cashier Signature</div>
             </div>
             <div class="text-center">
-                <div class="w-16 h-16 rounded-full border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-300 mx-auto mb-1">
+                <div class="w-16 h-16 rounded-full border border-dashed border-slate-400 flex items-center justify-center text-[10px] text-slate-500 mx-auto mb-1">
                     SEAL
                 </div>
-                <div class="text-[9px] uppercase font-semibold text-slate-400">School Stamp</div>
+                <div class="text-[9px] uppercase font-semibold text-slate-600">School Stamp</div>
             </div>
             <div class="text-right">
                 <div class="w-36 border-b border-slate-400 mb-1 ml-auto"></div>

@@ -55,6 +55,16 @@ class Staff extends Model
         return $this->hasMany(TeacherDailyReport::class, 'staff_id');
     }
 
+    public function inChargeSections()
+    {
+        return $this->hasMany(Section::class, 'in_charge_teacher_id');
+    }
+
+    public function classSubjects()
+    {
+        return $this->hasMany(ClassSubject::class, 'teacher_id');
+    }
+
     public function getNameAttribute()
     {
         return trim("{$this->first_name} {$this->last_name}");

@@ -15,10 +15,10 @@
     @endif
 
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-        <div class="bg-white rounded-xl border border-slate-200 p-3"><span class="text-[10px] uppercase font-bold text-slate-400">Rows</span><div class="text-xl font-black">{{ $import->row_count }}</div></div>
-        <div class="bg-white rounded-xl border border-slate-200 p-3"><span class="text-[10px] uppercase font-bold text-slate-400">Fine</span><div class="text-xl font-black text-emerald-700">{{ $okCount }}</div></div>
-        <div class="bg-white rounded-xl border {{ $import->error_count ? 'border-red-300' : 'border-slate-200' }} p-3" id="import-problems"><span class="text-[10px] uppercase font-bold text-slate-400">Problems</span><div class="text-xl font-black {{ $import->error_count ? 'text-red-600' : '' }}">{{ $import->error_count }}</div></div>
-        <div class="bg-white rounded-xl border border-slate-200 p-3"><span class="text-[10px] uppercase font-bold text-slate-400">Amount</span><div class="text-xl font-black font-mono">₹{{ number_format($import->total_amount, 2) }}</div></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3"><span class="text-[10px] uppercase font-bold text-slate-600">Rows</span><div class="text-xl font-black">{{ $import->row_count }}</div></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3"><span class="text-[10px] uppercase font-bold text-slate-600">Fine</span><div class="text-xl font-black text-emerald-700">{{ $okCount }}</div></div>
+        <div class="bg-white rounded-xl border {{ $import->error_count ? 'border-red-300' : 'border-slate-200' }} p-3" id="import-problems"><span class="text-[10px] uppercase font-bold text-slate-600">Problems</span><div class="text-xl font-black {{ $import->error_count ? 'text-red-700' : '' }}">{{ $import->error_count }}</div></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3"><span class="text-[10px] uppercase font-bold text-slate-600">Amount</span><div class="text-xl font-black font-mono">₹{{ number_format($import->total_amount, 2) }}</div></div>
     </div>
 
     @if($import->status === 'checked')
@@ -34,13 +34,15 @@
                 @if(!$import->error_count)
                     @can('fees.concession.approve')
                         <form action="{{ route('fees.imports.import', $import->id) }}" method="POST" onsubmit="return confirm('Import {{ $import->row_count }} row(s), ₹{{ number_format($import->total_amount, 2) }}? This changes fee records.')">@csrf
-                            <button class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-lg">Import now</button>
+                            <button class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-4 py-2 rounded-lg">Import now</button>
                         </form>
                     @else
                         <span class="text-slate-600">An admin has to confirm the import.</span>
                     @endcan
                 @endif
+                @can('fees.configure')
                 <form action="{{ route('fees.imports.discard', $import->id) }}" method="POST">@csrf<button class="bg-white border border-slate-300 text-slate-700 font-bold px-4 py-2 rounded-lg">Discard</button></form>
+                @endcan
             </div>
         </div>
     @elseif($import->status === 'imported')

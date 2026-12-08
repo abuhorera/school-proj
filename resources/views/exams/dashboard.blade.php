@@ -92,34 +92,30 @@
     </div>
 
     <!-- Quick Exam Setup Action Bar -->
-    <div class="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 rounded-2xl p-6 text-white shadow-xs">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-                <span class="text-purple-300 text-xs font-bold uppercase tracking-wider flex items-center space-x-1.5">
-                    <i class="fa-solid fa-bolt"></i>
-                    <span>Quick Exam Workflow</span>
-                </span>
-                <h3 class="text-lg font-black mt-1">Conduct & Evaluate Term Examinations</h3>
-                <p class="text-slate-300 text-xs mt-0.5">Follow the 4-step assessment lifecycle: Configure Exam &rarr; Setup Timetable &rarr; Enter Marks &rarr; Generate Marksheets.</p>
-            </div>
-            <div class="flex items-center space-x-2">
-                @if(empty($isScopedTeacher))
-                <a href="{{ route('exams.create') }}" class="px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold text-xs shadow-xs transition flex items-center space-x-1.5">
-                    <i class="fa-solid fa-plus text-[10px]"></i>
-                    <span>Create Exam</span>
-                </a>
-                <a href="{{ route('exams.schedule') }}" class="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold text-xs transition border border-white/20 flex items-center space-x-1.5">
-                    <i class="fa-solid fa-calendar-days text-[10px]"></i>
-                    <span>Setup Timetable</span>
-                </a>
-                @endif
-                <a href="{{ route('exams.marks.entry') }}" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs shadow-xs transition flex items-center space-x-1.5">
-                    <i class="fa-solid fa-pen-to-square text-[10px]"></i>
-                    <span>Enter Marks</span>
-                </a>
-            </div>
-        </div>
-    </div>
+    <x-glass-banner
+        theme="purple"
+        eyebrow="Quick Exam Workflow"
+        title="Conduct & Evaluate Term Examinations"
+        subtitle="Follow the 4-step assessment lifecycle: Configure Exam → Setup Timetable → Enter Marks → Generate Marksheets."
+        icon="fa-solid fa-bolt"
+    >
+        <x-slot:actions>
+            @if(empty($isScopedTeacher))
+            <a href="{{ route('exams.create') }}" class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full font-bold text-xs hover:brightness-110 transition whitespace-nowrap" style="background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); color: #ffffff; box-shadow: 0 6px 16px -4px rgba(124, 58, 237, 0.45);">
+                <i class="fa-solid fa-plus text-[10px]"></i>
+                <span>Create Exam</span>
+            </a>
+            <a href="{{ route('exams.schedule') }}" class="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-full bg-white/95 hover:bg-white border border-purple-200 text-purple-700 font-bold text-xs shadow-xs transition">
+                <i class="fa-solid fa-calendar-days text-[10px]"></i>
+                <span>Setup Timetable</span>
+            </a>
+            @endif
+            <a href="{{ route('exams.marks.entry') }}" class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full font-bold text-xs hover:brightness-110 transition whitespace-nowrap" style="background: linear-gradient(135deg, #059669 0%, #0d9488 100%); color: #ffffff; box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.45);">
+                <i class="fa-solid fa-pen-to-square text-[10px]"></i>
+                <span>Enter Marks</span>
+            </a>
+        </x-slot:actions>
+    </x-glass-banner>
 
     <!-- 2 Column Layout: Recent Examinations & Exam Components -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">

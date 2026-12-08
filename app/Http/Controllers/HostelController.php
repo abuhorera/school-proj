@@ -65,7 +65,7 @@ class HostelController extends Controller
 
         $hostels = $query->get();
         $allHostels = Hostel::orderBy('name')->get();
-        $students = Student::orderBy('first_name')->get();
+        $students = Student::with('schoolClass')->orderBy('first_name')->get();
 
         return view('hostel.allocations', compact('hostels', 'allHostels', 'students'));
     }

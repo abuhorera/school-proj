@@ -28,24 +28,34 @@
     <!-- Action Bar & Multi-Format Switcher (Hidden in Print) -->
     <div class="max-w-3xl w-full mb-6 no-print space-y-3">
         <div class="flex items-center justify-between">
-            <a href="{{ route('fees.collect', ['admission_no' => $payment->student->admission_no]) }}" class="inline-flex items-center space-x-1.5 text-xs text-slate-600 hover:text-slate-900 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-sm font-semibold transition">
+            <a href="{{ route('fees.collect', ['admission_no' => $payment->student?->admission_no]) }}" class="inline-flex items-center space-x-1.5 text-xs text-slate-600 hover:text-slate-900 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-sm font-semibold transition">
                 <i class="fa-solid fa-arrow-left"></i>
                 <span>Back to POS Counter</span>
             </a>
             <div class="flex items-center space-x-2">
+                @if(!$payment->isVoided())
+                @can('fees.collect')
                 <form action="{{ route('fees.receipt.whatsapp', $payment->id) }}" method="POST" class="inline">
                     @csrf
-                    <button type="submit" class="inline-flex items-center space-x-1.5 text-xs text-white bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 rounded-xl shadow-sm font-bold transition">
+                    <button type="submit" class="inline-flex items-center space-x-1.5 text-xs text-white bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 rounded-xl shadow-sm font-bold transition">
                         <i class="fa-brands fa-whatsapp text-sm"></i>
                         <span>Send WhatsApp PDF</span>
                     </button>
                 </form>
+                @endcan
+                @endif
                 <button onclick="window.print()" class="inline-flex items-center space-x-1.5 text-xs text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-xl shadow-md font-bold transition">
                     <i class="fa-solid fa-print"></i>
                     <span>Print Receipt</span>
                 </button>
             </div>
         </div>
+        @if(session('success'))
+            <div class="rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs px-4 py-2 font-semibold">{{ session('success') }}</div>
+        @endif
+        @if(session('error'))
+            <div class="rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs px-4 py-2 font-semibold">{{ session('error') }}</div>
+        @endif
 
         <!-- Format Switcher Buttons -->
         <div class="bg-white p-1.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between text-xs">
@@ -112,19 +122,19 @@
             <div>
                 <span class="text-slate-400 block text-[10px] uppercase font-bold">Student Name</span>
                 <span class="font-bold text-slate-900 text-sm">{{ $payment->student->first_name }} {{ $payment->student->last_name }}</span>
-                <span class="text-slate-500 block text-[11px] font-mono">Adm No: {{ $payment->student->admission_no }}</span>
+                <span class="text-slate-500 block text-[11px] font-mono">Adm No: {{ $payment->student?->admission_no ?? '—' }}</span>
             </div>
             <div>
-                <span class="text-slate-400 block text-[10px] uppercase font-bold">Class & Section</span>
+                <span class="text-slate-500 block text-[10px] uppercase font-bold">Class & Section</span>
                 <span class="font-bold text-slate-800 text-sm">
-                    {{ $payment->student->latestEnrollment->schoolClass->name ?? '—' }} ({{ $payment->student->latestEnrollment->section->name ?? '—' }})
+                    {{ $payment->student?->latestEnrollment?->schoolClass?->name ?? '—' }} ({{ $payment->student?->latestEnrollment?->section?->name ?? '—' }})
                 </span>
-                <span class="text-slate-500 block text-[11px]">Roll No: {{ $payment->student->roll_no ?? '8' }}</span>
+                <span class="text-slate-500 block text-[11px]">Roll No: {{ $payment->student?->roll_no ?? '—' }}</span>
             </div>
             <div>
-                <span class="text-slate-400 block text-[10px] uppercase font-bold">Father's Name</span>
-                <span class="font-semibold text-slate-800">{{ $payment->student->guardian->father_name ?? 'Suresh Mishra' }}</span>
-                <span class="text-slate-500 block text-[11px] font-mono">Mobile: {{ $payment->student->guardian->father_phone ?? '9876500015' }}</span>
+                <span class="text-slate-500 block text-[10px] uppercase font-bold">Father's Name</span>
+                <span class="font-semibold text-slate-800">{{ $payment->student?->guardian?->father_name ?? '—' }}</span>
+                <span class="text-slate-500 block text-[11px] font-mono">Mobile: {{ $payment->student?->guardian?->father_phone ?? '—' }}</span>
             </div>
             <div>
                 <span class="text-slate-400 block text-[10px] uppercase font-bold">Payment Mode</span>
@@ -159,7 +169,7 @@
                     <td class="py-3 px-3">
                         <div class="font-bold text-slate-900">{{ $line['name'] }}</div>
                         @if($loop->first && $payment->remarks)
-                            <div class="text-[10px] text-slate-400">{{ $payment->remarks }}</div>
+                            <div class="text-[10px] text-slate-600">{{ $payment->remarks }}</div>
                         @endif
                     </td>
                     <td class="py-3 px-3 text-center text-slate-600 font-mono">{{ $line['group'] }}</td>
@@ -170,7 +180,7 @@
             <tfoot>
                 <tr class="border-t-2 border-slate-900 font-bold">
                     <td colspan="2" class="py-3 px-3 text-slate-700">Total Amount Paid</td>
-                    <td class="py-3 px-3 text-right text-base font-black text-emerald-600 font-mono">₹{{ number_format($payment->amount_paid, 2) }}</td>
+                    <td class="py-3 px-3 text-right text-base font-black text-emerald-700 font-mono">₹{{ number_format($payment->amount_paid, 2) }}</td>
                 </tr>
             </tfoot>
         </table>
@@ -184,22 +194,22 @@
         <!-- Signatures & Footer -->
         <div class="pt-6 flex items-end justify-between text-xs text-slate-500">
             <div>
-                <div class="w-32 border-b border-slate-300 mb-1"></div>
-                <div class="text-[10px] uppercase font-semibold text-slate-400">Cashier / Accountant</div>
+                <div class="w-32 border-b border-slate-400 mb-1"></div>
+                <div class="text-[10px] uppercase font-semibold text-slate-600">Cashier / Accountant</div>
             </div>
             <div class="text-center">
-                <div class="w-16 h-16 rounded-full border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-300 mx-auto mb-1">
+                <div class="w-16 h-16 rounded-full border border-dashed border-slate-400 flex items-center justify-center text-[10px] text-slate-500 mx-auto mb-1">
                     SEAL
                 </div>
-                <div class="text-[9px] uppercase font-semibold text-slate-400">School Stamp</div>
+                <div class="text-[9px] uppercase font-semibold text-slate-600">School Stamp</div>
             </div>
             <div class="text-right">
-                <div class="w-32 border-b border-slate-300 mb-1 ml-auto"></div>
-                <div class="text-[10px] uppercase font-semibold text-slate-400">Authorized Signatory</div>
+                <div class="w-32 border-b border-slate-400 mb-1 ml-auto"></div>
+                <div class="text-[10px] uppercase font-semibold text-slate-600">Authorized Signatory</div>
             </div>
         </div>
 
-        <div class="text-center text-[10px] text-slate-400 border-t border-slate-100 pt-3">
+        <div class="text-center text-[10px] text-slate-500 border-t border-slate-100 pt-3">
             This is a computer-generated official receipt. Multi School ERP v3.8.0.
         </div>
     </div>
@@ -207,11 +217,11 @@
     <!-- FORMAT 2: 80MM THERMAL POS RECEIPT (Hidden by default) -->
     <div id="format-thermal" class="thermal-box max-w-xs w-full bg-white p-5 rounded-lg border border-slate-300 shadow-md text-xs font-mono-tight space-y-3" style="display: none; width: 300px;">
         <div class="text-center border-b border-dashed border-slate-400 pb-3">
-            <h2 class="font-black text-sm uppercase tracking-tight text-slate-900">{{ $school->name }}</h2>
-            <p class="text-[10px] text-slate-600">{{ $school->address }}</p>
-            <p class="text-[10px] text-slate-600">Ph: {{ $school->phone }}</p>
+            <h2 class="font-black text-sm uppercase tracking-tight text-slate-900">{{ $school?->name ?? config('app.name') }}</h2>
+            <p class="text-[10px] text-slate-600">{{ $school?->address }}</p>
+            <p class="text-[10px] text-slate-600">@if($school?->phone)Ph: {{ $school->phone }}@endif</p>
             <div class="mt-2 text-[11px] font-bold uppercase bg-slate-100 py-0.5 border border-slate-300">
-                ** FEE POS RECEIPT **
+                ** FEE POS RECEIPT @if($payment->isVoided()) (VOID) @elseif($isDuplicate) (DUPLICATE COPY) @endif **
             </div>
         </div>
 
@@ -222,19 +232,19 @@
             </div>
             <div class="flex justify-between">
                 <span>Date:</span>
-                <span>{{ date('d/m/Y h:i A', strtotime($payment->payment_date)) }}</span>
+                <span>{{ date('d/m/Y', strtotime($payment->payment_date)) }}</span>
             </div>
             <div class="flex justify-between">
                 <span>Adm No:</span>
-                <span class="font-bold">{{ $payment->student->admission_no }}</span>
+                <span class="font-bold">{{ $payment->student?->admission_no ?? '—' }}</span>
             </div>
             <div class="flex justify-between">
                 <span>Student:</span>
-                <span class="font-bold">{{ $payment->student->first_name }} {{ $payment->student->last_name }}</span>
+                <span class="font-bold">{{ $payment->student?->first_name }} {{ $payment->student?->last_name }}</span>
             </div>
             <div class="flex justify-between">
                 <span>Class:</span>
-                <span>{{ $payment->student->latestEnrollment->schoolClass->name ?? '—' }} ({{ $payment->student->latestEnrollment->section->name ?? '—' }})</span>
+                <span>{{ $payment->student?->latestEnrollment?->schoolClass?->name ?? '—' }} ({{ $payment->student?->latestEnrollment?->section?->name ?? '—' }})</span>
             </div>
             <div class="flex justify-between">
                 <span>Mode:</span>
@@ -272,18 +282,26 @@
             </div>
         </div>
 
-        <div class="text-center text-[10px] text-slate-500 pt-1 space-y-1">
-            <p>Cashier: Main Counter Cashier</p>
+        <div class="text-center text-[10px] text-slate-600 pt-1 space-y-1">
+            @if($payment->isVoided())
+                <p class="font-bold text-red-700 uppercase">VOID — NOT VALID</p>
+            @elseif($isDuplicate)
+                <p class="font-bold text-amber-800 uppercase">DUPLICATE COPY</p>
+            @endif
             <p>*** THANK YOU ***</p>
-            <p class="text-[8px]">Scan & Verify online: yugschool.com</p>
         </div>
     </div>
 
     <!-- FORMAT 3: 3-COPY BANK CHALLAN (Hidden by default) -->
     <div id="format-challan" class="max-w-4xl w-full bg-white p-6 rounded-2xl border border-slate-200 shadow-md text-xs space-y-4" style="display: none;">
         <div class="text-center border-b pb-2">
-            <h2 class="text-base font-black text-slate-900">{{ $school->name }}</h2>
+            <h2 class="text-base font-black text-slate-900">{{ $school?->name ?? config('app.name') }}</h2>
             <p class="text-[11px] text-slate-500">Official 3-Part Bank Deposit Challan • Session {{ $sessionName }}</p>
+            @if($payment->isVoided())
+                <span class="inline-block mt-1 bg-red-100 text-red-800 font-black uppercase text-[10px] px-2.5 py-0.5 rounded">VOID — NOT VALID</span>
+            @elseif($isDuplicate)
+                <span class="inline-block mt-1 bg-amber-100 text-amber-900 font-black uppercase text-[10px] px-2.5 py-0.5 rounded">DUPLICATE COPY</span>
+            @endif
         </div>
         <div class="grid grid-cols-3 gap-4 divide-x divide-slate-200 text-[11px]">
             <!-- Copy 1: Bank Copy -->
@@ -293,16 +311,16 @@
                 </div>
                 <div>Challan No: <strong class="font-mono">{{ $payment->invoice_no }}</strong></div>
                 <div>Date: <strong>{{ date('d-m-Y', strtotime($payment->payment_date)) }}</strong></div>
-                <div>Student: <strong>{{ $payment->student->first_name }} {{ $payment->student->last_name }}</strong></div>
-                <div>Adm No: <strong class="font-mono">{{ $payment->student->admission_no }}</strong></div>
-                <div>Class: <strong>{{ $payment->student->latestEnrollment->schoolClass->name ?? '—' }}</strong></div>
+                <div>Student: <strong>{{ $payment->student?->first_name }} {{ $payment->student?->last_name }}</strong></div>
+                <div>Adm No: <strong class="font-mono">{{ $payment->student?->admission_no ?? '—' }}</strong></div>
+                <div>Class: <strong>{{ $payment->student?->latestEnrollment?->schoolClass?->name ?? '—' }}</strong></div>
                 <div class="border-t pt-2 mt-2">
                     <div class="flex justify-between font-bold">
                         <span>Paid:</span>
                         <span class="text-emerald-700">₹{{ number_format($payment->amount_paid, 2) }}</span>
                     </div>
                 </div>
-                <div class="pt-8 text-center text-[9px] text-slate-400 border-t border-dashed">
+                <div class="pt-8 text-center text-[9px] text-slate-500 border-t border-dashed">
                     Bank Cashier Signature
                 </div>
             </div>
@@ -314,16 +332,16 @@
                 </div>
                 <div>Challan No: <strong class="font-mono">{{ $payment->invoice_no }}</strong></div>
                 <div>Date: <strong>{{ date('d-m-Y', strtotime($payment->payment_date)) }}</strong></div>
-                <div>Student: <strong>{{ $payment->student->first_name }} {{ $payment->student->last_name }}</strong></div>
-                <div>Adm No: <strong class="font-mono">{{ $payment->student->admission_no }}</strong></div>
-                <div>Class: <strong>{{ $payment->student->latestEnrollment->schoolClass->name ?? '—' }}</strong></div>
+                <div>Student: <strong>{{ $payment->student?->first_name }} {{ $payment->student?->last_name }}</strong></div>
+                <div>Adm No: <strong class="font-mono">{{ $payment->student?->admission_no ?? '—' }}</strong></div>
+                <div>Class: <strong>{{ $payment->student?->latestEnrollment?->schoolClass?->name ?? '—' }}</strong></div>
                 <div class="border-t pt-2 mt-2">
                     <div class="flex justify-between font-bold">
                         <span>Paid:</span>
                         <span class="text-emerald-700">₹{{ number_format($payment->amount_paid, 2) }}</span>
                     </div>
                 </div>
-                <div class="pt-8 text-center text-[9px] text-slate-400 border-t border-dashed">
+                <div class="pt-8 text-center text-[9px] text-slate-500 border-t border-dashed">
                     School Accountant Signature
                 </div>
             </div>
@@ -335,16 +353,16 @@
                 </div>
                 <div>Challan No: <strong class="font-mono">{{ $payment->invoice_no }}</strong></div>
                 <div>Date: <strong>{{ date('d-m-Y', strtotime($payment->payment_date)) }}</strong></div>
-                <div>Student: <strong>{{ $payment->student->first_name }} {{ $payment->student->last_name }}</strong></div>
-                <div>Adm No: <strong class="font-mono">{{ $payment->student->admission_no }}</strong></div>
-                <div>Class: <strong>{{ $payment->student->latestEnrollment->schoolClass->name ?? '—' }}</strong></div>
+                <div>Student: <strong>{{ $payment->student?->first_name }} {{ $payment->student?->last_name }}</strong></div>
+                <div>Adm No: <strong class="font-mono">{{ $payment->student?->admission_no ?? '—' }}</strong></div>
+                <div>Class: <strong>{{ $payment->student?->latestEnrollment?->schoolClass?->name ?? '—' }}</strong></div>
                 <div class="border-t pt-2 mt-2">
                     <div class="flex justify-between font-bold">
                         <span>Paid:</span>
                         <span class="text-emerald-700">₹{{ number_format($payment->amount_paid, 2) }}</span>
                     </div>
                 </div>
-                <div class="pt-8 text-center text-[9px] text-slate-400 border-t border-dashed">
+                <div class="pt-8 text-center text-[9px] text-slate-500 border-t border-dashed">
                     Student / Parent Seal & Stamp
                 </div>
             </div>

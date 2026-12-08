@@ -5,39 +5,34 @@
 @section('content')
 <div class="space-y-6">
     <!-- Top Banner -->
-    <div class="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 rounded-2xl p-5 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                Faculty Daily Teaching Diary
-            </span>
-            <h1 class="text-xl font-black tracking-tight mt-1">
-                Daily Reports — {{ $staff ? $staff->full_name : $user->name }}
-            </h1>
-            <p class="text-xs text-slate-300 mt-0.5">
-                Record period-by-period topics taught, classwork, homework &amp; attendance snapshot for today ({{ \Carbon\Carbon::parse($today)->format('d M Y') }}).
-            </p>
-        </div>
-
+    <x-glass-banner
+        theme="emerald"
+        eyebrow="Faculty Daily Teaching Diary"
+        :title="'Daily Reports — ' . ($staff ? $staff->full_name : $user->name)"
+        :subtitle="'Record period-by-period topics taught, classwork, homework & attendance snapshot for today (' . \Carbon\Carbon::parse($today)->format('d M Y') . ').'"
+        icon="fa-solid fa-book-open"
+    >
         @if($staff)
-        <div class="flex flex-wrap items-center gap-2">
-            <a href="{{ route('daily-reports.edit', ['date' => $today, 'staff_id' => !$isScopedTeacher ? $staff->id : null]) }}"
-               class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-xs transition flex items-center space-x-1.5">
-                <i class="fa-solid fa-pen-to-square"></i>
-                <span>{{ $todayReport ? 'Open Today\'s Report' : 'Fill Today\'s Report' }}</span>
-            </a>
+        <x-slot:actions>
             <a href="{{ route('daily-reports.export', ['month' => $month, 'staff_id' => !$isScopedTeacher ? $staff->id : null]) }}"
-               class="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl text-xs border border-white/15 transition flex items-center space-x-1.5">
+               class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full bg-white/95 hover:bg-white border border-emerald-200 text-emerald-700 font-bold text-xs shadow-xs transition">
                 <i class="fa-solid fa-file-csv"></i>
                 <span>Export CSV</span>
             </a>
             @if(!$isScopedTeacher)
-                <a href="{{ route('daily-reports.admin') }}" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs">
-                    Admin Compliance View
+                <a href="{{ route('daily-reports.admin') }}" class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full bg-white/95 hover:bg-white border border-indigo-200 text-indigo-700 font-bold text-xs shadow-xs transition">
+                    <span>Admin Compliance View</span>
                 </a>
             @endif
-        </div>
+            <a href="{{ route('daily-reports.edit', ['date' => $today, 'staff_id' => !$isScopedTeacher ? $staff->id : null]) }}"
+               class="inline-flex items-center space-x-1.5 px-5 py-2.5 rounded-full font-bold text-xs hover:brightness-110 transition whitespace-nowrap"
+               style="background: linear-gradient(135deg, #059669 0%, #0d9488 100%); color: #ffffff; box-shadow: 0 8px 20px -4px rgba(16, 185, 129, 0.45);">
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span>{{ $todayReport ? "Open Today's Report" : "Fill Today's Report" }}</span>
+            </a>
+        </x-slot:actions>
         @endif
-    </div>
+    </x-glass-banner>
 
     @if(!$staff)
         <div class="p-6 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900">

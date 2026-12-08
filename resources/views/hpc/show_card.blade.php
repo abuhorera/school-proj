@@ -493,9 +493,17 @@
                 @elseif($activePart === 'C')
                     <!-- Part C: Summary for the Academic Year -->
                     @php $narrative = $card->teacher_summary_json ?? []; @endphp
-                    <div class="p-5 border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30">
-                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Part C — Summary for the Academic Year</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Teacher's holistic narrative, areas of growth, and principal endorsements.</p>
+                    <div class="p-5 border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900 dark:text-white">Part C — Summary for the Academic Year</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Teacher's holistic narrative, areas of growth, and principal endorsements.</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span id="hpcAiStatus" class="text-[11px] font-semibold text-violet-700"></span>
+                            <button type="button" id="btnHpcAiDraft" onclick="draftHpcSummaryAi()" class="px-3.5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shadow-xs cursor-pointer">
+                                <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i> AI Draft Summary
+                            </button>
+                        </div>
                     </div>
 
                     <form method="POST" action="{{ route('hpc.cards.update-section', ['id' => $card->id, 'section' => 'C']) }}" class="p-6 space-y-5">
@@ -507,12 +515,12 @@
 
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Teacher's Holistic Narrative (Comprehensive Growth Reflection)</label>
-                            <textarea name="teacher_summary[holistic_remarks]" rows="4" placeholder="Provide a narrative of the whole child: habits, empathy, creativity, persistence..." class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-3 focus:ring-violet-500">{{ $narrative['holistic_remarks'] ?? '' }}</textarea>
+                            <textarea id="hpcHolisticRemarks" name="teacher_summary[holistic_remarks]" rows="4" placeholder="Provide a narrative of the whole child: habits, empathy, creativity, persistence..." class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-3 focus:ring-violet-500">{{ $narrative['holistic_remarks'] ?? '' }}</textarea>
                         </div>
 
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Identified Areas for Future Growth & Scaffolding</label>
-                            <textarea name="teacher_summary[areas_of_growth]" rows="3" placeholder="Targeted steps for next academic session..." class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-3 focus:ring-violet-500">{{ $narrative['areas_of_growth'] ?? '' }}</textarea>
+                            <textarea id="hpcAreasGrowth" name="teacher_summary[areas_of_growth]" rows="3" placeholder="Targeted steps for next academic session..." class="w-full text-xs rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 p-3 focus:ring-violet-500">{{ $narrative['areas_of_growth'] ?? '' }}</textarea>
                         </div>
 
                         <div>
@@ -526,6 +534,42 @@
                             </button>
                         </div>
                     </form>
+                    <script>
+                    async function draftHpcSummaryAi() {
+                        const btn = document.getElementById('btnHpcAiDraft');
+                        const statusEl = document.getElementById('hpcAiStatus');
+                        btn.disabled = true;
+                        statusEl.textContent = 'Drafting anonymized summary...';
+                        statusEl.className = 'text-[11px] font-semibold text-indigo-700';
+
+                        try {
+                            const res = await fetch("{{ route('hpc.cards.ai-draft-summary', $card->id) }}", {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                                    'Accept': 'application/json'
+                                },
+                                body: JSON.stringify({})
+                            });
+                            const data = await res.json();
+                            if (res.ok && data.success) {
+                                if (data.holistic_remarks) document.getElementById('hpcHolisticRemarks').value = data.holistic_remarks;
+                                if (data.areas_of_growth) document.getElementById('hpcAreasGrowth').value = data.areas_of_growth;
+                                statusEl.textContent = `Drafted via ${data.model || 'gemini-3.5-flash-lite'} — review & save!`;
+                                statusEl.className = 'text-[11px] font-semibold text-emerald-700';
+                            } else {
+                                statusEl.textContent = data.message || 'Unable to draft summary.';
+                                statusEl.className = 'text-[11px] font-semibold text-rose-600';
+                            }
+                        } catch (e) {
+                            statusEl.textContent = 'Network error while drafting summary.';
+                            statusEl.className = 'text-[11px] font-semibold text-rose-600';
+                        } finally {
+                            btn.disabled = false;
+                        }
+                    }
+                    </script>
                 @endif
             </div>
         </div>

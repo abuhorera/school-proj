@@ -18,17 +18,37 @@
     </div>
     @endif
 
+    <x-glass-banner
+        theme="purple"
+        eyebrow="External Marksheets"
+        title="Upload External Marksheet PDF"
+        subtitle="Upload scanned report cards, CBSE board certificates, or olympiad sheets"
+        icon="fa-solid fa-file-arrow-up"
+    >
+        <x-slot:actions>
+            <a href="{{ route('exams.marksheet.upload-list') }}"
+               class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full font-bold text-xs hover:brightness-110 transition whitespace-nowrap"
+               style="background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); color: #ffffff; box-shadow: 0 6px 16px -4px rgba(124, 58, 237, 0.45);">
+                <i class="fa-solid fa-folder-open text-[11px]"></i>
+                <span>Manage Uploads</span>
+                <i class="fa-solid fa-chevron-right text-[10px] opacity-90"></i>
+            </a>
+        </x-slot:actions>
+    </x-glass-banner>
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Left 2 Cols: Upload Form -->
         <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
-            <div class="p-6 bg-gradient-to-r from-slate-900 via-purple-950 to-slate-900 text-white flex items-center justify-between">
-                <div>
-                    <h3 class="text-base font-bold">Upload External Marksheet PDF</h3>
-                    <p class="text-xs text-slate-400">Upload scanned report cards, CBSE board certificates, or olympiad sheets</p>
+            <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-file-pdf"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">Marksheet Details &amp; PDF File</h3>
+                        <p class="text-[11px] text-slate-500">Select student, assessment and upload the PDF document</p>
+                    </div>
                 </div>
-                <a href="{{ route('exams.marksheet.upload-list') }}" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-semibold transition">
-                    Manage Uploads &rarr;
-                </a>
             </div>
 
             <form action="{{ route('exams.marksheet.upload.store') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4 text-xs">

@@ -29,7 +29,11 @@
             </div>
             <p class="text-xs text-slate-400 mt-1">Multi-format items repository: MCQs, True/False, Multiple Response & Descriptive problems</p>
         </div>
-        <div class="flex items-center space-x-2">
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="toggleAiQuestionPanel()" class="px-3.5 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-xs cursor-pointer">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>AI Question Generator</span>
+            </button>
             <a href="{{ route('online-exams.question-bank.bulk-upload') }}" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 border border-slate-200">
                 <i class="fa-solid fa-file-import text-slate-500"></i>
                 <span>Bulk Upload</span>
@@ -38,6 +42,104 @@
                 <i class="fa-solid fa-plus"></i>
                 <span>Add New Question</span>
             </a>
+        </div>
+    </div>
+
+    <!-- AI Question Bank Generator Panel (Topic or Chapter PDF/Image) -->
+    <div id="aiQuestionGeneratorPanel" class="hidden rounded-2xl border border-indigo-200 bg-indigo-50/60 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-2.5">
+                <span class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-sm">
+                    <i class="fa-solid fa-sparkles"></i>
+                </span>
+                <div>
+                    <h2 class="text-xs font-extrabold text-indigo-950">AI Question Bank Generator (Gemini 3.5 Flash-Lite)</h2>
+                    <p class="text-[11px] text-indigo-700">Generate MCQs or True/False questions from a topic or uploaded chapter PDF / worksheet image, then review before saving.</p>
+                </div>
+            </div>
+            <button type="button" onclick="toggleAiQuestionPanel(false)" class="text-xs font-bold text-indigo-700 hover:text-indigo-950">Close</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-6 gap-3">
+            <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Class *</label>
+                <select id="aiQbClass" class="w-full text-xs bg-white rounded-xl border border-indigo-200 px-3 py-2">
+                    @foreach($classes as $c)
+                    <option value="{{ $c->id }}">{{ $c->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Subject *</label>
+                <select id="aiQbSubject" class="w-full text-xs bg-white rounded-xl border border-indigo-200 px-3 py-2">
+                    @foreach($subjects as $sub)
+                    <option value="{{ $sub->id }}">{{ $sub->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Topic Tag</label>
+                <select id="aiQbTopicId" class="w-full text-xs bg-white rounded-xl border border-indigo-200 px-3 py-2">
+                    <option value="">-- General --</option>
+                    @foreach($topics as $t)
+                    <option value="{{ $t->id }}">{{ $t->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Type</label>
+                <select id="aiQbType" class="w-full text-xs bg-white rounded-xl border border-indigo-200 px-3 py-2">
+                    <option value="single_choice">Single Choice (MCQ)</option>
+                    <option value="true_false">True / False</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Difficulty</label>
+                <select id="aiQbDifficulty" class="w-full text-xs bg-white rounded-xl border border-indigo-200 px-3 py-2">
+                    <option value="Easy">Easy</option>
+                    <option value="Medium" selected>Medium</option>
+                    <option value="Hard">Hard</option>
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Count</label>
+                    <input type="number" id="aiQbCount" value="5" min="1" max="15" class="w-full text-xs bg-white rounded-xl border border-indigo-200 px-2.5 py-2">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Marks</label>
+                    <input type="number" id="aiQbMarks" value="1" min="0.5" step="0.5" class="w-full text-xs bg-white rounded-xl border border-indigo-200 px-2.5 py-2">
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            <div class="md:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Topic / Chapter Notes</label>
+                <input type="text" id="aiQbPrompt" placeholder="e.g., Photosynthesis light & dark reactions, chlorophyll role" class="w-full text-xs bg-white rounded-xl border border-indigo-200 px-3.5 py-2.5">
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Optional PDF / Image</label>
+                <input type="file" id="aiQbSourceFile" accept=".pdf,.png,.jpg,.jpeg,.webp" class="w-full text-[11px] bg-white rounded-xl border border-indigo-200 px-2.5 py-2">
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="aiQbStatus" class="text-xs font-semibold text-indigo-800"></span>
+            <button type="button" id="aiQbGenerateBtn" onclick="generateAiQuestionsPreview()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition cursor-pointer">
+                <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i> Generate Questions Preview
+            </button>
+        </div>
+
+        <!-- Preview Container -->
+        <div id="aiQbPreviewWrap" class="hidden space-y-3 pt-3 border-t border-indigo-200">
+            <div class="flex items-center justify-between">
+                <h3 class="text-xs font-extrabold text-indigo-950">Review Generated Questions (<span id="aiQbPreviewCount">0</span>)</h3>
+                <button type="button" id="aiQbSaveBtn" onclick="saveSelectedAiQuestions()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition cursor-pointer">
+                    <i class="fa-solid fa-floppy-disk mr-1.5"></i> Save Selected to Question Bank
+                </button>
+            </div>
+            <div id="aiQbPreviewList" class="space-y-2.5"></div>
         </div>
     </div>
 
@@ -179,5 +281,150 @@
         @endif
     </div>
 </div>
+
+<script>
+let aiGeneratedQuestions = [];
+
+function toggleAiQuestionPanel(forceOpen) {
+    const panel = document.getElementById('aiQuestionGeneratorPanel');
+    if (!panel) return;
+    const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !shouldOpen);
+}
+
+function escapeQbHtml(str) {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+async function generateAiQuestionsPreview() {
+    const btn = document.getElementById('aiQbGenerateBtn');
+    const statusEl = document.getElementById('aiQbStatus');
+    const classSel = document.getElementById('aiQbClass');
+    const subSel = document.getElementById('aiQbSubject');
+    const fileInput = document.getElementById('aiQbSourceFile');
+
+    const formData = new FormData();
+    formData.append('topic', document.getElementById('aiQbPrompt').value.trim());
+    formData.append('class_name', classSel && classSel.selectedIndex >= 0 ? classSel.options[classSel.selectedIndex].text : '');
+    formData.append('subject_name', subSel && subSel.selectedIndex >= 0 ? subSel.options[subSel.selectedIndex].text : '');
+    formData.append('question_type', document.getElementById('aiQbType').value);
+    formData.append('difficulty', document.getElementById('aiQbDifficulty').value);
+    formData.append('count', document.getElementById('aiQbCount').value);
+    if (fileInput && fileInput.files && fileInput.files[0]) {
+        formData.append('source_file', fileInput.files[0]);
+    }
+
+    btn.disabled = true;
+    statusEl.textContent = 'Generating questions with Gemini 3.5 Flash-Lite...';
+    statusEl.className = 'text-xs font-semibold text-indigo-800';
+
+    try {
+        const res = await fetch("{{ route('online-exams.question-bank.ai-generate') }}", {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            },
+            body: formData
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            aiGeneratedQuestions = data.questions || [];
+            renderAiQuestionPreview();
+            statusEl.textContent = `Generated ${aiGeneratedQuestions.length} question(s) via ${data.model || 'gemini-3.5-flash-lite'}.`;
+            statusEl.className = 'text-xs font-semibold text-emerald-700';
+        } else {
+            statusEl.textContent = data.message || 'Failed to generate questions.';
+            statusEl.className = 'text-xs font-semibold text-rose-600';
+        }
+    } catch (e) {
+        statusEl.textContent = 'Network error while generating questions.';
+        statusEl.className = 'text-xs font-semibold text-rose-600';
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function renderAiQuestionPreview() {
+    const wrap = document.getElementById('aiQbPreviewWrap');
+    const list = document.getElementById('aiQbPreviewList');
+    const countEl = document.getElementById('aiQbPreviewCount');
+    if (!aiGeneratedQuestions.length) {
+        wrap.classList.add('hidden');
+        return;
+    }
+    wrap.classList.remove('hidden');
+    countEl.textContent = aiGeneratedQuestions.length;
+    list.innerHTML = aiGeneratedQuestions.map((q, idx) => {
+        const opts = (q.options || []).map(o => `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px]"><strong>${escapeQbHtml(o.key)}:</strong> ${escapeQbHtml(o.text)}</span>`).join(' ');
+        return `
+            <div class="bg-white rounded-xl border border-indigo-200 p-3.5 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                    <label class="flex items-start space-x-2 cursor-pointer flex-1">
+                        <input type="checkbox" class="ai-qb-check mt-1 rounded text-indigo-600" data-index="${idx}" checked>
+                        <span class="text-xs font-bold text-slate-900">${idx + 1}. ${escapeQbHtml(q.question)}</span>
+                    </label>
+                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">Ans: ${escapeQbHtml(q.correct_answer)}</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5 pl-6">${opts}</div>
+                ${q.explanation ? `<div class="text-[11px] text-slate-500 pl-6"><em>Explanation:</em> ${escapeQbHtml(q.explanation)}</div>` : ''}
+            </div>
+        `;
+    }).join('');
+}
+
+async function saveSelectedAiQuestions() {
+    const selected = [];
+    document.querySelectorAll('.ai-qb-check:checked').forEach(cb => {
+        const q = aiGeneratedQuestions[Number(cb.dataset.index)];
+        if (q) selected.push(q);
+    });
+    const statusEl = document.getElementById('aiQbStatus');
+    if (!selected.length) {
+        statusEl.textContent = 'Select at least one question to save.';
+        statusEl.className = 'text-xs font-semibold text-rose-600';
+        return;
+    }
+
+    const saveBtn = document.getElementById('aiQbSaveBtn');
+    saveBtn.disabled = true;
+
+    try {
+        const res = await fetch("{{ route('online-exams.question-bank.ai-store-batch') }}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+                school_class_id: Number(document.getElementById('aiQbClass').value),
+                subject_id: Number(document.getElementById('aiQbSubject').value),
+                question_topic_id: document.getElementById('aiQbTopicId').value ? Number(document.getElementById('aiQbTopicId').value) : null,
+                question_type: document.getElementById('aiQbType').value,
+                difficulty: document.getElementById('aiQbDifficulty').value,
+                marks: Number(document.getElementById('aiQbMarks').value || 1),
+                questions: selected
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            window.location.href = data.redirect_url || "{{ route('online-exams.question-bank') }}";
+        } else {
+            statusEl.textContent = data.message || 'Could not save questions.';
+            statusEl.className = 'text-xs font-semibold text-rose-600';
+            saveBtn.disabled = false;
+        }
+    } catch (e) {
+        statusEl.textContent = 'Network error while saving questions.';
+        statusEl.className = 'text-xs font-semibold text-rose-600';
+        saveBtn.disabled = false;
+    }
+}
+</script>
 @endsection
 

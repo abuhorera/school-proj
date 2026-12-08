@@ -173,6 +173,16 @@ class Student extends Model
         return $this->hasMany(StudentDocument::class);
     }
 
+    public function leaveRequests()
+    {
+        return $this->hasMany(StudentLeaveRequest::class);
+    }
+
+    public function profileUpdateRequests()
+    {
+        return $this->hasMany(StudentProfileUpdateRequest::class);
+    }
+
     public function getFullNameAttribute()
     {
         return collect([$this->first_name, $this->middle_name, $this->last_name])

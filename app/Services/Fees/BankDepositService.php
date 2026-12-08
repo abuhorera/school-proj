@@ -39,7 +39,7 @@ class BankDepositService
                 throw ValidationException::withMessages(['bank_account_id' => 'Choose the bank account the cash was paid into.']);
             }
             if ($shiftId) {
-                $shift = DB::table('cashier_shifts')->where('id', $shiftId)->first();
+                $shift = DB::table('cashier_shifts')->where('id', $shiftId)->lockForUpdate()->first();
                 if (!$shift || $shift->status !== 'closed') {
                     throw ValidationException::withMessages(['cashier_shift_id' => 'Cash can only be banked for a closed shift.']);
                 }

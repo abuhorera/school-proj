@@ -1,218 +1,346 @@
 @extends('layouts.app')
+@section('flash_success_handled', '1')
+
+@section('title', 'Lesson Planner Operational Guide')
 
 @section('content')
-<div class="content-header">
-    <div class="container-fluid">
-        <div class="lp-title-area d-flex justify-content-between align-items-center mb-3">
-            <div>
-                <h3 class="font-weight-bold text-dark mb-0">Lesson Planner</h3>
-                <p class="text-muted small mb-0">Operational guide, workflow steps &amp; best practices</p>
+<div class="space-y-6">
+    @include('lesson_plans.partials.subnav')
+
+    <!-- Flash message alerts -->
+    @if(session('success'))
+    <div class="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl flex items-center justify-between text-xs">
+        <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-circle-check text-emerald-500 text-sm"></i>
+            <span>{{ session('success') }}</span>
+        </div>
+        <button onclick="this.parentElement.remove()" class="text-emerald-500 hover:text-emerald-700"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    @endif
+
+    <!-- Hero Operational Guide Banner -->
+    <x-glass-banner
+        theme="emerald"
+        eyebrow="Operational Guide & Best Practices"
+        title="Lesson Planner Workflow & Guide"
+        subtitle="End-to-end guide for weekly planning, HOD & Principal approval routing, automatic Classwork Logbook sync, and CBSE inspection syllabus-completion reports."
+    >
+        <x-slot:iconSvg>
+            <svg class="w-8 h-8" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    <linearGradient id="lpGuideGrad" x1="4" y1="6" x2="32" y2="30" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#059669"/>
+                        <stop offset="100%" stop-color="#0d9488"/>
+                    </linearGradient>
+                </defs>
+                <path d="M6 8.5C6 7.11929 7.11929 6 8.5 6H15.5C16.8807 6 18 7.11929 18 8.5V29C18 27.8954 17.1046 27 16 27H8.5C7.11929 27 6 25.8807 6 24.5V8.5Z" fill="url(#lpGuideGrad)" fill-opacity="0.14" stroke="url(#lpGuideGrad)" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M30 8.5C30 7.11929 28.8807 6 27.5 6H20.5C19.1193 6 18 7.11929 18 8.5V29C18 27.8954 18.8954 27 20 27H27.5C28.8807 27 30 25.8807 30 24.5V8.5Z" fill="url(#lpGuideGrad)" fill-opacity="0.08" stroke="url(#lpGuideGrad)" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M10 12H14M10 16H14M22 12H26" stroke="#059669" stroke-width="2" stroke-linecap="round"/>
+                <path d="M21.5 18.5L23.2 20.2L26.5 16.5" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </x-slot:iconSvg>
+
+        <x-slot:meta>
+            <span class="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/85 text-emerald-700 border border-emerald-200/80">
+                <i class="fa-solid fa-shield-check text-[10px] text-emerald-600"></i>
+                <span>CBSE Inspection Ready</span>
+            </span>
+        </x-slot:meta>
+
+        <x-slot:actions>
+            <a href="{{ route('lesson-plans.plans') }}"
+               class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full bg-white hover:bg-emerald-50 text-emerald-700 font-bold text-xs border border-emerald-200/90 shadow-2xs transition whitespace-nowrap">
+                <i class="fa-solid fa-book-bookmark text-[11px] text-emerald-600"></i>
+                <span>All Plans</span>
+            </a>
+            <a href="{{ route('lesson-plans.plans.create') }}"
+               class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full font-bold text-xs hover:brightness-110 transition whitespace-nowrap"
+               style="background: linear-gradient(135deg, #059669 0%, #0d9488 100%); color: #ffffff; box-shadow: 0 6px 16px -4px rgba(5, 150, 105, 0.45);">
+                <i class="fa-solid fa-plus text-[11px]"></i>
+                <span>New Plan</span>
+                <i class="fa-solid fa-chevron-right text-[10px] opacity-90"></i>
+            </a>
+        </x-slot:actions>
+    </x-glass-banner>
+
+    <!-- Main Content Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 8 Columns -->
+        <div class="lg:col-span-8 space-y-6">
+            <!-- Concept Explainer: Lesson Plan vs Classwork -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+                <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
+                    <div class="flex items-center space-x-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-arrows-spin"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-black text-slate-800">What is a lesson plan — and how is it different from Classwork?</h2>
+                            <p class="text-[11px] text-slate-500">Understanding the closed-loop link between planning, teaching &amp; inspection reports</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-6 space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                        <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                            <div class="flex items-center space-x-2 mb-1.5">
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider">Before Week</span>
+                                <span class="font-bold text-slate-800">Lesson Plan (Intent)</span>
+                            </div>
+                            <p class="text-slate-600 leading-relaxed">
+                                Submitted <em>before</em> a teaching week — defines learning objectives, teaching methods, aids, homework, and syllabus topics you intend to cover.
+                            </p>
+                        </div>
+                        <div class="p-4 rounded-xl bg-teal-50/60 border border-teal-100">
+                            <div class="flex items-center space-x-2 mb-1.5">
+                                <span class="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold uppercase tracking-wider">After Week</span>
+                                <span class="font-bold text-slate-800">Classwork &amp; Logbook (Actual)</span>
+                            </div>
+                            <p class="text-slate-600 leading-relaxed">
+                                Records what was <em>actually</em> taught. Marking planned topics covered after the week auto-feeds your logbook and the principal's <strong>syllabus-completion report</strong> (checked in CBSE inspections).
+                            </p>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div>
-                <a href="{{ route('lesson-plans.plans.create') }}" class="btn btn-lp-primary">
-                    <i class="fas fa-plus mr-1"></i> New Plan
-                </a>
+
+            <!-- The Weekly 6-Step Flow -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-6">
+                <div class="flex items-center justify-between mb-5">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Step-by-Step Lifecycle</span>
+                        <h3 class="text-sm font-black text-slate-800 mt-0.5">The Weekly Flow</h3>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">6 Stages</span>
+                </div>
+
+                @php
+                    $flowSteps = [
+                        ['num' => 1, 'title' => 'Plan (teacher)', 'badge' => 'Draft', 'badgeCls' => 'bg-slate-100 text-slate-600', 'desc' => 'Create a plan per subject/section/week. Pick chapters & topics from the syllabus, set learning objectives, choose teaching methods and aids, and add homework. Planned periods auto-suggest from your timetable — save as a draft and edit anytime.'],
+                        ['num' => 2, 'title' => 'Submit', 'badge' => 'Routing', 'badgeCls' => 'bg-sky-50 text-sky-700', 'desc' => 'One click sends it for review. If your school uses HODs, it goes to your department head first, then the principal; otherwise straight to the principal. Once submitted, editing locks unless returned.'],
+                        ['num' => 3, 'title' => 'Review (HOD, optional)', 'badge' => 'Optional', 'badgeCls' => 'bg-cyan-50 text-cyan-700', 'desc' => 'The department head approves (forwarding to the principal) or returns the plan with comments on specific sections.'],
+                        ['num' => 4, 'title' => 'Approve (principal)', 'badge' => 'Sign-off', 'badgeCls' => 'bg-indigo-50 text-indigo-700', 'desc' => 'The principal approves — individually with inline comments, or in bulk — or returns it for revision.'],
+                        ['num' => 5, 'title' => 'Revise & resubmit', 'badge' => 'Audit Trail', 'badgeCls' => 'bg-rose-50 text-rose-700', 'desc' => 'If returned, reviewer comments appear highlighted on the plan. Fix the flagged sections and resubmit — every revision is recorded in the audit trail.'],
+                        ['num' => 6, 'title' => 'Cover & reconcile', 'badge' => 'Auto-Sync', 'badgeCls' => 'bg-emerald-50 text-emerald-700', 'desc' => 'After the week ends, open Coverage and mark each topic Covered / Partial / Not covered (with a reason). This updates your Classwork Logbook and syllabus-completion report automatically.'],
+                    ];
+                @endphp
+
+                <div class="relative space-y-4 before:content-[''] before:absolute before:left-[15px] before:top-2 before:bottom-4 before:w-0.5 before:bg-emerald-100">
+                    @foreach($flowSteps as $step)
+                    <div class="relative flex items-start gap-4">
+                        <div class="relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-black shrink-0 shadow-xs ring-4 ring-white"
+                             style="background: linear-gradient(135deg, #059669 0%, #0d9488 100%);">
+                            {{ $step['num'] }}
+                        </div>
+                        <div class="flex-1 bg-slate-50/70 hover:bg-emerald-50/30 border border-slate-100 rounded-xl p-3.5 transition">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                <h4 class="text-xs font-extrabold text-slate-800">{{ $step['title'] }}</h4>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $step['badgeCls'] }}">{{ $step['badge'] }}</span>
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed">{{ $step['desc'] }}</p>
+                        </div>
+                    </div>
+                    @endforeach
+                </div>
+            </div>
+
+            <!-- Tabs at a Glance -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+                <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Module Navigation</span>
+                        <h3 class="text-sm font-black text-slate-800">The Tabs at a Glance</h3>
+                    </div>
+                </div>
+                @php
+                    $tabItems = [
+                        ['route' => 'lesson-plans.dashboard', 'icon' => 'fa-solid fa-chart-pie', 'name' => 'Dashboard', 'desc' => "At-a-glance counts: drafts, pending review, approved, items needing revision, this week's plans, and overall syllabus coverage."],
+                        ['route' => 'lesson-plans.plans', 'icon' => 'fa-solid fa-book-bookmark', 'name' => 'Lesson Plans', 'desc' => "Create, edit, submit and clone your weekly plans. (Admins see every teacher's plans here.)"],
+                        ['route' => 'lesson-plans.review', 'icon' => 'fa-solid fa-user-check', 'name' => 'Review (HOD)', 'desc' => 'Department heads review routed plans waiting here — approve to forward to the principal, or return with comments.'],
+                        ['route' => 'lesson-plans.approvals', 'icon' => 'fa-solid fa-stamp', 'name' => 'Approvals', 'desc' => 'Principal/admin queue of plans awaiting final approval. Approve one at a time or tick several and Approve selected in bulk.'],
+                        ['route' => 'lesson-plans.coverage', 'icon' => 'fa-solid fa-bars-progress', 'name' => 'Coverage', 'desc' => 'After a week ends, mark each planned topic Covered / Partial / Not covered. Covered & partial topics auto-log to Classwork & Logbook.'],
+                        ['route' => 'lesson-plans.reports', 'icon' => 'fa-solid fa-chart-column', 'name' => 'Reports', 'desc' => 'Syllabus-completion % by class, subject and teacher, per-plan detail, chronic non-coverage flags, and a one-click PDF for inspections.'],
+                        ['route' => 'lesson-plans.settings', 'icon' => 'fa-solid fa-gear', 'name' => 'Settings (Admin)', 'desc' => 'Turn the HOD step on/off, map departments to their heads, and set the weekly-reminder day/time and submission deadline.'],
+                    ];
+                @endphp
+                <div class="divide-y divide-slate-100">
+                    @foreach($tabItems as $item)
+                    <a href="{{ route($item['route']) }}" class="px-6 py-3.5 flex items-start gap-3.5 hover:bg-emerald-50/40 transition group">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center text-xs shrink-0 transition">
+                            <i class="{{ $item['icon'] }}"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-bold text-slate-800 group-hover:text-emerald-700">{{ $item['name'] }}</span>
+                                <i class="fa-solid fa-arrow-right text-[10px] text-slate-300 group-hover:text-emerald-500 transition"></i>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">{{ $item['desc'] }}</p>
+                        </div>
+                    </a>
+                    @endforeach
+                </div>
+            </div>
+
+            <!-- Who Does What -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-6">
+                <div class="mb-4">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Role Responsibilities</span>
+                    <h3 class="text-sm font-black text-slate-800 mt-0.5">Who Does What</h3>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-100 border-t-4 border-t-emerald-500">
+                        <div class="flex items-center space-x-2 mb-2">
+                            <i class="fa-solid fa-chalkboard-user text-emerald-600 text-sm"></i>
+                            <h4 class="text-xs font-bold text-slate-800">Teachers</h4>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Create &amp; submit plans for their own allotted classes, revise returned plans, and mark coverage after the week. View their own plans and reports.
+                        </p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-100 border-t-4 border-t-sky-500">
+                        <div class="flex items-center space-x-2 mb-2">
+                            <i class="fa-solid fa-user-check text-sky-600 text-sm"></i>
+                            <h4 class="text-xs font-bold text-slate-800">Heads of Dept (HOD)</h4>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Teachers mapped as department heads in Settings. Review plans from their department in the <em>Review</em> tab — approve to forward, or return with comments.
+                        </p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-100 border-t-4 border-t-indigo-500">
+                        <div class="flex items-center space-x-2 mb-2">
+                            <i class="fa-solid fa-user-tie text-indigo-600 text-sm"></i>
+                            <h4 class="text-xs font-bold text-slate-800">Principal / Admin</h4>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Final approval (single or bulk), full visibility across every plan and school-wide analytics reports, and workflow configuration in Settings.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Coverage & Weekly Reminders (2 Cols) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5 space-y-2.5">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-rotate"></i>
+                        </span>
+                        <h3 class="text-xs font-black text-slate-800">Coverage &amp; Completion Report</h3>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        Marking a topic <strong>Covered</strong> or <strong>Partial</strong> automatically logs a matching entry in <strong>Classwork &amp; Logbook</strong> — zero duplicate entry. Reverting to <em>Not covered</em> removes that logbook entry.
+                    </p>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        The <strong>Reports</strong> tab rolls this into completion % (Covered = full, Partial = half) by class, subject and teacher, flags <strong>chronic non-coverage</strong>, and exports to <strong>PDF</strong> for CBSE inspection.
+                    </p>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5 space-y-2.5">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-bell"></i>
+                        </span>
+                        <h3 class="text-xs font-black text-slate-800">Weekly Reminders</h3>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        Teachers who haven't submitted for the coming week receive an automatic reminder on the day and time configured in <strong>Settings</strong> (default Friday 3 PM).
+                    </p>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        Reminders show pending plan count and submission deadline across school-selected channels (in-app, email, SMS, WhatsApp) in <em>Settings &rarr; Notifications</em>.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Pro Tip Callout -->
+            <div class="rounded-2xl border border-emerald-200/80 p-4 flex items-start space-x-3 text-xs text-emerald-900"
+                 style="background: linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 100%);">
+                <div class="w-8 h-8 rounded-xl bg-white text-amber-500 border border-emerald-100 flex items-center justify-center shrink-0 shadow-2xs">
+                    <i class="fa-solid fa-lightbulb"></i>
+                </div>
+                <div class="leading-relaxed">
+                    <strong class="font-extrabold">Pro Tip:</strong> Use <strong>Clone to next week</strong> on any existing plan to carry its timetable structure, teaching methods, and aids forward — then simply swap the syllabus topics. Ideal for recurring weekly subjects.
+                </div>
             </div>
         </div>
 
-        @include('lesson_plans.partials.subnav')
+        <!-- Right 4 Columns (Reference Cards) -->
+        <div class="lg:col-span-4 space-y-6">
+            <!-- Status Meanings -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Plan Workflow</span>
+                <h3 class="text-sm font-black text-slate-800 mt-0.5 mb-4">Status Meanings</h3>
+                <div class="space-y-2.5 text-xs">
+                    <div class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-slate-50/80 border border-slate-100">
+                        <span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold text-[10px] shrink-0">Draft</span>
+                        <span class="text-slate-600 text-right">Yours to edit, not yet submitted.</span>
+                    </div>
+                    <div class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-sky-50/50 border border-sky-100">
+                        <span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 font-bold text-[10px] shrink-0">Pending HOD</span>
+                        <span class="text-slate-600 text-right">Waiting on the department head.</span>
+                    </div>
+                    <div class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-indigo-50/50 border border-indigo-100">
+                        <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold text-[10px] shrink-0">Pending Principal</span>
+                        <span class="text-slate-600 text-right">Waiting on the principal.</span>
+                    </div>
+                    <div class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px] shrink-0">Approved</span>
+                        <span class="text-slate-600 text-right">Locked and approved.</span>
+                    </div>
+                    <div class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-rose-50/60 border border-rose-100">
+                        <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px] shrink-0">Needs Revision</span>
+                        <span class="text-slate-600 text-right">Returned to you with comments.</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Coverage Labels -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Post-Week Reconciliation</span>
+                <h3 class="text-sm font-black text-slate-800 mt-0.5 mb-4">Coverage Labels</h3>
+                <div class="space-y-2.5 text-xs">
+                    <div class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px] shrink-0">Covered</span>
+                        <span class="text-slate-600 text-right">Taught as planned (logged to Classwork).</span>
+                    </div>
+                    <div class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-amber-50/60 border border-amber-100">
+                        <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] shrink-0">Partial</span>
+                        <span class="text-slate-600 text-right">Partly taught; add a reason (50% credit).</span>
+                    </div>
+                    <div class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-rose-50/60 border border-rose-100">
+                        <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px] shrink-0">Not Covered</span>
+                        <span class="text-slate-600 text-right">Missed; add a reason. Counts against %.</span>
+                    </div>
+                    <div class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-slate-50/80 border border-slate-100">
+                        <span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold text-[10px] shrink-0">Pending</span>
+                        <span class="text-slate-600 text-right">Not yet reconciled after the week.</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Good to Know -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Key Rules</span>
+                <h3 class="text-sm font-black text-slate-800 mt-0.5 mb-3">Good to Know</h3>
+                <ul class="space-y-2.5 text-xs text-slate-600">
+                    <li class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-circle-check text-emerald-500 mt-0.5 shrink-0"></i>
+                        <span>Teachers only ever see and plan for <strong>their own allotted classes</strong>.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-circle-check text-emerald-500 mt-0.5 shrink-0"></i>
+                        <span>The <strong>HOD step is optional</strong> — schools without HODs route teacher &rarr; principal directly.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-circle-check text-emerald-500 mt-0.5 shrink-0"></i>
+                        <span>Topics pulled from the <strong>syllabus</strong> drive the completion %; ad-hoc topics can still be added.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-circle-check text-emerald-500 mt-0.5 shrink-0"></i>
+                        <span>Every submit, approval and return is preserved in the plan's <strong>audit history</strong>.</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
     </div>
 </div>
-
-<section class="content">
-    <div class="container-fluid">
-        <div class="lp-guide">
-            <div class="row">
-                <!-- Left Column (col-lg-8) -->
-                <div class="col-lg-8">
-                    <!-- What is a lesson plan -->
-                    <div class="card shadow-sm mb-3">
-                        <div class="card-body">
-                            <h5>What is a lesson plan — and how is it different from Classwork?</h5>
-                            <p class="text-muted mb-0">
-                                A <strong>lesson plan</strong> is what you submit <em>before</em> a teaching week — objectives, methods,
-                                teaching aids and the syllabus topics you intend to cover. Your <strong>Classwork &amp; Logbook</strong>
-                                records what was <em>actually</em> taught. The planner closes the loop: chapters come from the
-                                <strong>Syllabus</strong>, the plan is approved, and after the week you mark each topic covered — which
-                                feeds the logbook and the principal's <strong>syllabus-completion report</strong> (the document CBSE
-                                inspections check).
-                            </p>
-                        </div>
-                    </div>
-
-                    <!-- The tabs at a glance -->
-                    <div class="card shadow-sm mb-3">
-                        <div class="card-body">
-                            <h6 class="lp-eyebrow mb-2">The tabs at a glance</h6>
-                            <div class="lp-tab-row">
-                                <div class="lp-tab-ic"><i class="fas fa-tachometer-alt"></i></div>
-                                <div><strong>Dashboard</strong> — your at-a-glance counts: drafts, pending review, approved, items needing revision, this week's plans, and overall syllabus coverage.</div>
-                            </div>
-                            <div class="lp-tab-row">
-                                <div class="lp-tab-ic"><i class="fas fa-clipboard-list"></i></div>
-                                <div><strong>Lesson Plans</strong> — create, edit, submit and clone your plans. (Admins see every teacher's plans here.)</div>
-                            </div>
-                            <div class="lp-tab-row">
-                                <div class="lp-tab-ic"><i class="fas fa-user-check"></i></div>
-                                <div><strong>Review (HOD)</strong> — if you are a department head, plans routed to you wait here to be approved (forwarded to the principal) or returned to the teacher with comments.</div>
-                            </div>
-                            <div class="lp-tab-row">
-                                <div class="lp-tab-ic"><i class="fas fa-stamp"></i></div>
-                                <div><strong>Approvals</strong> — the principal/admin queue of plans awaiting final approval. Approve one at a time (with inline comments) or tick several and <em>Approve selected</em> in bulk.</div>
-                            </div>
-                            <div class="lp-tab-row">
-                                <div class="lp-tab-ic"><i class="fas fa-clipboard-check"></i></div>
-                                <div><strong>Coverage</strong> — after a week ends, mark each planned topic <em>Covered / Partial / Not covered</em>. Covered &amp; partial topics are auto-logged to Classwork &amp; Logbook.</div>
-                            </div>
-                            <div class="lp-tab-row">
-                                <div class="lp-tab-ic"><i class="fas fa-chart-line"></i></div>
-                                <div><strong>Reports</strong> — syllabus-completion % by class, subject and teacher, per-plan detail, chronic non-coverage flags, and a one-click PDF for inspections.</div>
-                            </div>
-                            <div class="lp-tab-row">
-                                <div class="lp-tab-ic"><i class="fas fa-cog"></i></div>
-                                <div><strong>Settings</strong> (admin) — turn the HOD step on/off, map departments to their heads, and set the weekly-reminder day/time and submission deadline.</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- The weekly flow -->
-                    <div class="card shadow-sm mb-3">
-                        <div class="card-body">
-                            <h6 class="lp-eyebrow mb-3">The weekly flow</h6>
-                            <div class="lp-step">
-                                <div class="lp-num">1</div>
-                                <div><strong>Plan (teacher).</strong> Create a plan per subject/section/week. Pick chapters &amp; topics from the syllabus, set learning objectives, choose teaching methods and aids, add homework. <em>Planned periods auto-suggest from your timetable.</em> Save as a draft and edit anytime.</div>
-                            </div>
-                            <div class="lp-step">
-                                <div class="lp-num">2</div>
-                                <div><strong>Submit.</strong> One click sends it for review. If your school uses HODs, it goes to your department head first, then the principal; otherwise straight to the principal. Once submitted you can't edit it unless it's returned.</div>
-                            </div>
-                            <div class="lp-step">
-                                <div class="lp-num">3</div>
-                                <div><strong>Review (HOD, optional).</strong> The department head approves (forwarding to the principal) or returns it with comments on specific sections.</div>
-                            </div>
-                            <div class="lp-step">
-                                <div class="lp-num">4</div>
-                                <div><strong>Approve (principal).</strong> The principal approves — individually with inline comments, or in bulk — or returns it for revision.</div>
-                            </div>
-                            <div class="lp-step">
-                                <div class="lp-num">5</div>
-                                <div><strong>Revise &amp; resubmit.</strong> If returned, the reviewer's comments show highlighted on the plan. Fix the flagged parts and resubmit — every revision is counted in the audit trail.</div>
-                            </div>
-                            <div class="lp-step">
-                                <div class="lp-num">6</div>
-                                <div><strong>Cover.</strong> After the week ends, open <strong>Coverage</strong> and mark each topic Covered / Partial / Not covered (with a reason). This updates your logbook and the syllabus-completion report automatically.</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Who does what -->
-                    <div class="card shadow-sm mb-3">
-                        <div class="card-body">
-                            <h6 class="lp-eyebrow mb-3">Who does what</h6>
-                            <div class="lp-role">
-                                <strong><i class="fas fa-chalkboard-teacher mr-1 text-primary"></i> Teachers</strong>
-                                <div class="text-muted small">Create &amp; submit plans for their own classes only, revise returned plans, and mark coverage after the week. They see their own plans and reports.</div>
-                            </div>
-                            <div class="lp-role">
-                                <strong><i class="fas fa-user-check mr-1 text-primary"></i> Heads of Department (HOD)</strong>
-                                <div class="text-muted small">A teacher mapped as a department head in Settings. They review plans from their department in the <em>Review</em> tab — approve to forward, or return with comments. Only plans routed to them appear.</div>
-                            </div>
-                            <div class="lp-role">
-                                <strong><i class="fas fa-user-tie mr-1 text-primary"></i> Principal / Admin</strong>
-                                <div class="text-muted small">Final approval (single or bulk), see every plan and the school-wide reports, and configure the module in Settings.</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Coverage & completion report -->
-                    <div class="card shadow-sm mb-3">
-                        <div class="card-body">
-                            <h5><i class="fas fa-sync-alt text-primary mr-2"></i>Coverage &amp; the syllabus-completion report</h5>
-                            <p class="text-muted">
-                                Marking a topic <strong>Covered</strong> or <strong>Partial</strong> automatically creates a matching entry in
-                                <strong>Classwork &amp; Logbook</strong> — so you never write the same thing twice, and the "what was taught"
-                                record stays truthful. Changing it back to <em>Not covered</em> removes that logbook entry.
-                            </p>
-                            <p class="text-muted mb-0">
-                                The <strong>Reports</strong> tab rolls this up into a completion percentage (Covered = full, Partial = half) by
-                                class, subject and teacher. Anyone consistently below the threshold is flagged as <strong>chronic
-                                non-coverage</strong>, and the whole report exports to <strong>PDF</strong> for CBSE inspection.
-                            </p>
-                        </div>
-                    </div>
-
-                    <!-- Weekly reminders -->
-                    <div class="card shadow-sm mb-3">
-                        <div class="card-body">
-                            <h5><i class="fas fa-bell text-primary mr-2"></i>Weekly reminders</h5>
-                            <p class="text-muted mb-0">
-                                Teachers who haven't submitted for the coming week get an automatic reminder on the day/time set in
-                                <strong>Settings</strong> (default Friday 3 PM). It lists how many plans are still pending and the submission
-                                deadline. Delivery channels (in-app, email, SMS, WhatsApp) are chosen per school in
-                                <em>Settings &rarr; Notifications</em>.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="alert alert-info mb-4">
-                        <i class="fas fa-lightbulb mr-1"></i>
-                        <strong>Tip:</strong> Use <strong>Clone to next week</strong> on any plan to carry its structure forward — then just swap the topics. Great for recurring weekly subjects.
-                    </div>
-                </div>
-
-                <!-- Right Column (col-lg-4) -->
-                <div class="col-lg-4">
-                    <!-- Status meanings -->
-                    <div class="card shadow-sm mb-3">
-                        <div class="card-body">
-                            <h6 class="lp-eyebrow mb-2">Status meanings</h6>
-                            <p class="mb-2"><span class="badge badge-secondary">Draft</span> — yours to edit, not yet submitted.</p>
-                            <p class="mb-2"><span class="badge badge-info">Pending HOD</span> — waiting on the department head.</p>
-                            <p class="mb-2"><span class="badge badge-primary">Pending Principal</span> — waiting on the principal.</p>
-                            <p class="mb-2"><span class="badge badge-success">Approved</span> — locked and approved.</p>
-                            <p class="mb-0"><span class="badge badge-danger">Needs revision</span> — returned to you with comments.</p>
-                        </div>
-                    </div>
-
-                    <!-- Coverage labels -->
-                    <div class="card shadow-sm mb-3">
-                        <div class="card-body">
-                            <h6 class="lp-eyebrow mb-2">Coverage labels</h6>
-                            <p class="mb-2"><span class="badge badge-success">Covered</span> — taught as planned (logged to Classwork).</p>
-                            <p class="mb-2"><span class="badge badge-warning">Partial</span> — partly taught; add a reason.</p>
-                            <p class="mb-2"><span class="badge badge-danger">Not covered</span> — missed; add a reason. Counts against completion.</p>
-                            <p class="mb-0"><span class="badge badge-secondary">Pending</span> — not yet reconciled after the week.</p>
-                        </div>
-                    </div>
-
-                    <!-- Good to know -->
-                    <div class="card shadow-sm">
-                        <div class="card-body">
-                            <h6 class="lp-eyebrow mb-2">Good to know</h6>
-                            <ul class="pl-3 text-muted small mb-0">
-                                <li class="mb-2">Teachers only ever see and plan for <strong>their own allotted classes</strong>.</li>
-                                <li class="mb-2">The <strong>HOD step is optional</strong> — schools without HODs go teacher &rarr; principal.</li>
-                                <li class="mb-2">Topics pulled from the <strong>syllabus</strong> drive the completion %; you can still add ad-hoc topics.</li>
-                                <li class="mb-0">Every submit, approval and return is kept in the plan's <strong>audit history</strong>.</li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<style>
-    .lp-guide h5 { font-weight:700; color:#0f172a; }
-    .lp-guide h6.lp-eyebrow { font-size:0.72rem; letter-spacing:.5px; text-transform:uppercase; color:#64748b; font-weight:700; }
-    .lp-guide .lp-step { display:flex; gap:12px; margin-bottom:12px; }
-    .lp-guide .lp-num { flex:0 0 26px; height:26px; border-radius:50%; background:#0284c7; color:#fff; font-weight:700; font-size:0.8rem; display:flex; align-items:center; justify-content:center; }
-    .lp-guide .lp-tab-row { display:flex; gap:10px; padding:8px 0; border-bottom:1px solid #f1f5f9; }
-    .lp-guide .lp-tab-row:last-child { border-bottom:none; }
-    .lp-guide .lp-tab-ic { flex:0 0 30px; color:#0284c7; text-align:center; padding-top:2px; }
-    .lp-guide .lp-role { border-left:3px solid #0284c7; padding:4px 0 4px 12px; margin-bottom:14px; }
-</style>
 @endsection
-

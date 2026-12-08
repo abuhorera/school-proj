@@ -124,7 +124,6 @@
                     <i class="fa-solid fa-layer-group text-xs text-indigo-400"></i>
                     <span class="font-semibold text-xs">Management Hub</span>
                 </a>
-                @endif
 
                 <!-- Quick Add Action Button -->
                 <div class="relative group">
@@ -167,26 +166,69 @@
                         @endmoduleAction
                     </div>
                 </div>
+                @endif
 
                 <!-- User Profile Dropdown -->
+                @php
+                    $navUser = auth()->user();
+                    $navName = $navUser?->name ?? 'User';
+                    $navInitials = collect(explode(' ', trim($navName)))->filter()->map(fn($w) => strtoupper(substr($w, 0, 1)))->take(2)->implode('') ?: 'U';
+                    $portalCtx = $navUser?->isPortalUser() ? app(\App\Services\Portal\StudentPortalContext::class) : null;
+                    $portalMods = $portalCtx ? $portalCtx->portalModules() : [];
+                    $portalActiveStudent = $portalCtx ? $portalCtx->resolveSelectedStudent(request(), $navUser) : null;
+                    $portalNotifications = $portalCtx ? $portalCtx->notificationsFor($portalActiveStudent, (int) ($navUser?->school_id ?? 1)) : collect();
+                @endphp
+                @if($navUser?->isPortalUser())
+                <div class="relative group">
+                    <button type="button" class="relative p-2 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 text-slate-200 transition" aria-label="Portal notifications">
+                        <i class="fa-solid fa-bell text-xs"></i>
+                        @if($portalNotifications->isNotEmpty())
+                            <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">{{ $portalNotifications->count() }}</span>
+                        @endif
+                    </button>
+                    <div class="absolute right-0 mt-1 w-72 bg-slate-900 border border-slate-700 rounded-xl shadow-xl py-2 hidden group-hover:block z-50">
+                        <div class="px-3 py-1.5 border-b border-slate-800 flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-white">Portal Alerts</span>
+                            <span class="text-[10px] text-slate-400">{{ $portalNotifications->count() }}</span>
+                        </div>
+                        <div class="max-h-64 overflow-y-auto divide-y divide-slate-800">
+                            @forelse($portalNotifications as $notif)
+                                <a href="{{ $notif['url'] }}" class="flex items-start space-x-2.5 px-3 py-2 hover:bg-slate-800 transition">
+                                    <i class="fa-solid {{ $notif['icon'] }} text-xs mt-0.5"></i>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="text-[11px] font-bold text-slate-100 truncate">{{ $notif['title'] }}</div>
+                                        <div class="text-[10px] text-slate-400 truncate">{{ $notif['body'] }}</div>
+                                    </div>
+                                </a>
+                            @empty
+                                <div class="px-3 py-4 text-center text-[11px] text-slate-500">All caught up!</div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+                @endif
                 <div class="relative group">
                     <button class="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-700 text-slate-200 transition">
-                        <div class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-[10px]">
-                            SA
+                        <div class="w-6 h-6 rounded-full {{ $navUser?->isPortalUser() ? 'bg-purple-600' : 'bg-blue-600' }} text-white flex items-center justify-center font-bold text-[10px]">
+                            {{ $navInitials }}
                         </div>
                         <div class="text-left hidden sm:block">
-                            <div class="font-medium text-xs leading-none">school admin</div>
-                            <div class="text-[9px] text-slate-400">School Admin</div>
+                            <div class="font-medium text-xs leading-none">{{ $navName }}</div>
+                            <div class="text-[9px] text-slate-400">{{ $navUser?->role_label ?? 'User' }}</div>
                         </div>
                         <i class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
                     </button>
                     <div class="absolute right-0 mt-1 w-48 bg-slate-900 border border-slate-700 rounded-lg shadow-xl py-1 hidden group-hover:block z-50">
                         <div class="px-3 py-2 border-b border-slate-800">
-                            <div class="font-medium text-xs text-white">{{ auth()->user()->name ?? 'school admin' }}</div>
-                            <div class="text-[10px] text-slate-400">{{ auth()->user()->email ?? '' }}</div>
-                            <div class="text-[10px] text-emerald-400 font-semibold mt-0.5">{{ auth()->user()?->role_label }}</div>
+                            <div class="font-medium text-xs text-white">{{ $navName }}</div>
+                            <div class="text-[10px] text-slate-400">{{ $navUser?->email ?? '' }}</div>
+                            <div class="text-[10px] text-emerald-400 font-semibold mt-0.5">{{ $navUser?->role_label }}</div>
                         </div>
                         <a href="{{ route('dashboard') }}" class="block px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800">Dashboard</a>
+                        @if($navUser?->isPortalUser())
+                        <a href="{{ route('portal.profile') }}" class="block px-3 py-1.5 text-xs text-purple-300 hover:bg-slate-800">My Profile &amp; ID Card</a>
+                        <a href="{{ route('portal.password.edit') }}" class="block px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800">Change Password</a>
+                        @else
                         <a href="{{ route('management.index') }}" class="block px-3 py-1.5 text-xs text-indigo-300 hover:bg-slate-800">Management Suite</a>
                         @can('teachers.permissions')
                         <a href="{{ route('teacher-access.index') }}" class="block px-3 py-1.5 text-xs text-amber-300 hover:bg-slate-800">Teacher Role &amp; Access</a>
@@ -194,8 +236,14 @@
                         @can('audit.view')
                         <a href="{{ route('audit.index') }}" class="block px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800">Audit Log</a>
                         @endcan
+                        @can('settings.manage')
+                        <a href="{{ route('settings.index') }}" class="block px-3 py-1.5 text-xs text-cyan-300 hover:bg-slate-800">
+                            <i class="fa-solid fa-gear mr-1.5"></i>Settings
+                        </a>
+                        @endcan
                         @if (config('app.demo_login'))
                         <a href="{{ route('demo.login', 'superadmin') }}" class="block px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800">Switch to Superadmin</a>
+                        @endif
                         @endif
                         <div class="border-t border-slate-800 my-1"></div>
                         <form method="POST" action="{{ route('logout') }}">
@@ -213,6 +261,7 @@
         <!-- Sidebar Navigation (Dark Navy) with TRUE ACCORDION TREEVIEWS (ALL 21 MANAGEMENT MODULES) -->
         <aside id="main-sidebar" class="no-print w-64 bg-slate-900 text-slate-300 border-r border-slate-800 flex flex-col shrink-0 overflow-y-auto custom-scroll">
             
+            @if(!auth()->user()?->isPortalUser())
             <!-- Live Sidebar Search Bar -->
             <div class="p-2.5 border-b border-slate-800/80 sticky top-0 bg-slate-900 z-10">
                 <div class="relative">
@@ -220,8 +269,11 @@
                     <input type="text" oninput="filterSidebarMenu(this.value)" placeholder="Search 21 Modules..." class="w-full bg-slate-800/90 text-slate-200 text-xs rounded-lg pl-8 pr-3 py-1.5 border border-slate-700/60 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 placeholder-slate-500">
                 </div>
             </div>
+            @endif
 
-            <div class="p-2.5 text-[10px] font-bold tracking-wider uppercase text-slate-500">Core Navigation</div>
+            <div class="p-2.5 text-[10px] font-bold tracking-wider uppercase text-slate-500">
+                {{ auth()->user()?->isPortalUser() ? 'Student & Parent Portal' : 'Core Navigation' }}
+            </div>
             <nav id="sidebar-nav" class="space-y-0.5 px-2 text-xs pb-10">
                 <!-- Dashboard Link -->
                 <a href="{{ route('dashboard') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('dashboard') ? 'bg-blue-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
@@ -230,9 +282,96 @@
                 </a>
 
                 @if(auth()->user()?->isPortalUser())
+                    @if($portalMods['timetable'] ?? true)
+                    <a href="{{ route('portal.timetable') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.timetable') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-calendar-week w-4 text-center"></i>
+                        <span>Timetable</span>
+                    </a>
+                    @endif
+                    @if($portalMods['attendance'] ?? true)
+                    <a href="{{ route('portal.attendance') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.attendance') || request()->routeIs('portal.leave.*') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-calendar-check w-4 text-center"></i>
+                        <span>Attendance &amp; Leave</span>
+                    </a>
+                    @endif
+                    @if($portalMods['academics'] ?? true)
+                    <a href="{{ route('portal.academics') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.academics') || request()->routeIs('portal.homework.*') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-book-open-reader w-4 text-center"></i>
+                        <span>Homework &amp; Study</span>
+                    </a>
+                    @endif
+                    @if($portalMods['progress_reports'] ?? true)
+                    <a href="{{ route('portal.exam-schedule') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.exam-schedule') || request()->routeIs('portal.admit-card') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-id-badge w-4 text-center"></i>
+                        <span>Date Sheet &amp; Admit Card</span>
+                    </a>
                     <a href="{{ route('portal.progress-reports.index') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.progress-reports.*') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
                         <i class="fa-solid fa-file-invoice w-4 text-center"></i>
                         <span>Progress Reports</span>
+                    </a>
+                    @endif
+                    @if($portalMods['online_exams'] ?? true)
+                    <a href="{{ route('portal.online-exams') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.online-exams*') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-laptop-code w-4 text-center"></i>
+                        <span>Online Exams</span>
+                    </a>
+                    @endif
+                    @if($portalMods['courses'] ?? true)
+                    <a href="{{ route('portal.courses') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.courses*') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-graduation-cap w-4 text-center"></i>
+                        <span>Online Courses (LMS)</span>
+                    </a>
+                    @endif
+                    @if($portalMods['fees'] ?? true)
+                    <a href="{{ route('portal.fees') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.fees*') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-wallet w-4 text-center"></i>
+                        <span>Fees &amp; Receipts</span>
+                    </a>
+                    @endif
+                    @if($portalMods['notices'] ?? true)
+                    <a href="{{ route('portal.notices') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.notices') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-bullhorn w-4 text-center"></i>
+                        <span>Notices &amp; Events</span>
+                    </a>
+                    @endif
+                    @if($portalMods['campus'] ?? true)
+                    <a href="{{ route('portal.campus') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.campus') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-id-card w-4 text-center"></i>
+                        <span>ID Card, Canteen &amp; Campus</span>
+                    </a>
+                    @endif
+                    @if($portalMods['engagement'] ?? true)
+                    <a href="{{ route('portal.engagement') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.engagement*') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-comments w-4 text-center"></i>
+                        <span>PTM, Surveys &amp; Helpdesk</span>
+                    </a>
+                    @endif
+                    @if($navUser?->isParent())
+                    <div class="pt-2 pb-1 px-3 text-[10px] font-extrabold uppercase tracking-wider text-amber-400/90">Parent Controls</div>
+                    @if($portalMods['campus'] ?? true)
+                    <a href="{{ route('portal.parent.transport') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.parent.transport') ? 'bg-amber-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-bus w-4 text-center"></i>
+                        <span>Transport &amp; Bus Logs</span>
+                    </a>
+                    <a href="{{ route('portal.parent.gate-passes') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.parent.gate-passes*') ? 'bg-amber-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-door-open w-4 text-center"></i>
+                        <span>Gate Pass &amp; Pickup</span>
+                    </a>
+                    @endif
+                    @if($portalMods['academics'] ?? true)
+                    <a href="{{ route('portal.parent.daily-reports') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.parent.daily-reports') ? 'bg-amber-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-clipboard-list w-4 text-center"></i>
+                        <span>Daily Class Reports</span>
+                    </a>
+                    @endif
+                    <a href="{{ route('portal.parent.consents') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.parent.consents*') ? 'bg-amber-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-shield-halved w-4 text-center"></i>
+                        <span>Parental Consents</span>
+                    </a>
+                    @endif
+                    <a href="{{ route('portal.profile') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('portal.profile*') || request()->routeIs('portal.password.*') ? 'bg-purple-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                        <i class="fa-solid fa-user-gear w-4 text-center"></i>
+                        <span>Profile &amp; Security</span>
                     </a>
                 @else
                 <!-- ======================================================== -->
@@ -244,6 +383,18 @@
                 <a href="{{ route('teacher-access.index') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ $isAccessActive ? 'bg-amber-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
                     <i class="fa-solid fa-user-shield w-4 text-center {{ $isAccessActive ? '' : 'text-amber-400' }}"></i>
                     <span>Teacher Role &amp; Access</span>
+                </a>
+                @endcan
+                @can('settings.manage')
+                @php $isSettingsActive = request()->routeIs('settings.index') || request()->routeIs('settings.ai.*') || request()->routeIs('settings.portal-modules.*'); @endphp
+                <a href="{{ route('settings.index') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ $isSettingsActive ? 'bg-cyan-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                    <i class="fa-solid fa-sliders w-4 text-center {{ $isSettingsActive ? '' : 'text-cyan-400' }}"></i>
+                    <span>System &amp; AI Settings</span>
+                </a>
+                @php $isUpdatesActive = request()->routeIs('settings.updates*'); @endphp
+                <a href="{{ route('settings.updates') }}" class="flex items-center space-x-3 px-3 py-2 rounded-xl font-medium transition {{ $isUpdatesActive ? 'bg-emerald-600 text-white shadow-sm' : 'hover:bg-slate-800 hover:text-white text-slate-300' }}">
+                    <i class="fa-solid fa-cloud-arrow-up w-4 text-center {{ $isUpdatesActive ? '' : 'text-emerald-400' }}"></i>
+                    <span>System Updates</span>
                 </a>
                 @endcan
 
@@ -279,6 +430,14 @@
                         <li><a href="{{ route('fees.due-slips') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('fees.due-slips') ? 'active-sublink' : '' }}">Generate Due Slip</a></li>
                         <li><a href="{{ route('fees.due-slips-history') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('fees.due-slips-history') ? 'active-sublink' : '' }}">Due Slip History</a></li>
                         <li><a href="{{ route('fees.audit') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('fees.audit') ? 'active-sublink' : '' }}">Fee Data Audit</a></li>
+                        <li><a href="{{ route('fees.data-review') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('fees.data-review') ? 'active-sublink' : '' }}">Fee Data Review</a></li>
+                        @can('fees.reports')
+                        <li><a href="{{ route('fees.reports') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-teal-400 hover:text-teal-300 hover:bg-slate-800 {{ request()->routeIs('fees.reports') ? 'active-sublink' : '' }}">Fee Reports</a></li>
+                        @endcan
+                        <li><a href="{{ route('fees.shifts') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('fees.shifts*') ? 'active-sublink' : '' }}">Cashier Shifts</a></li>
+                        <li><a href="{{ route('fees.deposits') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('fees.deposits') ? 'active-sublink' : '' }}">Bank Deposits</a></li>
+                        <li><a href="{{ route('fees.refunds') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('fees.refunds') ? 'active-sublink' : '' }}">Fee Refunds</a></li>
+                        <li><a href="{{ route('fees.write-offs') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('fees.write-offs') ? 'active-sublink' : '' }}">Fee Write-offs</a></li>
                         <li><a href="{{ route('fees.imports') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-indigo-400 hover:text-indigo-300 hover:bg-slate-800 {{ request()->routeIs('fees.imports') ? 'active-sublink' : '' }}">Import Center <span class="bg-indigo-900 text-indigo-200 text-[9px] px-1 rounded font-bold">NEW</span></a></li>
                         <li><a href="{{ route('fees.fine-rules') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-amber-400 hover:text-amber-300 hover:bg-slate-800 {{ request()->routeIs('fees.fine-rules') ? 'active-sublink' : '' }}">Late Fine Rules <span class="bg-amber-900 text-amber-200 text-[9px] px-1 rounded font-bold">NEW</span></a></li>
                     </ul>
@@ -336,6 +495,7 @@
                         <li><a href="{{ route('students.categories') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-cyan-400 hover:text-cyan-300 hover:bg-slate-800 {{ request()->routeIs('students.categories') ? 'active-sublink' : '' }}">Student Categories</a></li>
                         <li><a href="{{ route('students.exits') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('students.exits') ? 'active-sublink' : '' }}">TC & Exit</a></li>
                         <li><a href="{{ route('students.health') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-teal-400 hover:text-teal-300 hover:bg-slate-800 {{ request()->routeIs('students.health') ? 'active-sublink' : '' }}">Health Records</a></li>
+                        <li><a href="{{ route('students.portal-requests') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-purple-300 hover:text-purple-200 hover:bg-slate-800 {{ request()->routeIs('students.portal-requests') ? 'active-sublink' : '' }}">Portal Leave &amp; Requests</a></li>
                         <li><a href="{{ route('students.recycle-bin') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-red-400 hover:text-red-300 hover:bg-slate-800 {{ request()->routeIs('students.recycle-bin') ? 'active-sublink' : '' }}">Deleted Students <span class="bg-red-900/60 text-red-300 text-[9px] px-1 rounded font-bold">NEW</span></a></li>
                     </ul>
                 </div>
@@ -534,6 +694,8 @@
                     </a>
                     <ul id="menu-hr" class="mt-1 space-y-0.5 pl-6 border-l border-slate-800 ml-5 {{ $isHRActive ? '' : 'hidden' }}">
                         <li><a href="{{ route('staff.index') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('staff.index') ? 'active-sublink' : '' }}">Staff Directory</a></li>
+                        <li><a href="{{ route('staff.teachers') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('staff.teachers') ? 'active-sublink' : '' }}">Teachers Roster</a></li>
+                        <li><a href="{{ route('staff.teachers.create') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-indigo-400 font-bold hover:text-indigo-300 hover:bg-slate-800 {{ request()->routeIs('staff.teachers.create') ? 'active-sublink' : '' }}">⚡ Add Teacher</a></li>
                         <li><a href="{{ route('staff.create') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-pink-400 font-bold hover:text-pink-300 hover:bg-slate-800 {{ request()->routeIs('staff.create') ? 'active-sublink' : '' }}">⚡ Add Staff</a></li>
                         <li><a href="{{ route('staff.attendance') }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ request()->routeIs('staff.attendance*') ? 'active-sublink' : '' }}">Staff Attendance</a></li>
                         @can('payroll.view')
@@ -862,6 +1024,8 @@
                     <ul id="menu-certificates" class="mt-1 space-y-0.5 pl-6 border-l border-slate-800 ml-5 {{ $isCertActive ? '' : 'hidden' }}">
                         <li><a href="{{ route('modules.certificates', ['tab' => 'templates']) }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ $isCertActive && request('tab', 'templates') == 'templates' ? 'active-sublink' : '' }}">Certificate Templates</a></li>
                         <li><a href="{{ route('modules.certificates', ['tab' => 'generate']) }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ $isCertActive && request('tab') == 'generate' ? 'active-sublink' : '' }}">Certificates &amp; Documents</a></li>
+                        <li><a href="{{ route('modules.certificates', ['tab' => 'issued']) }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ $isCertActive && request('tab') == 'issued' ? 'active-sublink' : '' }}">Issued Register</a></li>
+                        <li><a href="{{ route('modules.certificates', ['tab' => 'requests']) }}" class="treeview-sublink block py-1.5 px-2 text-[11px] rounded text-slate-400 hover:text-white hover:bg-slate-800 {{ $isCertActive && request('tab') == 'requests' ? 'active-sublink' : '' }}">Portal Requests</a></li>
                     </ul>
                 </div>
                 @endmodule
@@ -1529,6 +1693,9 @@
 
     <!-- Master Application JS Bundle -->
     <script src="{{ asset('js/app.js') }}"></script>
+    @if(auth()->check() && !auth()->user()->isPortalUser() && !request()->routeIs('school.help-center.chatbot') && (\App\Support\ModuleAccess::isUnrestricted(auth()->user()) || \App\Support\ModuleAccess::allows(auth()->user(), 'help_center', 'create')))
+        @include('components.floating_ai_chat')
+    @endif
     @stack('scripts')
 </body>
 </html>

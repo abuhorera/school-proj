@@ -224,7 +224,14 @@ class FeeImportService
             }
 
             if ($student && !$errs) {
-                $remaining[$student->id] ??= round(StudentFeeAllocation::where('student_id', $student->id)->whereIn('status', StudentFeeAllocation::OUTSTANDING)->get()->sum(fn ($a) => $a->balance), 2);
+                if (!isset($remaining[$student->id])) {
+                    $openAllocs = StudentFeeAllocation::with('feeMaster.feeType')
+                        ->where('student_id', $student->id)
+                        ->whereIn('status', StudentFeeAllocation::OUTSTANDING)
+                        ->get()
+                        ->filter(fn ($a) => !\App\Models\AcademicSession::feesLocked($a->feeMaster?->session_id));
+                    $remaining[$student->id] = round($openAllocs->sum(fn ($a) => $a->balance), 2);
+                }
                 if ($amount - $remaining[$student->id] > 0.009) {
                     $errs[] = sprintf('₹%s is more than the ₹%s this student owes at this point in the file. Import the old dues first.', number_format($amount, 2), number_format(max(0, $remaining[$student->id]), 2));
                 } else {
@@ -352,18 +359,33 @@ class FeeImportService
             }
 
             $results = DB::table('fee_import_results')->where('import_id', $import->id)->orderByDesc('id')->get();
+            if ($import->session_id && \App\Models\AcademicSession::feesLocked($import->session_id)) {
+                throw ValidationException::withMessages(['import' => 'Fees for this import\'s session are closed (year-end done), so it cannot be undone.']);
+            }
             $blockers = [];
 
             foreach ($results as $res) {
                 if ($res->result_type === 'allocation') {
-                    $a = StudentFeeAllocation::find($res->result_id);
-                    if ($a && ((float) $a->paid_amount > 0 || (float) $a->discount_amount > 0 || $a->status !== StudentFeeAllocation::STATUS_UNPAID
+                    $a = StudentFeeAllocation::with('feeMaster')->find($res->result_id);
+                    if ($a && \App\Models\AcademicSession::feesLocked($a->feeMaster?->session_id)) {
+                        $blockers[] = "Row {$res->row_no}: fees for that session are closed (year-end done).";
+                    } elseif ($a && ((float) $a->paid_amount > 0 || (float) $a->discount_amount > 0 || $a->status !== StudentFeeAllocation::STATUS_UNPAID
                         || abs((float) $a->final_amount - (float) $res->amount) > 0.009 || (float) $a->fine_paid > 0 || (float) $a->fine_waived > 0)) {
                         $blockers[] = "Row {$res->row_no}: the imported old dues have been paid on, changed or written off since.";
                     }
                 } elseif ($res->result_type === 'credit_entry') {
                     if ($this->credit->balance((int) $res->student_id) + 0.009 < (float) $res->amount) {
                         $blockers[] = "Row {$res->row_no}: the imported credit has been used or refunded since.";
+                    }
+                } elseif ($res->result_type === 'payment') {
+                    $p = FeePayment::with(['items.allocation.feeMaster', 'allocation.feeMaster'])->find($res->result_id);
+                    if ($p) {
+                        foreach ($p->items as $item) {
+                            if (\App\Models\AcademicSession::feesLocked($item->allocation?->feeMaster?->session_id)) {
+                                $blockers[] = "Row {$res->row_no}: receipt {$p->invoice_no} belongs to a closed session.";
+                                break;
+                            }
+                        }
                     }
                 }
             }
@@ -427,7 +449,9 @@ class FeeImportService
         $numbers = array_values(array_unique(array_filter(array_map('trim', $numbers))));
         $found = [];
         foreach (array_chunk($numbers, 400) as $chunk) {
-            foreach (Student::whereIn('admission_no', $chunk)->get() as $s) {
+            $lower = array_values(array_unique(array_map('strtolower', $chunk)));
+            $placeholders = implode(',', array_fill(0, count($lower), '?'));
+            foreach (Student::whereRaw("LOWER(admission_no) IN ({$placeholders})", $lower)->get() as $s) {
                 $found[strtolower($s->admission_no)] = $s;
             }
         }

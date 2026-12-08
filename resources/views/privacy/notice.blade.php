@@ -5,23 +5,13 @@
 @section('content')
 <div class="space-y-6 max-w-6xl mx-auto">
     <!-- Header -->
-    <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-8 text-white shadow-xl relative overflow-hidden">
-        <div class="relative z-10 space-y-3">
-            <div class="inline-flex items-center space-x-2 bg-indigo-500/20 border border-indigo-400/30 rounded-full px-3 py-1 text-xs text-indigo-200 font-semibold tracking-wide uppercase">
-                <i class="fa-solid fa-shield-halved text-xs"></i>
-                <span>Data Protection & Privacy Policy</span>
-            </div>
-            <h1 class="text-3xl font-black tracking-tight text-white">
-                Digital Personal Data Protection & Privacy Notice
-            </h1>
-            <p class="text-indigo-200/90 text-sm max-w-3xl leading-relaxed">
-                Compliant with India's <strong>Digital Personal Data Protection Act (DPDP Act) 2023</strong> and the <strong>General Data Protection Regulation (GDPR)</strong>. This notice explains how {{ $school->name ?? 'the School' }} collects, processes, protects, and retains student, guardian, and staff personal data.
-            </p>
-        </div>
-        <div class="absolute -right-8 -bottom-10 text-white/5 text-9xl font-black pointer-events-none select-none">
-            <i class="fa-solid fa-scale-balanced"></i>
-        </div>
-    </div>
+    <x-glass-banner
+        theme="indigo"
+        eyebrow="Data Protection & Privacy Policy"
+        title="Digital Personal Data Protection & Privacy Notice"
+        :subtitle="'Compliant with India\'s Digital Personal Data Protection Act (DPDP Act) 2023 and GDPR for ' . ($school->name ?? 'the School') . '.'"
+        icon="fa-solid fa-shield-halved"
+    />
 
     <!-- Overview Grid -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">

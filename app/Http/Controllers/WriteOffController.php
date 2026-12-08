@@ -27,6 +27,7 @@ class WriteOffController extends Controller
         }
 
         $writeoffs = FeeWriteOff::with(['student', 'requester', 'decider'])->orderByDesc('id')->take(100)->get();
+        $pending = FeeWriteOff::with(['student', 'requester', 'decider'])->where('status', FeeWriteOff::PENDING)->orderByDesc('id')->get();
 
         // Students who left but still owe: the usual reason to write off.
         $leavers = Student::where('status', '!=', 'active')
@@ -37,7 +38,7 @@ class WriteOffController extends Controller
 
         return view('fees.write_offs', [
             'school' => School::first(), 'student' => $student, 'items' => $items, 'fines' => $fines, 'writeoffs' => $writeoffs,
-            'pending' => $writeoffs->where('status', FeeWriteOff::PENDING), 'leavers' => $leavers,
+            'pending' => $pending, 'leavers' => $leavers,
             'searched' => $request->filled('admission_no'),
         ]);
     }
@@ -51,6 +52,12 @@ class WriteOffController extends Controller
             'reason_code' => 'required|string|max:30',
             'note' => 'nullable|string|max:1000',
         ], ['reason_code.required' => 'Choose a reason for the write-off.']);
+
+        if ($request->boolean('has_allocation_selection') && empty($data['allocation_ids'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'allocation_ids' => 'Tick at least one unpaid fee to write off.',
+            ]);
+        }
 
         $result = $service->request(Student::findOrFail($data['student_id']), $data['allocation_ids'] ?? null, $data['reason_code'], $data['note'] ?? null, $request->user());
         $w = $result['writeoff'];

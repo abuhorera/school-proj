@@ -6,25 +6,24 @@
 <div class="space-y-6">
 
     <!-- Top Header Banner -->
-    <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-2xl shadow-md border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-            <div class="flex items-center space-x-2.5">
-                <div class="w-10 h-10 rounded-xl bg-indigo-600/30 border border-indigo-400/40 flex items-center justify-center text-indigo-400 text-lg">
-                    <i class="fa-solid fa-layer-group"></i>
-                </div>
-                <div>
-                    <h1 class="text-xl font-black text-white tracking-tight">Management Control Center</h1>
-                    <p class="text-xs text-indigo-200/80">Complete operational governance suite covering all 21 institutional modules</p>
-                </div>
-            </div>
-        </div>
-        <div class="flex items-center space-x-2">
-            <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center space-x-1.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span>All 21 Modules Active</span>
-            </span>
-        </div>
-    </div>
+    <x-glass-banner
+        theme="indigo"
+        eyebrow="All 21 Modules Active"
+        title="Management Control Center"
+        subtitle="Complete operational governance suite covering all 21 institutional modules"
+        icon="fa-solid fa-layer-group"
+        badge="21"
+    >
+        <x-slot:actions>
+            @can('settings.manage')
+            <a href="{{ route('settings.index') }}" class="inline-flex items-center space-x-2 px-5 py-2.5 rounded-full text-xs font-bold hover:brightness-110 transition whitespace-nowrap" style="background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%); color: #ffffff; box-shadow: 0 8px 20px -4px rgba(79, 70, 229, 0.45);">
+                <i class="fa-solid fa-sliders text-xs"></i>
+                <span>AI &amp; System Settings</span>
+                <i class="fa-solid fa-chevron-right text-[10px] opacity-90"></i>
+            </a>
+            @endcan
+        </x-slot:actions>
+    </x-glass-banner>
 
     <!-- Quick Stat Strip for Management Operations -->
     <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
@@ -89,6 +88,29 @@
                     <span class="text-[11px] font-semibold text-slate-400">{{ count(\App\Support\Modules::keys()) }} modules grantable</span>
                     <a href="{{ route('teacher-access.index') }}" class="text-xs font-bold text-amber-600 hover:text-amber-800 flex items-center space-x-1">
                         <span>Manage Access</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                    </a>
+                </div>
+            </div>
+            @endcan
+
+            @can('settings.manage')
+            <!-- 0b. System & AI Settings -->
+            <div class="bg-white p-5 rounded-2xl border border-cyan-300 shadow-sm hover:border-cyan-500 transition flex flex-col justify-between space-y-4">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center text-lg font-bold">
+                            <i class="fa-solid fa-sliders"></i>
+                        </div>
+                        <span class="bg-cyan-50 text-cyan-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Configuration</span>
+                    </div>
+                    <h3 class="font-bold text-sm text-slate-900">System &amp; AI Settings</h3>
+                    <p class="text-xs text-slate-500 mt-1">Configure Google Gemini API credentials, select the active AI model, test connectivity, and manage daily token limits.</p>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span class="text-[11px] font-semibold text-slate-400">Encrypted credentials</span>
+                    <a href="{{ route('settings.index') }}" class="text-xs font-bold text-cyan-600 hover:text-cyan-800 flex items-center space-x-1">
+                        <span>Open Settings</span>
                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
                     </a>
                 </div>

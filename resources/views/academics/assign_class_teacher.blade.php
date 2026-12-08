@@ -7,23 +7,27 @@
     @include('academics.partials.subnav')
 
     <!-- Header Section -->
-    <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-xl p-5 text-white shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-            <div class="flex items-center space-x-2 text-indigo-300 text-xs font-semibold uppercase tracking-wider mb-1">
-                <i class="fa-solid fa-chalkboard-user"></i>
-                <span>Teacher Allocation</span>
-            </div>
-            <h3 class="text-base font-bold text-white leading-tight">Assign teachers to subjects per section</h3>
-            <p class="text-xs text-indigo-200 mt-1 max-w-2xl">
-                Map designated subject teachers to every section so attendance, grading and period schedules are automatically routed to their faculty portals.
-            </p>
-        </div>
-        <div>
-            <span class="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs font-medium border border-white/10">
+    <x-glass-banner
+        theme="indigo"
+        eyebrow="Teacher Allocation"
+        title="Assign teachers to subjects per section"
+        subtitle="Map designated subject teachers to every section so attendance, grading and period schedules are automatically routed to their faculty portals."
+        icon="fa-solid fa-chalkboard-user"
+        :badge="$classes->count()"
+    >
+        <x-slot:meta>
+            <span class="px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-semibold">
                 {{ $classes->count() }} Classes • {{ $staff->count() }} Faculty Members
             </span>
-        </div>
-    </div>
+        </x-slot:meta>
+        <x-slot:actions>
+            <a href="{{ route('academics.assign-subjects') }}" class="inline-flex items-center space-x-1.5 px-5 py-2.5 rounded-full text-xs font-bold hover:brightness-110 transition whitespace-nowrap" style="background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%); color: #ffffff; box-shadow: 0 8px 20px -4px rgba(79, 70, 229, 0.45);">
+                <i class="fa-solid fa-link text-[11px]"></i>
+                <span>Assign Subjects</span>
+                <i class="fa-solid fa-chevron-right text-[10px] opacity-90"></i>
+            </a>
+        </x-slot:actions>
+    </x-glass-banner>
 
     <!-- Class Cards with Sections Grid -->
     <div class="space-y-6">

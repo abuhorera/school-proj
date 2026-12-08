@@ -30,6 +30,10 @@
             <p class="text-xs text-slate-400 mt-1">Manage institutional faculty, administrative personnel, compensation, and service records</p>
         </div>
         <div class="flex items-center space-x-2">
+            <a href="{{ route('staff.teachers.create') }}" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-2 shadow-xs">
+                <i class="fa-solid fa-chalkboard-user text-xs"></i>
+                <span>Add Teacher</span>
+            </a>
             <a href="{{ route('staff.create') }}" class="px-4 py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-2 shadow-xs">
                 <i class="fa-solid fa-user-plus text-xs"></i>
                 <span>Add New Staff Member</span>

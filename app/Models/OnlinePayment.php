@@ -27,7 +27,7 @@ class OnlinePayment extends Model
 
     public function receipt()
     {
-        return $this->belongsTo(FeePayment::class, 'fee_payment_id');
+        return $this->belongsTo(FeePayment::class, 'fee_payment_id')->withoutGlobalScope('active');
     }
 
     /** Money received but not yet turned into a receipt or settled outside the system. */

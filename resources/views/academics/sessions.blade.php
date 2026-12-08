@@ -7,29 +7,25 @@
     @include('academics.partials.subnav')
 
     <!-- Banner / Current Session Notification -->
-    <div class="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 rounded-xl p-5 text-white shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="flex items-start space-x-3.5">
-            <div class="w-10 h-10 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 flex items-center justify-center text-lg shrink-0">
-                <i class="fa-regular fa-calendar-check"></i>
-            </div>
-            <div>
-                <h3 class="text-base font-bold text-white leading-tight">Switch the whole school to a new session?</h3>
-                <p class="text-xs text-indigo-200 mt-1 max-w-xl">
-                    Switching the active academic session changes the active enrollment context for attendance, grading, fee collections, and report cards across all school branches.
-                </p>
-            </div>
-        </div>
-        <div class="flex items-center space-x-2 shrink-0">
-            <button onclick="document.getElementById('addSessionModal').classList.remove('hidden')" class="px-3.5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg shadow-xs transition flex items-center space-x-1.5">
-                <i class="fa-solid fa-plus text-[10px]"></i>
-                <span>Add New Session</span>
-            </button>
-            <a href="{{ route('academics.promote-students') }}" class="px-3.5 py-2 text-xs font-semibold text-indigo-100 bg-white/10 hover:bg-white/20 rounded-lg border border-white/20 transition flex items-center space-x-1.5">
+    <x-glass-banner
+        theme="indigo"
+        eyebrow="Academic Timeline"
+        title="Switch the whole school to a new session?"
+        subtitle="Switching the active academic session changes the active enrollment context for attendance, grading, fee collections, and report cards across all school branches."
+        icon="fa-regular fa-calendar-check"
+        :badge="$sessions->count()"
+    >
+        <x-slot:actions>
+            <a href="{{ route('academics.promote-students') }}" class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full bg-white/95 hover:bg-white border border-indigo-200 text-indigo-700 text-xs font-bold shadow-xs transition">
                 <i class="fa-solid fa-angles-up text-[10px]"></i>
                 <span>Year-End Rollover</span>
             </a>
-        </div>
-    </div>
+            <button type="button" onclick="document.getElementById('addSessionModal').classList.remove('hidden')" class="inline-flex items-center space-x-1.5 px-5 py-2.5 rounded-full text-xs font-bold hover:brightness-110 transition cursor-pointer" style="background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%); color: #ffffff; box-shadow: 0 8px 20px -4px rgba(79, 70, 229, 0.45);">
+                <i class="fa-solid fa-plus text-[10px]"></i>
+                <span>Add New Session</span>
+            </button>
+        </x-slot:actions>
+    </x-glass-banner>
 
     <!-- Sessions List Table Card -->
     <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">

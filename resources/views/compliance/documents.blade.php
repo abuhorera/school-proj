@@ -132,14 +132,24 @@
                                         {{ $doc->computed_status }}
                                     </span>
                                 </td>
-                                <td class="text-center text-success">
-                                    <i class="fas fa-check-circle" title="Verified"></i>
+                                <td class="text-center">
+                                    @if($doc->file_path)
+                                        <i class="fas fa-check-circle text-success" title="File uploaded & verified"></i>
+                                    @else
+                                        <span class="badge badge-light border text-muted" style="font-size: 10px;">Metadata only</span>
+                                    @endif
                                 </td>
                                 <td class="text-right pr-3">
                                     <div class="btn-group btn-group-xs">
-                                        <button class="btn btn-outline-secondary btn-xs px-2 py-1" title="View Document">
-                                            <i class="fas fa-eye"></i>
-                                        </button>
+                                        @if($doc->file_path)
+                                            <a href="{{ route('compliance.documents.download', $doc->id) }}" class="btn btn-outline-primary btn-xs px-2 py-1" title="Download / View Document">
+                                                <i class="fas fa-download"></i>
+                                            </a>
+                                        @else
+                                            <button type="button" class="btn btn-outline-secondary btn-xs px-2 py-1" disabled title="No file attached">
+                                                <i class="fas fa-eye-slash"></i>
+                                            </button>
+                                        @endif
                                         <form action="{{ route('compliance.documents.destroy', $doc->id) }}" method="POST" onsubmit="return confirm('Remove [{{ $doc->title }}] from vault?')" class="d-inline">
                                             @csrf
                                             @method('DELETE')
@@ -170,7 +180,7 @@
 <!-- Modal: Add Document -->
 <div class="modal fade" id="addDocumentModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document">
-        <form action="{{ route('compliance.documents.store') }}" method="POST" class="modal-content border-0 shadow">
+        <form action="{{ route('compliance.documents.store') }}" method="POST" enctype="multipart/form-data" class="modal-content border-0 shadow">
             @csrf
             <div class="modal-header py-3 bg-light border-bottom">
                 <h5 class="modal-title font-weight-bold text-dark" style="font-size: 16px;">
@@ -205,6 +215,10 @@
                         <label class="small font-weight-bold text-dark">Expiry Date</label>
                         <input type="date" name="expiry_date" class="form-control form-control-sm">
                     </div>
+                </div>
+                <div class="form-group mb-3">
+                    <label class="small font-weight-bold text-dark">Upload Document File (PDF / Image)</label>
+                    <input type="file" name="document_file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" class="form-control-file form-control-sm">
                 </div>
                 <div class="form-group mb-0">
                     <label class="small font-weight-bold text-dark">Notes / Observations</label>

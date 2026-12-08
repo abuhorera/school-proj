@@ -148,10 +148,10 @@
 
     .card-photo-missing small {
         font-size: calc(3.4pt * var(--s));
-        font-weight: 600;
+        font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.2px;
-        color: #94a3b8;
+        color: #475569;
     }
 
     .card-name {
@@ -246,8 +246,8 @@
         flex: 0 0 auto;
         text-align: center;
         font-size: calc(4.4pt * var(--s));
-        color: #475569;
-        border-top: 0.2mm solid #94a3b8;
+        color: #334155;
+        border-top: 0.2mm solid #64748b;
         padding-top: calc(0.4mm * var(--s));
         min-width: calc(14mm * var(--s));
         font-family: Georgia, serif;
@@ -363,22 +363,27 @@
 
 @section('content')
 <div class="space-y-4">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 no-print">
-        <div>
-            <h1 class="text-xl font-bold text-slate-900 tracking-tight">ID Card Print Sheet</h1>
-            <div class="flex items-center space-x-2 text-xs text-slate-500 mt-0.5">
-                <a href="{{ route('dashboard') }}" class="hover:text-blue-600 transition">Dashboard</a>
-                <span>/</span>
-                <a href="{{ $type === 'staff' ? route('id-cards.staff') : route('id-cards.students') }}" class="hover:text-blue-600 transition">ID Cards</a>
-                <span>/</span>
-                <span class="text-slate-800 font-semibold">Print Sheet</span>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200 no-print">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                <i class="fa-solid fa-print" style="color: #ffffff;"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-slate-900 tracking-tight">ID Card Print Sheet</h1>
+                <div class="flex items-center space-x-2 text-xs text-slate-600 mt-0.5">
+                    <a href="{{ route('dashboard') }}" class="hover:text-blue-600 transition">Dashboard</a>
+                    <span>/</span>
+                    <a href="{{ $type === 'staff' ? route('id-cards.staff') : route('id-cards.students') }}" class="hover:text-blue-600 transition">ID Cards</a>
+                    <span>/</span>
+                    <span class="text-blue-700 font-semibold">Print Sheet</span>
+                </div>
             </div>
         </div>
     </div>
 
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="p-4 bg-slate-50/80 border-b border-slate-200 print-controls">
-            <div class="text-xs text-slate-600 mb-3 space-y-1.5">
+            <div class="text-xs text-slate-700 mb-3 space-y-1.5">
                 <p class="flex items-start space-x-1.5">
                     <i class="fa-solid fa-circle-info text-blue-500 mt-0.5"></i>
                     <span>
@@ -411,8 +416,8 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
-                <button type="button" onclick="window.print();" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer">
-                    <i class="fa-solid fa-print"></i>
+                <button type="button" onclick="window.print();" class="inline-flex items-center space-x-1.5 bg-blue-600 hover:brightness-110 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); color: #ffffff;">
+                    <i class="fa-solid fa-print" style="color: #ffffff;"></i>
                     <span>Print / Save as PDF ({{ strtoupper($paper) }} {{ ucfirst($paperOrientation) }})</span>
                 </button>
 
@@ -430,14 +435,14 @@
                     <input type="hidden" name="margin_mm" value="{{ $marginMm }}">
                     <input type="hidden" name="gap_mm" value="{{ $gapMm }}">
                     <input type="hidden" name="output_type" value="images">
-                    <button type="submit" class="inline-flex items-center space-x-1.5 bg-cyan-600 hover:bg-cyan-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer" title="One 300 dpi PNG per card, for a PVC card printer (Evolis, Zebra, Fargo).">
+                    <button type="submit" class="inline-flex items-center space-x-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer" title="One 300 dpi PNG per card, for a PVC card printer (Evolis, Zebra, Fargo).">
                         <i class="fa-solid fa-images"></i>
                         <span>Download as Images (ZIP)</span>
                     </button>
                 </form>
 
-                <a href="{{ $type === 'staff' ? route('id-cards.staff') : route('id-cards.students') }}" class="inline-flex items-center space-x-1.5 bg-slate-600 hover:bg-slate-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition">
-                    <i class="fa-solid fa-arrow-left"></i>
+                <a href="{{ $type === 'staff' ? route('id-cards.staff') : route('id-cards.students') }}" class="inline-flex items-center space-x-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition">
+                    <i class="fa-solid fa-arrow-left text-slate-500"></i>
                     <span>Back to ID Cards</span>
                 </a>
             </div>
@@ -501,12 +506,14 @@
                             $cellLeft = $sheetSpecs['startX'] + $colIndex * ($cardWidthMm + $gapMm);
                             $cellTop = $sheetSpecs['startY'] + $rowIndex * ($cardHeightMm + $gapMm);
                             $bandColour = $template->bg_color ?? '#1e40af';
+                            $bandTextColour = \App\Support\IdCard::contrastText($bandColour);
+                            $bandSubColour = \App\Support\IdCard::readableOnWhite($bandColour);
                         @endphp
 
                         <div class="imp-cell" style="left: {{ round($cellLeft, 2) }}mm; top: {{ round($cellTop, 2) }}mm; width: {{ $cardWidthMm }}mm; height: {{ $cardHeightMm }}mm;">
                             <div class="erp-card {{ $isLandscape ? 'is-landscape' : '' }}" style="--s: {{ round($scale, 3) }};">
 
-                                <div class="card-band" style="background-color: {{ $bandColour }};">
+                                <div class="card-band" style="background-color: {{ $bandColour }}; color: {{ $bandTextColour }};">
                                     @if($school?->name)
                                         <div class="card-school">{{ $school->name }}</div>
                                     @endif
@@ -526,7 +533,7 @@
                                         <div>
                                             <div class="card-name">{{ $card['name'] }}</div>
                                             @if($card['subtitle'])
-                                                <div class="card-sub" style="color: {{ $bandColour }};">{{ $card['subtitle'] }}</div>
+                                                <div class="card-sub" style="color: {{ $bandSubColour }};">{{ $card['subtitle'] }}</div>
                                             @endif
                                         </div>
                                     @endif

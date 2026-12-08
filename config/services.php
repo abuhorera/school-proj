@@ -30,4 +30,15 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'gemini' => [
+        'enabled' => (bool) env('GEMINI_ENABLED', false),
+        'api_key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        'base_url' => rtrim((string) env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'), '/'),
+        'timeout' => (int) env('GEMINI_TIMEOUT', 20),
+        'thinking_budget' => (int) env('GEMINI_THINKING_BUDGET', 0),
+        'daily_user_token_limit' => (int) env('GEMINI_DAILY_USER_TOKEN_LIMIT', 50000),
+        'ca_bundle' => env('GEMINI_CA_BUNDLE'),
+    ],
+
 ];

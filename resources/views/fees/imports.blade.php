@@ -4,14 +4,20 @@
 
 @section('content')
 <div class="space-y-6">
-    <div class="pb-4 border-b border-slate-200">
-        <div class="text-xs font-semibold text-indigo-600 uppercase tracking-wider mb-1"><i class="fa-solid fa-file-import mr-1"></i> Data migration</div>
-        <h1 class="text-2xl font-bold text-slate-800">Fee Import Center</h1>
-        <p class="text-xs text-slate-500 mt-1">Bring in money that already exists outside this system: old dues, advance credit and receipts taken before. Every file is checked first and nothing changes until you confirm; an import can be undone while nothing has been built on it.</p>
+    <div class="pb-4 border-b border-slate-200 flex items-start gap-3.5">
+        <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-sm shrink-0" style="background: linear-gradient(135deg, #4338ca 0%, #6366f1 100%);">
+            <i class="fa-solid fa-file-import text-lg"></i>
+        </div>
+        <div>
+            <div class="text-xs font-semibold text-indigo-700 uppercase tracking-wider mb-1">Data migration</div>
+            <h1 class="text-2xl font-bold text-slate-800">Fee Import Center</h1>
+            <p class="text-xs text-slate-500 mt-1">Bring in money that already exists outside this system: old dues, advance credit and receipts taken before. Every file is checked first and nothing changes until you confirm; an import can be undone while nothing has been built on it.</p>
+        </div>
     </div>
 
     @if($errors->any())<div class="rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs px-4 py-2">{{ $errors->first() }}</div>@endif
 
+    @can('fees.configure')
     <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
         <h3 class="font-bold text-sm text-slate-800 mb-3">Check a file</h3>
         <form action="{{ route('fees.imports.check') }}" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs items-end">
@@ -19,14 +25,14 @@
             <div class="md:col-span-2">
                 <label class="block font-bold text-slate-700 mb-1" for="impType">What is in the file</label>
                 <select id="impType" name="type" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50" onchange="document.getElementById('openingOptions').style.display = this.value === 'opening_balances' ? '' : 'none'">
-                    @foreach($types as $key => $label)<option value="{{ $key }}" {{ old('type') === $key ? 'selected' : '' }}>{{ $label }}</option>@endforeach
+                    @foreach($types as $key => $label)<option value="{{ $key }}" {{ old('type', 'opening_balances') === $key ? 'selected' : '' }}>{{ $label }}</option>@endforeach
                 </select>
             </div>
             <div class="md:col-span-2">
                 <label class="block font-bold text-slate-700 mb-1" for="impFile">CSV file (up to 5,000 rows, 2 MB)</label>
                 <input id="impFile" type="file" name="file" accept=".csv,text/csv,text/plain" required class="w-full text-xs file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700">
             </div>
-            <div id="openingOptions" class="md:col-span-4 grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div id="openingOptions" class="md:col-span-4 grid grid-cols-1 md:grid-cols-4 gap-4" style="{{ old('type', 'opening_balances') === 'opening_balances' ? '' : 'display: none;' }}">
                 <div>
                     <label class="block font-bold text-slate-700 mb-1" for="impSession">Old dues belong to session</label>
                     <select id="impSession" name="session_id" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50">
@@ -43,6 +49,7 @@
             </div>
         </form>
     </div>
+    @endcan
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         @foreach($types as $key => $label)
@@ -75,7 +82,7 @@
                     @forelse($imports as $i)
                         <tr>
                             <td class="py-2 px-4 font-mono">{{ $i->id }}</td>
-                            <td class="py-2 px-4">{{ $i->filename }}<div class="text-slate-400 font-mono">{{ $i->created_at->format('d M Y H:i') }}</div></td>
+                            <td class="py-2 px-4">{{ $i->filename }}<div class="text-slate-500 font-mono">{{ $i->created_at->format('d M Y H:i') }}</div></td>
                             <td class="py-2 px-4">{{ \App\Models\FeeImport::TYPES[$i->type] ?? $i->type }}</td>
                             <td class="py-2 px-4 text-right font-mono">{{ $i->row_count }}</td>
                             <td class="py-2 px-4 text-right font-mono {{ $i->error_count ? 'text-red-600 font-bold' : '' }}">{{ $i->error_count }}</td>
@@ -87,7 +94,7 @@
                             <td class="py-2 px-4 text-right"><a href="{{ route('fees.imports.show', $i->id) }}" class="text-indigo-700 font-bold underline">Open</a></td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="py-6 text-center text-slate-400">No files checked yet.</td></tr>
+                        <tr><td colspan="8" class="py-6 text-center text-slate-500">No files checked yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>

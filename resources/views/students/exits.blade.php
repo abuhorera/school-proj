@@ -40,6 +40,7 @@
                         <th class="py-3 px-4">Reason for Withdrawal</th>
                         <th class="py-3 px-4">Certificate Printed</th>
                         <th class="py-3 px-4">Status</th>
+                        <th class="py-3 px-4 text-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -77,10 +78,16 @@
                                 {{ $ex->status }}
                             </span>
                         </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <a href="{{ route('students.exits.print', $ex->id) }}" target="_blank" class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] transition">
+                                <i class="fa-solid fa-print"></i>
+                                <span>Print TC</span>
+                            </a>
+                        </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="py-8 text-center text-slate-400">
+                        <td colspan="8" class="py-8 text-center text-slate-400">
                             No student exit records or Transfer Certificates issued yet.
                         </td>
                     </tr>
@@ -128,9 +135,17 @@
                 <input type="date" name="exit_date" value="{{ date('Y-m-d') }}" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-amber-500">
             </div>
             <div>
-                <label class="block font-bold text-slate-700 mb-1">Clearance Remarks / Conduct</label>
-                <textarea name="remarks" rows="2" placeholder="e.g. Conduct Good. Dues cleared. Promoted to Class 11..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-amber-500"></textarea>
+                <label class="block font-bold text-slate-700 mb-1">Conduct / Character</label>
+                <input type="text" name="conduct" value="Good" placeholder="e.g. Good / Exemplary" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-amber-500">
             </div>
+            <div>
+                <label class="block font-bold text-slate-700 mb-1">Clearance Remarks</label>
+                <textarea name="remarks" rows="2" placeholder="e.g. Promoted to next class / dues verified..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-amber-500"></textarea>
+            </div>
+            <label class="flex items-center space-x-2 text-[11px] text-slate-600 cursor-pointer">
+                <input type="checkbox" name="force_issue" value="1" class="rounded border-slate-300">
+                <span>Force issue TC even if fee or library dues are pending</span>
+            </label>
             <div class="pt-3 border-t border-slate-100 flex items-center justify-end space-x-2">
                 <button type="button" onclick="document.getElementById('modal-issue-tc').classList.add('hidden')" class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 font-bold">Cancel</button>
                 <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-1.5 rounded-lg shadow-xs transition">Issue & Record TC</button>

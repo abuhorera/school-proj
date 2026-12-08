@@ -169,5 +169,14 @@ class CarryForwardService
         if ($from->id === $to->id) {
             throw ValidationException::withMessages(['to_session_id' => 'Choose a different session to carry the fees into.']);
         }
+        if (AcademicSession::feesLocked($from->id)) {
+            throw ValidationException::withMessages(['from_session_id' => "Fees for {$from->name} are closed (locked). Unlock it before carrying fees from it."]);
+        }
+        if (AcademicSession::feesLocked($to->id)) {
+            throw ValidationException::withMessages(['to_session_id' => "Fees for {$to->name} are closed (locked). Choose an open session to carry fees into."]);
+        }
+        if ($from->start_date && $to->start_date && Carbon::parse($to->start_date)->lt(Carbon::parse($from->start_date))) {
+            throw ValidationException::withMessages(['to_session_id' => "Fees cannot be carried backward from {$from->name} into {$to->name}."]);
+        }
     }
 }

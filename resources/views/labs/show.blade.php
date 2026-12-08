@@ -1,426 +1,423 @@
 @extends('layouts.app')
 
-@section('content')
-<div class="content-wrapper">
-    <div class="content p-4">
-        @include('labs._header', [
-            'title' => $lab->name,
-            'subtitle' => ($lab->code ?? 'LAB') . ' · ' . ($lab->floor ?? 'Floor 1') . ' · ' . $lab->kind_label,
-            'hideSetupBtn' => true
-        ])
+@section('title', $lab->name . ' - Laboratory Details')
 
-        <div class="cr-panel">
-            <div class="cr-panel-head">
-                <div class="lb-pills">
-                    <a href="{{ route('labs.show', ['id' => $lab->id, 'tab' => 'overview']) }}" class="{{ $tab === 'overview' ? 'on' : '' }}">
-                        <i class="fas fa-info-circle mr-1"></i> Overview
-                    </a>
-                    <a href="{{ route('labs.show', ['id' => $lab->id, 'tab' => 'equipment']) }}" class="{{ $tab === 'equipment' ? 'on' : '' }}">
-                        <i class="fas fa-tools mr-1"></i> Equipment <span class="n">{{ $equipment->count() }}</span>
-                    </a>
-                    <a href="{{ route('labs.show', ['id' => $lab->id, 'tab' => 'sessions']) }}" class="{{ $tab === 'sessions' ? 'on' : '' }}">
-                        <i class="fas fa-book-open mr-1"></i> Practicals <span class="n">{{ $sessions->count() }}</span>
-                    </a>
-                    <a href="{{ route('labs.show', ['id' => $lab->id, 'tab' => 'incidents']) }}" class="{{ $tab === 'incidents' ? 'on' : '' }}">
-                        <i class="fas fa-shield-alt mr-1"></i> Incidents <span class="n">{{ $incidents->count() }}</span>
-                    </a>
-                </div>
-                <div class="lb-head-actions">
-                    <a href="{{ route('labs.edit', $lab->id) }}" class="cr-btn">
-                        <i class="fas fa-edit"></i> Edit lab
-                    </a>
-                    <form action="{{ route('labs.toggle_active', $lab->id) }}" method="POST" class="d-inline">
-                        @csrf
-                        <button type="submit" class="cr-btn {{ $lab->is_active ? 'is-danger' : 'is-primary' }}">
-                            <i class="fas {{ $lab->is_active ? 'fa-power-off' : 'fa-check' }}"></i>
-                            {{ $lab->is_active ? 'Switch off' : 'Switch on' }}
-                        </button>
-                    </form>
-                </div>
+@section('content')
+<div class="px-4 py-3 space-y-6">
+    @include('labs._header', [
+        'title' => $lab->name,
+        'subtitle' => ($lab->code ?? 'LAB') . ' · ' . ($lab->floor ?? 'Floor 1') . ' · ' . $lab->kind_label,
+        'hideSetupBtn' => true
+    ])
+
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+        <!-- Workspace Tabs & Quick Actions -->
+        <div class="px-5 py-4 bg-slate-50/70 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <a href="{{ route('labs.show', ['id' => $lab->id, 'tab' => 'overview']) }}"
+                   class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 {{ $tab === 'overview' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' }}">
+                    <i class="fa-solid fa-circle-info"></i> Overview
+                </a>
+                <a href="{{ route('labs.show', ['id' => $lab->id, 'tab' => 'equipment']) }}"
+                   class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 {{ $tab === 'equipment' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' }}">
+                    <i class="fa-solid fa-screwdriver-wrench"></i> Equipment <span class="opacity-80">{{ $equipment->count() }}</span>
+                </a>
+                <a href="{{ route('labs.show', ['id' => $lab->id, 'tab' => 'sessions']) }}"
+                   class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 {{ $tab === 'sessions' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' }}">
+                    <i class="fa-solid fa-book-open"></i> Practicals <span class="opacity-80">{{ $sessions->count() }}</span>
+                </a>
+                <a href="{{ route('labs.show', ['id' => $lab->id, 'tab' => 'incidents']) }}"
+                   class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 {{ $tab === 'incidents' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' }}">
+                    <i class="fa-solid fa-shield-halved"></i> Incidents <span class="opacity-80">{{ $incidents->count() }}</span>
+                </a>
             </div>
 
-            <div class="cr-panel-body">
-                @if($tab === 'overview')
-                    <!-- 4 KPI Stats -->
-                    <div class="cr-stats mb-4">
-                        <div class="cr-stat">
-                            <div class="cr-stat-val">{{ $practicalsThisMonth }}</div>
-                            <div class="cr-stat-lbl">practicals this month</div>
-                            @if($lastPracticalDate)
-                                <small class="text-muted mt-1">Last on {{ $lastPracticalDate }}</small>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('labs.edit', $lab->id) }}"
+                   class="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-pen-to-square"></i> Edit Lab
+                </a>
+                <form action="{{ route('labs.toggle_active', $lab->id) }}" method="POST" class="inline">
+                    @csrf
+                    <button type="submit"
+                            class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 {{ $lab->is_active ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white' }}">
+                        <i class="fa-solid {{ $lab->is_active ? 'fa-power-off' : 'fa-check' }}"></i>
+                        {{ $lab->is_active ? 'Switch Off' : 'Switch On' }}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="p-6 space-y-6">
+            @if($tab === 'overview')
+                <!-- 4 KPI Stats -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Practicals This Month</div>
+                        <div class="text-2xl font-black text-slate-900 mt-1">{{ $practicalsThisMonth }}</div>
+                        @if($lastPracticalDate)
+                            <div class="text-[11px] text-slate-500 mt-1">Last on {{ $lastPracticalDate }}</div>
+                        @endif
+                    </div>
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Student Visits</div>
+                        <div class="text-2xl font-black text-indigo-600 mt-1">{{ $studentVisitsThisMonth }}</div>
+                        <div class="text-[11px] text-slate-500 mt-1">Logged this month</div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Workstations</div>
+                        <div class="text-2xl font-black text-slate-900 mt-1">{{ $lab->stations_count }}</div>
+                        <div class="text-[11px] text-slate-500 mt-1">{{ $lab->seats_count }} student seats</div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Open Incidents</div>
+                        <div class="text-2xl font-black mt-1 {{ $openIncidentsCount > 0 ? 'text-rose-600' : 'text-emerald-600' }}">{{ $openIncidentsCount }}</div>
+                        <div class="text-[11px] text-slate-500 mt-1">Active safety alerts</div>
+                    </div>
+                </div>
+
+                <!-- About & Today Split -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="rounded-2xl border border-slate-200 overflow-hidden">
+                        <div class="px-5 py-3.5 bg-slate-50/70 border-b border-slate-100 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-800">
+                            <i class="fa-solid fa-circle-info text-indigo-600"></i> About This Lab
+                        </div>
+                        <div class="p-5 divide-y divide-slate-100 text-xs">
+                            <div class="py-2.5 flex justify-between gap-4">
+                                <span class="text-slate-400 font-semibold">Kind</span>
+                                <span class="font-bold text-slate-900">{{ $lab->kind_label }}</span>
+                            </div>
+                            <div class="py-2.5 flex justify-between gap-4">
+                                <span class="text-slate-400 font-semibold">In-Charge</span>
+                                <span class="text-right">
+                                    @if($lab->inchargeStaff)
+                                        <strong class="text-slate-900 block">{{ $lab->inchargeStaff->first_name }} {{ $lab->inchargeStaff->last_name }}</strong>
+                                        <span class="text-[11px] text-slate-400">{{ $lab->inchargeStaff->designation }}</span>
+                                    @else
+                                        <span class="text-slate-400 italic">Not assigned</span>
+                                    @endif
+                                </span>
+                            </div>
+                            <div class="py-2.5 flex justify-between gap-4">
+                                <span class="text-slate-400 font-semibold">Lab Assistant</span>
+                                <span class="font-bold text-slate-800">
+                                    {{ $lab->assistantStaff ? $lab->assistantStaff->first_name . ' ' . $lab->assistantStaff->last_name : 'Not assigned' }}
+                                </span>
+                            </div>
+                            <div class="py-2.5 flex justify-between gap-4">
+                                <span class="text-slate-400 font-semibold">Subjects</span>
+                                <span class="flex flex-wrap justify-end gap-1">
+                                    @if(count($subjectNames) > 0)
+                                        @foreach($subjectNames as $sn)
+                                            <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[11px]">{{ $sn }}</span>
+                                        @endforeach
+                                    @else
+                                        <span class="text-slate-400 italic">All science subjects</span>
+                                    @endif
+                                </span>
+                            </div>
+                            <div class="py-2.5 flex justify-between gap-4">
+                                <span class="text-slate-400 font-semibold">Linked Room</span>
+                                <span class="font-bold text-slate-900">
+                                    @if($lab->room)
+                                        {{ $lab->room->room_number }} · {{ $lab->room->name }}
+                                    @else
+                                        <span class="text-slate-400 italic">None</span>
+                                    @endif
+                                </span>
+                            </div>
+                            @if($lab->notes)
+                                <div class="pt-3 text-[11px] text-slate-500 leading-relaxed">{{ $lab->notes }}</div>
                             @endif
                         </div>
-                        <div class="cr-stat">
-                            <div class="cr-stat-val">{{ $studentVisitsThisMonth }}</div>
-                            <div class="cr-stat-lbl">student visits this month</div>
-                        </div>
-                        <div class="cr-stat">
-                            <div class="cr-stat-val">{{ $lab->stations_count }}</div>
-                            <div class="cr-stat-lbl">stations / benches &middot; {{ $lab->seats_count }} seats</div>
-                        </div>
-                        <div class="cr-stat">
-                            <div class="cr-stat-val" style="color: {{ $openIncidentsCount > 0 ? '#ef4444' : 'inherit' }};">{{ $openIncidentsCount }}</div>
-                            <div class="cr-stat-lbl">open incidents</div>
-                        </div>
                     </div>
 
-                    <div class="row">
-                        <div class="col-lg-6 mb-4">
-                            <div class="card h-100 shadow-none border" style="border-radius: 12px;">
-                                <div class="card-header bg-white font-weight-bold d-flex justify-content-between align-items-center">
-                                    <span><i class="fas fa-info-circle text-primary mr-1"></i> About this lab</span>
-                                </div>
-                                <div class="card-body">
-                                    <table class="table table-borderless table-sm mb-0">
-                                        <tr>
-                                            <td class="text-muted" style="width: 140px;">Kind</td>
-                                            <td class="font-weight-bold">{{ $lab->kind_label }}</td>
-                                        </tr>
-                                        <tr>
-                                            <td class="text-muted">In-charge</td>
-                                            <td>
-                                                @if($lab->inchargeStaff)
-                                                    <b>{{ $lab->inchargeStaff->first_name }} {{ $lab->inchargeStaff->last_name }}</b>
-                                                    <small class="text-muted d-block">{{ $lab->inchargeStaff->designation }}</small>
-                                                @else
-                                                    <span class="text-muted font-italic">Not assigned</span>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td class="text-muted">Assistant</td>
-                                            <td>
-                                                @if($lab->assistantStaff)
-                                                    <b>{{ $lab->assistantStaff->first_name }} {{ $lab->assistantStaff->last_name }}</b>
-                                                @else
-                                                    <span class="text-muted font-italic">Not assigned</span>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td class="text-muted">Subjects</td>
-                                            <td>
-                                                @if(count($subjectNames) > 0)
-                                                    @foreach($subjectNames as $sn)
-                                                        <span class="badge badge-light border mr-1">{{ $sn }}</span>
-                                                    @endforeach
-                                                @else
-                                                    <span class="text-muted font-italic">All science subjects</span>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td class="text-muted">Room</td>
-                                            <td>
-                                                @if($lab->room)
-                                                    <b>{{ $lab->room->room_number }}</b> &middot; {{ $lab->room->name }}
-                                                @else
-                                                    <span class="text-muted font-italic">None</span>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                        @if($lab->notes)
-                                        <tr>
-                                            <td class="text-muted">Notes</td>
-                                            <td><small class="text-muted">{{ $lab->notes }}</small></td>
-                                        </tr>
-                                        @endif
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-lg-6 mb-4">
-                            <div class="card h-100 shadow-none border" style="border-radius: 12px;">
-                                <div class="card-header bg-white font-weight-bold d-flex justify-content-between align-items-center">
-                                    <span><i class="fas fa-calendar-day text-success mr-1"></i> In this lab today</span>
-                                    <a href="{{ route('labs.sessions.create', ['lab' => $lab->id]) }}" class="btn btn-xs btn-solid py-1 px-2" style="font-size: 11px;">
-                                        <i class="fas fa-plus"></i> Log practical
-                                    </a>
-                                </div>
-                                <div class="card-body">
-                                    @if($todaySessions->count() > 0)
-                                        <div class="list-group list-group-flush">
-                                            @foreach($todaySessions as $ts)
-                                                <div class="list-group-item px-0 py-2 border-bottom">
-                                                    <div class="d-flex justify-content-between">
-                                                        <b class="text-dark">{{ $ts->experiment }}</b>
-                                                        <span class="badge badge-light">{{ $ts->start_time }}–{{ $ts->end_time }}</span>
-                                                    </div>
-                                                    <small class="text-muted d-block">
-                                                        {{ $ts->section ? $ts->section->class->name . ' (' . $ts->section->name . ')' : '' }}
-                                                        &middot; {{ $ts->teacher ? $ts->teacher->first_name . ' ' . $ts->teacher->last_name : '' }}
-                                                        &middot; <b>{{ $ts->present_count }} present</b>
-                                                    </small>
-                                                </div>
-                                            @endforeach
-                                        </div>
-                                    @else
-                                        <p class="text-muted mb-0 font-italic py-3 text-center">
-                                            No practicals logged today. Use <b>Log practical</b> to record a session.
-                                        </p>
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Safety Rules Card -->
-                    <div class="card shadow-none border" style="border-radius: 12px;">
-                        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                            <h6 class="mb-0 font-weight-bold"><i class="fas fa-shield-alt text-warning mr-1"></i> Safety rules</h6>
-                            <a href="{{ route('labs.rules', $lab->id) }}" target="_blank" class="cr-btn">
-                                <i class="fas fa-print"></i> Print
+                    <div class="rounded-2xl border border-slate-200 overflow-hidden flex flex-col">
+                        <div class="px-5 py-3 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between gap-2">
+                            <span class="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-calendar-day text-emerald-600"></i> In This Lab Today
+                            </span>
+                            <a href="{{ route('labs.sessions.create', ['lab' => $lab->id]) }}"
+                               class="px-3 py-1 rounded-xl text-[11px] font-bold text-white transition"
+                               style="background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);">
+                                <i class="fa-solid fa-plus mr-1"></i> Log Practical
                             </a>
                         </div>
-                        <div class="card-body">
-                            @if($lab->safety_rules)
-                                <ul class="lb-rules">
-                                    @foreach(explode("\n", $lab->safety_rules) as $rule)
-                                        @if(trim($rule))
-                                            <li>{{ trim($rule) }}</li>
-                                        @endif
+                        <div class="p-5 flex-1">
+                            @if($todaySessions->count() > 0)
+                                <div class="divide-y divide-slate-100 text-xs">
+                                    @foreach($todaySessions as $ts)
+                                        <div class="py-3 first:pt-0 last:pb-0">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <strong class="text-slate-900">{{ $ts->experiment }}</strong>
+                                                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]">{{ $ts->start_time }}–{{ $ts->end_time }}</span>
+                                            </div>
+                                            <div class="text-[11px] text-slate-500 mt-1">
+                                                {{ $ts->section ? $ts->section->class->name . ' (' . $ts->section->name . ')' : '' }}
+                                                · {{ $ts->teacher ? $ts->teacher->first_name . ' ' . $ts->teacher->last_name : '' }}
+                                                · <strong class="text-emerald-700">{{ $ts->present_count }} present</strong>
+                                            </div>
+                                        </div>
                                     @endforeach
-                                </ul>
+                                </div>
                             @else
-                                <p class="text-muted font-italic mb-0">No specific safety rules entered. Edit the lab profile to add them.</p>
+                                <div class="h-full flex flex-col items-center justify-center py-8 text-center text-xs text-slate-400">
+                                    <i class="fa-regular fa-calendar-xmark text-2xl text-slate-300 mb-2"></i>
+                                    No practicals logged today yet.
+                                </div>
                             @endif
                         </div>
                     </div>
+                </div>
 
-                @elseif($tab === 'equipment')
-                    <!-- Add equipment forms -->
-                    <div class="lb-add mb-4">
-                        <form action="{{ route('labs.items.store', $lab->id) }}" method="POST">
-                            @csrf
-                            <h6><i class="fas fa-microscope text-primary mr-1"></i> Link Asset as Equipment</h6>
-                            <div class="form-row">
-                                <div class="col-md-7">
-                                    <select class="form-control form-control-sm" name="asset_id" required>
-                                        <option value="">Pick asset…</option>
-                                        @foreach($availableAssets as $ast)
-                                            <option value="{{ $ast->id }}">{{ $ast->name }} &middot; {{ $ast->asset_tag ?? 'AST' }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="col-md-3">
-                                    <input type="text" class="form-control form-control-sm" name="station_no" placeholder="Bench / PC">
-                                </div>
-                                <div class="col-md-2">
-                                    <button type="submit" class="btn btn-sm btn-solid w-100">Add</button>
-                                </div>
-                            </div>
-                        </form>
-
-                        <form action="{{ route('labs.items.store', $lab->id) }}" method="POST">
-                            @csrf
-                            <h6><i class="fas fa-vial text-info mr-1"></i> Add Consumable Stock</h6>
-                            <div class="form-row">
-                                <div class="col-md-7">
-                                    <select class="form-control form-control-sm" name="inventory_item_id" required>
-                                        <option value="">Pick consumable…</option>
-                                        @foreach($availableInventory as $inv)
-                                            <option value="{{ $inv->id }}">{{ $inv->name }} (Stock: {{ $inv->stock_quantity ?? 0 }})</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="col-md-3">
-                                    <input type="number" class="form-control form-control-sm" name="qty" placeholder="Qty" min="1" value="10">
-                                </div>
-                                <div class="col-md-2">
-                                    <button type="submit" class="btn btn-sm btn-solid w-100">Add</button>
-                                </div>
-                            </div>
-                        </form>
+                <!-- Safety Rules Card -->
+                <div class="rounded-2xl border border-slate-200 overflow-hidden">
+                    <div class="px-5 py-3.5 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between gap-2">
+                        <span class="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-shield-halved text-amber-600"></i> Lab Safety Guidelines
+                        </span>
+                        <a href="{{ route('labs.rules', $lab->id) }}" target="_blank"
+                           class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 transition inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-print"></i> Print Poster
+                        </a>
                     </div>
+                    <div class="p-5">
+                        @if($lab->safety_rules)
+                            <ul class="space-y-2 text-xs text-slate-700 list-disc pl-5 leading-relaxed">
+                                @foreach(explode("\n", $lab->safety_rules) as $rule)
+                                    @if(trim($rule))
+                                        <li>{{ trim($rule) }}</li>
+                                    @endif
+                                @endforeach
+                            </ul>
+                        @else
+                            <p class="text-xs text-slate-400 italic">No specific safety rules entered. Edit this lab profile to customize safety rules.</p>
+                        @endif
+                    </div>
+                </div>
 
-                    <!-- Equipment Table -->
-                    <div class="table-responsive">
-                        <table class="table cr-table mb-0">
-                            <thead>
-                                <tr>
-                                    <th style="width: 40px;">#</th>
-                                    <th>Item</th>
-                                    <th>Type</th>
-                                    <th>Bench / qty</th>
-                                    <th>Condition / stock</th>
-                                    <th>Out now</th>
-                                    <th style="text-align: right;">Actions</th>
+            @elseif($tab === 'equipment')
+                <!-- Quick Add Equipment & Consumables -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <form action="{{ route('labs.items.store', $lab->id) }}" method="POST"
+                          class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                        @csrf
+                        <h3 class="text-xs font-black text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-microscope text-indigo-600"></i> Link Campus Asset as Equipment
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                            <select name="asset_id" required class="sm:col-span-6 text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
+                                <option value="">Pick asset…</option>
+                                @foreach($availableAssets as $ast)
+                                    <option value="{{ $ast->id }}">{{ $ast->name }} · {{ $ast->asset_tag ?? 'AST' }}</option>
+                                @endforeach
+                            </select>
+                            <input type="text" name="station_no" placeholder="Bench / PC"
+                                   class="sm:col-span-4 text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
+                            <button type="submit" class="sm:col-span-2 py-2 px-3 rounded-xl text-xs font-bold text-white cursor-pointer"
+                                    style="background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);">Add</button>
+                        </div>
+                    </form>
+
+                    <form action="{{ route('labs.items.store', $lab->id) }}" method="POST"
+                          class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                        @csrf
+                        <h3 class="text-xs font-black text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-vial text-cyan-600"></i> Add Consumable Stock
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                            <select name="inventory_item_id" required class="sm:col-span-6 text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
+                                <option value="">Pick consumable…</option>
+                                @foreach($availableInventory as $inv)
+                                    <option value="{{ $inv->id }}">{{ $inv->name }} (Stock: {{ $inv->stock_quantity ?? 0 }})</option>
+                                @endforeach
+                            </select>
+                            <input type="number" name="qty" min="1" value="10" placeholder="Qty"
+                                   class="sm:col-span-4 text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
+                            <button type="submit" class="sm:col-span-2 py-2 px-3 rounded-xl text-xs font-bold text-white cursor-pointer"
+                                    style="background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);">Add</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Equipment Table -->
+                <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-3 w-12">#</th>
+                                <th class="px-4 py-3">Item</th>
+                                <th class="px-4 py-3">Type</th>
+                                <th class="px-4 py-3">Bench / Qty</th>
+                                <th class="px-4 py-3">Condition / Store Stock</th>
+                                <th class="px-4 py-3 text-center">Out Now</th>
+                                <th class="px-4 py-3 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
+                            @forelse($equipment as $idx => $eq)
+                                <tr class="hover:bg-slate-50/70">
+                                    <td class="px-4 py-3 text-slate-400 font-mono">{{ $idx + 1 }}</td>
+                                    <td class="px-4 py-3">
+                                        <strong class="text-slate-900">{{ $eq->name }}</strong>
+                                        @if($eq->asset && $eq->asset->asset_tag)
+                                            <span class="ml-1.5 text-[11px] font-mono text-slate-400">{{ $eq->asset->asset_tag }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-bold">{{ ucfirst($eq->item_type) }}</span>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        @if($eq->item_type === 'equipment')
+                                            <span class="text-slate-600">{{ $eq->station_no ?: '—' }}</span>
+                                        @else
+                                            <strong class="text-slate-900">{{ $eq->qty }} {{ $eq->unit }}</strong>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        @if($eq->item_type === 'equipment')
+                                            <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">{{ $eq->status }} · {{ $eq->condition }}</span>
+                                        @else
+                                            <span class="text-slate-500">{{ $eq->stock_in_store }} {{ $eq->unit }} in store</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3 text-center">
+                                        @if($eq->out_now_qty > 0)
+                                            <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-black">{{ $eq->out_now_qty }} out</span>
+                                        @else
+                                            <span class="text-slate-300">—</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                        <form action="{{ route('labs.items.destroy', ['id' => $lab->id, 'itemId' => $eq->id]) }}" method="POST" onsubmit="return confirm('Remove item from lab?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold cursor-pointer">
+                                                <i class="fa-solid fa-trash mr-1"></i> Remove
+                                            </button>
+                                        </form>
+                                    </td>
                                 </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($equipment as $idx => $eq)
-                                    <tr>
-                                        <td class="cr-num text-muted">{{ $idx + 1 }}</td>
-                                        <td>
-                                            <b class="text-dark">{{ $eq->name }}</b>
-                                            @if($eq->asset && $eq->asset->asset_tag)
-                                                <small class="text-muted ml-1">{{ $eq->asset->asset_tag }}</small>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <span class="badge badge-light border">{{ ucfirst($eq->item_type) }}</span>
-                                        </td>
-                                        <td>
-                                            @if($eq->item_type === 'equipment')
-                                                <span class="text-muted">{{ $eq->station_no ?: '—' }}</span>
-                                            @else
-                                                <span class="cr-strong">{{ $eq->qty }} {{ $eq->unit }}</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if($eq->item_type === 'equipment')
-                                                <span class="badge badge-success">{{ $eq->status }} &middot; {{ $eq->condition }}</span>
-                                            @else
-                                                <span class="text-muted">{{ $eq->stock_in_store }} {{ $eq->unit }} in store</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if($eq->out_now_qty > 0)
-                                                <span class="badge badge-warning">{{ $eq->out_now_qty }} out</span>
-                                            @else
-                                                <span class="text-muted">—</span>
-                                            @endif
-                                        </td>
-                                        <td class="cr-acts">
-                                            <form action="{{ route('labs.items.destroy', ['id' => $lab->id, 'itemId' => $eq->id]) }}" method="POST" class="d-inline" onsubmit="return confirm('Remove item from lab?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="cr-btn is-danger py-1 px-2" style="font-size: 11px;">
-                                                    <i class="fas fa-trash"></i> Remove
-                                                </button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="7" class="cr-empty">
-                                            <i class="fas fa-tools fa-2x mb-2 text-muted d-block"></i>
-                                            No equipment or consumables added yet. Use the forms above to add items.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-
-                @elseif($tab === 'sessions')
-                    <!-- Practicals Table -->
-                    <div class="table-responsive">
-                        <table class="table cr-table mb-0">
-                            <thead>
+                            @empty
                                 <tr>
-                                    <th style="width: 40px;">#</th>
-                                    <th>Date</th>
-                                    <th>Class / Batch</th>
-                                    <th>Experiment / topic</th>
-                                    <th>Teacher</th>
-                                    <th>Present</th>
-                                    <th style="text-align: right;">Actions</th>
+                                    <td colspan="7" class="px-6 py-10 text-center text-slate-400">
+                                        No equipment or consumables registered yet.
+                                    </td>
                                 </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($sessions as $idx => $s)
-                                    <tr>
-                                        <td class="cr-num text-muted">{{ $idx + 1 }}</td>
-                                        <td>
-                                            <b class="text-dark">{{ $s->session_date->format('d M Y') }}</b>
-                                            @if($s->start_time)
-                                                <small class="text-muted d-block">{{ $s->start_time }}–{{ $s->end_time }}</small>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <b>{{ $s->section ? $s->section->class->name . ' (' . $s->section->name . ')' : $s->class_name }}</b>
-                                            @if($s->batch)
-                                                <small class="text-muted d-block">{{ $s->batch->name }}</small>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <span class="cr-strong">{{ $s->experiment }}</span>
-                                            @if($s->notes)
-                                                <small class="text-muted d-block">{{ $s->notes }}</small>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            {{ $s->teacher ? $s->teacher->first_name . ' ' . $s->teacher->last_name : '—' }}
-                                        </td>
-                                        <td>
-                                            <span class="badge badge-light border">{{ $s->present_count }}</span>
-                                        </td>
-                                        <td class="cr-acts">
-                                            <a href="{{ route('labs.sessions.edit', $s->id) }}" class="cr-btn py-1 px-2" style="font-size: 11px;">
-                                                <i class="fas fa-edit"></i> Edit
-                                            </a>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="7" class="cr-empty">
-                                            No practical sessions recorded for this lab yet.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
 
-                @elseif($tab === 'incidents')
-                    <!-- Incidents Table -->
-                    <div class="table-responsive">
-                        <table class="table cr-table mb-0">
-                            <thead>
-                                <tr>
-                                    <th style="width: 40px;">#</th>
-                                    <th>Incident #</th>
-                                    <th>What happened</th>
-                                    <th>Severity</th>
-                                    <th>When</th>
-                                    <th>Status</th>
-                                    <th style="text-align: right;">Actions</th>
+            @elseif($tab === 'sessions')
+                <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-3 w-12">#</th>
+                                <th class="px-4 py-3">Date</th>
+                                <th class="px-4 py-3">Class / Batch</th>
+                                <th class="px-4 py-3">Experiment / Topic</th>
+                                <th class="px-4 py-3">Teacher</th>
+                                <th class="px-4 py-3 text-center">Present</th>
+                                <th class="px-4 py-3 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
+                            @forelse($sessions as $idx => $s)
+                                <tr class="hover:bg-slate-50/70">
+                                    <td class="px-4 py-3 text-slate-400 font-mono">{{ $idx + 1 }}</td>
+                                    <td class="px-4 py-3">
+                                        <strong class="text-slate-900">{{ $s->session_date->format('d M Y') }}</strong>
+                                        @if($s->start_time)
+                                            <div class="text-[11px] text-slate-400">{{ $s->start_time }}–{{ $s->end_time }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <strong class="text-slate-800">{{ $s->section ? $s->section->class->name . ' (' . $s->section->name . ')' : $s->class_name }}</strong>
+                                        @if($s->batch)
+                                            <div class="text-[11px] text-slate-400">{{ $s->batch->name }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <strong class="text-slate-900">{{ $s->experiment }}</strong>
+                                        @if($s->notes)
+                                            <div class="text-[11px] text-slate-400">{{ $s->notes }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3">{{ $s->teacher ? $s->teacher->first_name . ' ' . $s->teacher->last_name : '—' }}</td>
+                                    <td class="px-4 py-3 text-center">
+                                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-bold">{{ $s->present_count }}</span>
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                        <a href="{{ route('labs.sessions.edit', $s->id) }}"
+                                           class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-slate-700">
+                                            Edit
+                                        </a>
+                                    </td>
                                 </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($incidents as $idx => $inc)
-                                    <tr>
-                                        <td class="cr-num text-muted">{{ $idx + 1 }}</td>
-                                        <td>
-                                            <a href="{{ route('labs.incidents.show', $inc->id) }}" class="font-weight-bold text-dark">
-                                                {{ $inc->incident_no }}
-                                            </a>
-                                        </td>
-                                        <td>
-                                            <b>{{ $inc->title }}</b>
-                                            <small class="text-muted d-block">{{ $inc->type_label }}</small>
-                                        </td>
-                                        <td>
-                                            <span class="badge {{ $inc->severity_badge_class }}">{{ ucfirst($inc->severity) }}</span>
-                                        </td>
-                                        <td>
-                                            {{ $inc->occurred_at->format('d M Y, H:i') }}
-                                        </td>
-                                        <td>
-                                            <span class="badge badge-{{ $inc->status === 'open' ? 'danger' : 'success' }}">{{ ucfirst($inc->status) }}</span>
-                                        </td>
-                                        <td class="cr-acts">
-                                            <a href="{{ route('labs.incidents.show', $inc->id) }}" class="cr-btn py-1 px-2" style="font-size: 11px;">
-                                                <i class="fas fa-eye"></i> View
-                                            </a>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="7" class="cr-empty">
-                                            No incidents recorded for this lab.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </div>
+                            @empty
+                                <tr>
+                                    <td colspan="7" class="px-6 py-10 text-center text-slate-400">No practical sessions recorded for this lab yet.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+
+            @elseif($tab === 'incidents')
+                <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-3 w-12">#</th>
+                                <th class="px-4 py-3">Incident #</th>
+                                <th class="px-4 py-3">What Happened</th>
+                                <th class="px-4 py-3">Severity</th>
+                                <th class="px-4 py-3">Occurred</th>
+                                <th class="px-4 py-3">Status</th>
+                                <th class="px-4 py-3 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
+                            @forelse($incidents as $idx => $inc)
+                                <tr class="hover:bg-slate-50/70">
+                                    <td class="px-4 py-3 text-slate-400 font-mono">{{ $idx + 1 }}</td>
+                                    <td class="px-4 py-3 font-mono font-bold text-slate-900">
+                                        <a href="{{ route('labs.incidents.show', $inc->id) }}" class="hover:text-indigo-600">{{ $inc->incident_no }}</a>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <strong class="text-slate-900">{{ $inc->title }}</strong>
+                                        <div class="text-[11px] text-slate-400">{{ $inc->type_label }}</div>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase {{ $inc->severity === 'serious' ? 'bg-rose-100 text-rose-700' : ($inc->severity === 'moderate' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-700') }}">
+                                            {{ ucfirst($inc->severity) }}
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3 text-[11px] text-slate-500">{{ $inc->occurred_at->format('d M Y, H:i') }}</td>
+                                    <td class="px-4 py-3">
+                                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase {{ $inc->status === 'open' ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200' }}">
+                                            {{ ucfirst($inc->status) }}
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                        <a href="{{ route('labs.incidents.show', $inc->id) }}"
+                                           class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-slate-700">
+                                            View
+                                        </a>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="7" class="px-6 py-10 text-center text-slate-400">No incidents recorded for this lab.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            @endif
         </div>
     </div>
 </div>
 @endsection
-

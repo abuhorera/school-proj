@@ -15,6 +15,10 @@ use App\Models\Subject;
 use App\Models\Student;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use App\Services\Ai\AiUsageTracker;
+use App\Services\Ai\GeminiClient;
+use App\Services\Ai\PiiSanitizer;
 
 class OnlineExamController extends Controller
 {
@@ -360,6 +364,215 @@ class OnlineExamController extends Controller
         $question->delete();
 
         return redirect()->back()->with('success', 'Question deleted from question bank.');
+    }
+
+    /**
+     * Generate preview questions for the Question Bank from a topic or uploaded PDF/image.
+     */
+    public function aiGenerateQuestions(Request $request)
+    {
+        $validated = $request->validate([
+            'topic' => 'nullable|string|max:1000',
+            'class_name' => 'nullable|string|max:100',
+            'subject_name' => 'nullable|string|max:100',
+            'question_type' => 'required|string|in:single_choice,true_false',
+            'difficulty' => 'required|string|in:Easy,Medium,Hard',
+            'count' => 'required|integer|min:1|max:15',
+            'source_file' => 'nullable|file|mimes:pdf,png,jpg,jpeg,webp|max:5120',
+        ]);
+
+        $topic = PiiSanitizer::scrub(trim((string) ($validated['topic'] ?? '')));
+        $hasFile = $request->hasFile('source_file');
+        if ($topic === '' && !$hasFile) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please enter a topic/notes or upload a chapter PDF/image.',
+            ], 422);
+        }
+
+        $gemini = app(GeminiClient::class);
+        if (!$gemini->isAvailable()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gemini AI is not enabled yet. Configure it in Admin Panel > Settings > AI Settings.',
+            ], 503);
+        }
+
+        $user = auth()->user();
+        $tracker = app(AiUsageTracker::class);
+        if (!$tracker->hasRemainingQuota($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Daily AI token limit reached for your account.',
+            ], 429);
+        }
+
+        $type = $validated['question_type'];
+        $count = (int) $validated['count'];
+        $difficulty = $validated['difficulty'];
+        $className = trim((string) ($validated['class_name'] ?? ''));
+        $subjectName = trim((string) ($validated['subject_name'] ?? ''));
+
+        $typeRule = $type === 'true_false'
+            ? 'Each question must be True/False with options {"A":"True","B":"False"} and correct_answer equal to "True" or "False".'
+            : 'Each question must be a single-choice MCQ with 4 distinct options A, B, C, D and correct_answer equal to "A", "B", "C", or "D".';
+
+        $promptText = implode("\n", array_filter([
+            "Generate exactly {$count} {$difficulty} school exam questions.",
+            $className !== '' ? "Class Level: {$className}" : null,
+            $subjectName !== '' ? "Subject: {$subjectName}" : null,
+            $topic !== '' ? "Topic / Instructions: {$topic}" : 'Use the attached study material to create relevant questions.',
+            $typeRule,
+            'Include a short, clear solution explanation for each question.',
+        ]));
+
+        $parts = [['text' => $promptText]];
+        if ($hasFile) {
+            $file = $request->file('source_file');
+            $mime = $file->getMimeType() ?: 'application/pdf';
+            $parts[] = [
+                'inlineData' => [
+                    'mimeType' => $mime,
+                    'data' => base64_encode((string) file_get_contents($file->getRealPath())),
+                ],
+            ];
+        }
+
+        $schema = [
+            'type' => 'OBJECT',
+            'properties' => [
+                'questions' => [
+                    'type' => 'ARRAY',
+                    'items' => [
+                        'type' => 'OBJECT',
+                        'properties' => [
+                            'question' => ['type' => 'STRING'],
+                            'option_a' => ['type' => 'STRING'],
+                            'option_b' => ['type' => 'STRING'],
+                            'option_c' => ['type' => 'STRING'],
+                            'option_d' => ['type' => 'STRING'],
+                            'correct_answer' => ['type' => 'STRING'],
+                            'explanation' => ['type' => 'STRING'],
+                        ],
+                        'required' => ['question', 'option_a', 'option_b', 'correct_answer', 'explanation'],
+                    ],
+                ],
+            ],
+            'required' => ['questions'],
+        ];
+
+        $startedAt = microtime(true);
+        try {
+            $result = $gemini->generateJsonWithParts($parts, $schema, [
+                'system_instruction' => 'You are an expert school assessment author. Return only valid JSON matching the schema.',
+                'thinking_level' => 'LOW',
+                'max_output_tokens' => 2500,
+            ]);
+
+            $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+            $tracker->record($user, 'online_exams', 'ai_question_generator', $result['model'], $result['usage'], $latencyMs, 'success');
+
+            $items = [];
+            foreach ((array) ($result['data']['questions'] ?? []) as $q) {
+                $qText = trim((string) ($q['question'] ?? ''));
+                if ($qText === '') {
+                    continue;
+                }
+
+                if ($type === 'true_false') {
+                    $ansRaw = ucfirst(strtolower(trim((string) ($q['correct_answer'] ?? 'True'))));
+                    $correct = in_array($ansRaw, ['True', 'False'], true) ? $ansRaw : 'True';
+                    $options = [
+                        ['key' => 'True', 'text' => 'True'],
+                        ['key' => 'False', 'text' => 'False'],
+                    ];
+                } else {
+                    $ansRaw = strtoupper(trim((string) ($q['correct_answer'] ?? 'A')));
+                    $correct = in_array($ansRaw, ['A', 'B', 'C', 'D'], true) ? $ansRaw : 'A';
+                    $options = [
+                        ['key' => 'A', 'text' => trim((string) ($q['option_a'] ?? 'Option A'))],
+                        ['key' => 'B', 'text' => trim((string) ($q['option_b'] ?? 'Option B'))],
+                        ['key' => 'C', 'text' => trim((string) ($q['option_c'] ?? 'Option C'))],
+                        ['key' => 'D', 'text' => trim((string) ($q['option_d'] ?? 'Option D'))],
+                    ];
+                }
+
+                $items[] = [
+                    'question' => $qText,
+                    'options' => $options,
+                    'correct_answer' => $correct,
+                    'explanation' => trim((string) ($q['explanation'] ?? '')),
+                ];
+            }
+
+            return response()->json([
+                'success' => true,
+                'model' => $result['model'],
+                'questions' => $items,
+                'usage' => $tracker->summaryFor($user),
+            ]);
+        } catch (\Throwable $e) {
+            $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+            $tracker->record($user, 'online_exams', 'ai_question_generator', $gemini->model(), [], $latencyMs, 'error', $e->getMessage());
+            Log::warning('Online exam AI question generator failed', ['error' => $e->getMessage()]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not generate questions right now. Please try again.',
+            ], 502);
+        }
+    }
+
+    /**
+     * Save teacher-reviewed AI-generated questions into the Master Question Bank.
+     */
+    public function aiStoreQuestionsBatch(Request $request)
+    {
+        $validated = $request->validate([
+            'school_class_id' => 'required|integer|exists:classes,id',
+            'subject_id' => 'required|integer|exists:subjects,id',
+            'question_topic_id' => 'nullable|integer|exists:question_topics,id',
+            'question_type' => 'required|string|in:single_choice,true_false',
+            'difficulty' => 'required|string|in:Easy,Medium,Hard',
+            'marks' => 'required|numeric|min:0.5|max:100',
+            'questions' => 'required|array|min:1|max:20',
+            'questions.*.question' => 'required|string',
+            'questions.*.options' => 'required|array|min:2',
+            'questions.*.correct_answer' => 'required|string',
+            'questions.*.explanation' => 'nullable|string',
+        ]);
+
+        $savedCount = DB::transaction(function () use ($validated) {
+            $count = 0;
+            foreach ($validated['questions'] as $item) {
+                OnlineQuestion::create([
+                    'school_id' => 1,
+                    'school_class_id' => $validated['school_class_id'],
+                    'subject_id' => $validated['subject_id'],
+                    'question_topic_id' => $validated['question_topic_id'] ?? null,
+                    'question_type' => $validated['question_type'],
+                    'difficulty' => $validated['difficulty'],
+                    'question' => trim((string) $item['question']),
+                    'options' => $item['options'],
+                    'correct_answers' => [trim((string) $item['correct_answer'])],
+                    'marks' => $validated['marks'],
+                    'negative_marks' => 0.00,
+                    'solution_html' => !empty($item['explanation']) ? trim((string) $item['explanation']) : null,
+                    'tags' => 'ai-generated',
+                    'is_active' => true,
+                ]);
+                $count++;
+            }
+
+            return $count;
+        });
+
+        return response()->json([
+            'success' => true,
+            'saved_count' => $savedCount,
+            'message' => "{$savedCount} question(s) saved to Question Bank!",
+            'redirect_url' => route('online-exams.question-bank'),
+        ]);
     }
 
     /**

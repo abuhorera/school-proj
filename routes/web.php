@@ -16,6 +16,8 @@ use App\Http\Controllers\RefundController;
 use App\Http\Controllers\GatewayWebhookController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\ExamController;
+use App\Http\Controllers\ParentPortalController;
+use App\Http\Controllers\PortalServicesController;
 use App\Http\Controllers\StudentPortalController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\ManagementController;
@@ -78,8 +80,15 @@ Route::get('/login', [AuthController::class, 'showLogin'])->middleware('guest')-
 // 10 attempts per minute per IP. The teacher panel on the login page posts to
 // this same route, so it is throttled and validated identically.
 Route::post('/login', [AuthController::class, 'login'])->middleware(['guest', 'throttle:10,1']);
+Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->middleware('guest')->name('password.request');
+Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->middleware(['guest', 'throttle:5,1'])->name('password.email');
+Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->middleware('guest')->name('password.reset');
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware(['guest', 'throttle:10,1'])->name('password.update');
 Route::get('/demo-login/{role}', [AuthController::class, 'demoLogin'])->middleware(['guest', 'throttle:100,1'])->name('demo.login');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+// Public Certificate Authenticity Verification
+Route::get('/verify-certificate/{code?}', [ModulesController::class, 'verifyCertificate'])->name('certificates.verify');
 
 // Theme Switcher Route
 Route::get('/set-theme/{theme}', function ($theme) {
@@ -87,17 +96,97 @@ Route::get('/set-theme/{theme}', function ($theme) {
 })->name('theme.set');
 
 // Student & Parent Self-Service Portal Routes
-Route::prefix('portal')->middleware(['auth', 'action.allowed'])->group(function () {
+Route::prefix('portal')->middleware(['auth', 'action.allowed', 'password.changed'])->group(function () {
+    Route::get('/change-password', [StudentPortalController::class, 'editPassword'])->name('portal.password.edit');
+    Route::post('/change-password', [StudentPortalController::class, 'updatePassword'])->name('portal.password.update');
+
+    Route::get('/timetable', [StudentPortalController::class, 'timetable'])->name('portal.timetable');
+    Route::get('/attendance', [StudentPortalController::class, 'attendance'])->name('portal.attendance');
+    Route::post('/leave-requests', [StudentPortalController::class, 'storeLeaveRequest'])->name('portal.leave.store');
+    Route::get('/leave-requests/{id}/attachment', [StudentPortalController::class, 'downloadLeaveAttachment'])->where('id', '[0-9]+')->name('portal.leave.attachment');
+
+    Route::get('/academics', [StudentPortalController::class, 'academics'])->name('portal.academics');
+    Route::get('/homework/{id}/download', [StudentPortalController::class, 'downloadHomeworkFile'])->where('id', '[0-9]+')->name('portal.homework.download');
+    Route::post('/homework/{id}/submit', [StudentPortalController::class, 'submitHomework'])->where('id', '[0-9]+')->name('portal.homework.submit');
+    Route::get('/study-material/{id}/download', [StudentPortalController::class, 'downloadMaterial'])->where('id', '[0-9]+')->name('portal.material.download');
+
+    Route::get('/exam-schedule', [StudentPortalController::class, 'examSchedule'])->name('portal.exam-schedule');
+    Route::get('/admit-card/{student_id}/{exam_id?}', [StudentPortalController::class, 'admitCard'])->where('student_id', '[0-9]+')->name('portal.admit-card');
+
+    Route::get('/online-exams', [StudentPortalController::class, 'onlineExams'])->name('portal.online-exams');
+    Route::get('/online-exams/{id}/take', [StudentPortalController::class, 'takeOnlineExam'])->where('id', '[0-9]+')->name('portal.online-exams.take');
+    Route::post('/online-exams/{id}/submit', [StudentPortalController::class, 'submitOnlineExam'])->where('id', '[0-9]+')->name('portal.online-exams.submit');
+    Route::get('/online-exams/attempt/{attemptId}', [StudentPortalController::class, 'onlineExamResult'])->where('attemptId', '[0-9]+')->name('portal.online-exams.result');
+
+    Route::get('/fees', [StudentPortalController::class, 'fees'])->name('portal.fees');
+    Route::post('/fees/challan', [StudentPortalController::class, 'generateChallan'])->name('portal.fees.challan');
+    Route::get('/fees/challan/{id}', [StudentPortalController::class, 'printChallan'])->where('id', '[0-9]+')->name('portal.fees.challan.print');
+    Route::post('/fees/pay-online', [StudentPortalController::class, 'initiateOnlinePayment'])->name('portal.fees.pay-online');
+    Route::get('/fees/receipt/{id}', [StudentPortalController::class, 'feeReceipt'])->where('id', '[0-9]+')->name('portal.fees.receipt');
+
+    Route::get('/notices', [StudentPortalController::class, 'notices'])->name('portal.notices');
+    Route::get('/campus', [StudentPortalController::class, 'campus'])->name('portal.campus');
+    Route::post('/canteen/limit', [StudentPortalController::class, 'updateCanteenLimit'])->name('portal.canteen.limit');
+
+    Route::get('/courses', [PortalServicesController::class, 'courses'])->name('portal.courses');
+    Route::get('/engagement', [PortalServicesController::class, 'engagement'])->name('portal.engagement');
+    Route::post('/surveys/{id}/submit', [PortalServicesController::class, 'submitSurvey'])->where('id', '[0-9]+')->name('portal.surveys.submit');
+    Route::post('/complaints', [PortalServicesController::class, 'storeComplaint'])->name('portal.complaints.store');
+    Route::get('/documents/{id}/download', [PortalServicesController::class, 'downloadDocument'])->where('id', '[0-9]+')->name('portal.documents.download');
+    Route::get('/certificates/{id}/print', [PortalServicesController::class, 'printCertificate'])->where('id', '[0-9]+')->name('portal.certificates.print');
+    Route::post('/certificate-requests', [PortalServicesController::class, 'storeCertificateRequest'])->name('portal.certificate-requests.store');
+
+    Route::get('/profile', [StudentPortalController::class, 'profile'])->name('portal.profile');
+    Route::post('/profile/request-update', [StudentPortalController::class, 'storeProfileUpdateRequest'])->name('portal.profile.request-update');
+
     Route::get('/my-progress-reports', [StudentPortalController::class, 'index'])->name('portal.progress-reports.index');
     Route::get('/my-progress-reports/upload/{id}/download', [StudentPortalController::class, 'downloadUploaded'])->where('id', '[0-9]+')->name('portal.progress-reports.upload-download');
     Route::get('/my-progress-reports/{student_id}/pdf/{exam_id?}', [StudentPortalController::class, 'downloadPdf'])->where('student_id', '[0-9]+')->name('portal.progress-reports.pdf');
     Route::get('/my-progress-reports/{student_id}/{exam_id?}', [StudentPortalController::class, 'show'])->where('student_id', '[0-9]+')->name('portal.progress-reports.show');
+    Route::post('/ai-helper', [StudentPortalController::class, 'aiHelper'])->name('portal.ai-helper');
+
+    // Dedicated Parent / Guardian Portal Services
+    Route::prefix('parent')->name('portal.parent.')->group(function () {
+        Route::get('/transport', [ParentPortalController::class, 'transport'])->name('transport');
+        Route::get('/gate-passes', [ParentPortalController::class, 'gatePasses'])->name('gate-passes');
+        Route::post('/gate-passes', [ParentPortalController::class, 'storeGatePass'])->name('gate-passes.store');
+        Route::get('/consents', [ParentPortalController::class, 'consents'])->name('consents');
+        Route::post('/consents', [ParentPortalController::class, 'updateConsent'])->name('consents.update');
+        Route::post('/fee-concession', [ParentPortalController::class, 'storeConcessionRequest'])->name('concession.store');
+        Route::post('/canteen/topup', [ParentPortalController::class, 'requestCanteenTopup'])->name('canteen.topup');
+        Route::post('/ptm/{id}/rsvp', [ParentPortalController::class, 'rsvpPtm'])->where('id', '[0-9]+')->name('ptm.rsvp');
+        Route::get('/daily-reports', [ParentPortalController::class, 'dailyReports'])->name('daily-reports');
+    });
 });
 
+Route::post('/dashboard/ai-morning-briefing', [DashboardController::class, 'aiMorningBriefing'])
+    ->middleware(['auth', 'action.allowed'])
+    ->name('dashboard.ai-morning-briefing');
+
 // Protected School ERP Routes
-Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed'])->group(function () {
+Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed', 'password.changed'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/audit-log', [\App\Http\Controllers\AuditLogController::class, 'index'])->name('audit.index');
+
+    // =========================================================================
+    // ADMIN SETTINGS & AI CREDENTIALS (admins only)
+    // =========================================================================
+    Route::prefix('settings')->name('settings.')
+        ->controller(\App\Http\Controllers\SettingsController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/ai', 'updateAi')->name('ai.update');
+            Route::post('/ai/test', 'testAiConnection')->name('ai.test');
+            Route::post('/portal-modules', 'updatePortalModules')->name('portal-modules.update');
+        });
+
+    Route::prefix('settings/updates')->name('settings.updates')
+        ->controller(\App\Http\Controllers\SystemUpdateController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::post('/inspect', 'inspect')->name('.inspect');
+            Route::post('/apply', 'apply')->name('.apply');
+            Route::post('/rollback', 'rollback')->name('.rollback');
+            Route::get('/manifest-sample', 'downloadManifestSample')->name('.manifest-sample');
+        });
 
     // =========================================================================
     // TEACHER ROLE & MODULE ACCESS (admin panel)
@@ -512,6 +601,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
 
     // Teacher Remarks on Report Card
     Route::get('/marksheet-remarks', [ExamController::class, 'marksheetRemarks'])->name('exams.marksheet.remarks');
+    Route::post('/marksheet-remarks/ai-draft', [ExamController::class, 'aiDraftRemarks'])->name('exams.marksheet.remarks.ai-draft');
     Route::post('/marksheet-remarks/save', [ExamController::class, 'saveMarksheetRemarks'])->name('exams.marksheet.remarks.save');
 
     // Admit Cards (Hall Tickets)
@@ -588,6 +678,8 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
         // Question Bank Master
         Route::get('/question-bank', [OnlineExamController::class, 'questionBank'])->name('question-bank');
         Route::get('/question-bank/create', [OnlineExamController::class, 'createQuestion'])->name('question-bank.create');
+        Route::post('/question-bank/ai-generate', [OnlineExamController::class, 'aiGenerateQuestions'])->name('question-bank.ai-generate');
+        Route::post('/question-bank/ai-store-batch', [OnlineExamController::class, 'aiStoreQuestionsBatch'])->name('question-bank.ai-store-batch');
         Route::post('/question-bank', [OnlineExamController::class, 'storeQuestion'])->name('question-bank.store');
         Route::match(['post', 'delete'], '/question-bank/{id}/delete', [OnlineExamController::class, 'destroyQuestion'])->name('question-bank.destroy');
         Route::get('/question-bank/bulk-upload', [OnlineExamController::class, 'bulkUpload'])->name('question-bank.bulk-upload');
@@ -648,9 +740,19 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
     Route::post('/student-categories', [StudentController::class, 'storeCategory'])->name('students.categories.store');
     Route::get('/student-exits', [StudentController::class, 'exits'])->name('students.exits');
     Route::post('/student-exits', [StudentController::class, 'storeExit'])->name('students.exits.store');
+    Route::get('/student-exits/{id}/print', [StudentController::class, 'printExitTc'])->whereNumber('id')->name('students.exits.print');
     Route::get('/student-health', [StudentController::class, 'health'])->name('students.health');
     Route::post('/student-health', [StudentController::class, 'updateHealth'])->name('students.health.update');
     Route::get('/students-recycle-bin', [StudentController::class, 'recycleBin'])->name('students.recycle-bin');
+    Route::get('/student-portal-requests', [StudentController::class, 'portalRequests'])->name('students.portal-requests');
+    Route::post('/student-leave-requests/{id}/review', [StudentController::class, 'reviewLeaveRequest'])->where('id', '[0-9]+')->name('students.leave-requests.review');
+    Route::post('/student-profile-requests/{id}/review', [StudentController::class, 'reviewProfileRequest'])->where('id', '[0-9]+')->name('students.profile-requests.review');
+    Route::post('/student-homework-submissions/{id}/grade', [StudentController::class, 'gradeHomeworkSubmission'])->where('id', '[0-9]+')->name('students.homework.grade');
+    Route::post('/students/portal-accounts/bulk', [StudentController::class, 'bulkProvisionPortalAccounts'])->name('students.portal-account.bulk');
+    Route::post('/students/{id}/portal-account', [StudentController::class, 'provisionPortalAccount'])->where('id', '[0-9]+')->name('students.portal-account.provision');
+    Route::post('/parents/portal-accounts/bulk', [StudentController::class, 'bulkProvisionParentAccounts'])->name('students.parent-account.bulk');
+    Route::post('/parents/{id}/portal-account', [StudentController::class, 'provisionParentAccount'])->where('id', '[0-9]+')->name('students.parent-account.provision');
+    Route::post('/parents/{id}/portal-account/toggle-status', [StudentController::class, 'toggleParentAccountStatus'])->where('id', '[0-9]+')->name('students.parent-account.toggle-status');
     Route::post('/students/{id}/restore', [StudentController::class, 'restore'])->name('students.restore');
     Route::get('/students/{id}', [StudentController::class, 'show'])->name('students.show');
     Route::get('/students/{id}/edit', [StudentController::class, 'edit'])->name('students.edit');
@@ -669,6 +771,9 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
     Route::get('/staff', [StaffController::class, 'index'])->name('staff.index');
     Route::get('/staff/create', [StaffController::class, 'create'])->name('staff.create');
     Route::post('/staff', [StaffController::class, 'store'])->name('staff.store');
+    Route::get('/teachers', [StaffController::class, 'teachers'])->name('staff.teachers');
+    Route::get('/teachers/create', [StaffController::class, 'createTeacher'])->name('staff.teachers.create');
+    Route::post('/teachers', [StaffController::class, 'storeTeacher'])->name('staff.teachers.store');
     Route::get('/staff/{id}/edit', [StaffController::class, 'edit'])->whereNumber('id')->name('staff.edit');
     Route::post('/staff/{id}', [StaffController::class, 'update'])->whereNumber('id')->name('staff.update');
 
@@ -756,6 +861,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
         Route::get('/dashboard', [LessonPlannerController::class, 'dashboard'])->name('lesson-plans.dashboard');
         Route::get('/plans', [LessonPlannerController::class, 'plans'])->name('lesson-plans.plans');
         Route::get('/plans/create', [LessonPlannerController::class, 'create'])->name('lesson-plans.plans.create');
+        Route::post('/plans/ai-generate', [LessonPlannerController::class, 'aiGenerate'])->name('lesson-plans.plans.ai-generate');
         Route::post('/plans', [LessonPlannerController::class, 'store'])->name('lesson-plans.plans.store');
         Route::get('/plans/{id}', [LessonPlannerController::class, 'show'])->name('lesson-plans.plans.show');
         Route::get('/plans/{id}/edit', [LessonPlannerController::class, 'edit'])->name('lesson-plans.plans.edit');
@@ -930,6 +1036,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
         Route::post('/{id}/publish', [SurveyController::class, 'publish'])->name('survey.publish')->whereNumber('id');
         Route::post('/{id}/close', [SurveyController::class, 'close'])->name('survey.close')->whereNumber('id');
         Route::get('/{id}/report', [SurveyController::class, 'report'])->name('survey.report')->whereNumber('id');
+        Route::post('/{id}/report/ai-summarize', [SurveyController::class, 'aiSummarize'])->name('survey.report.ai-summarize')->whereNumber('id');
         Route::post('/{id}/report/publish', [SurveyController::class, 'publishReport'])->name('survey.report.publish')->whereNumber('id');
         Route::get('/{id}/report/export', [SurveyController::class, 'exportCsv'])->name('survey.report.export')->whereNumber('id');
     });
@@ -960,6 +1067,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
 
         Route::get('/documents', [ComplianceController::class, 'documents'])->name('compliance.documents');
         Route::post('/documents', [ComplianceController::class, 'storeDocument'])->name('compliance.documents.store');
+        Route::get('/documents/{id}/download', [ComplianceController::class, 'downloadDocument'])->whereNumber('id')->name('compliance.documents.download');
         Route::match(['post', 'delete'], '/documents/{id}', [ComplianceController::class, 'destroyDocument'])->name('compliance.documents.destroy');
 
         Route::get('/checklist', [ComplianceController::class, 'checklist'])->name('compliance.checklist');
@@ -1014,6 +1122,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
         Route::get('/cards/create', [HpcController::class, 'createCards'])->name('hpc.cards.create');
         Route::post('/cards', [HpcController::class, 'storeCards'])->name('hpc.cards.store');
         Route::get('/cards/{id}', [HpcController::class, 'showCard'])->name('hpc.cards.show');
+        Route::post('/cards/{id}/ai-draft-summary', [HpcController::class, 'aiDraftSummary'])->name('hpc.cards.ai-draft-summary');
         Route::post('/cards/{id}/sections/{section}', [HpcController::class, 'updateCardSection'])->name('hpc.cards.update-section');
         Route::post('/cards/{id}/review', [HpcController::class, 'reviewCard'])->name('hpc.cards.review');
         Route::post('/cards/{id}/return', [HpcController::class, 'returnCard'])->name('hpc.cards.return');
@@ -1178,8 +1287,23 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
 
     Route::get('/apps', [ModulesController::class, 'appsCenter']);
 
-    Route::get('/certificate-templates', [ModulesController::class, 'certificates']);
+    Route::get('/certificate-templates', [ModulesController::class, 'certificates'])->name('certificates.templates');
     Route::get('/generate-document', function() { return redirect()->route('modules.certificates', ['tab' => 'generate']); });
+
+    Route::prefix('certificates')->name('certificates.')->group(function () {
+        Route::post('/templates', [ModulesController::class, 'storeCertificateTemplate'])->name('templates.store');
+        Route::put('/templates/{id}', [ModulesController::class, 'updateCertificateTemplate'])->whereNumber('id')->name('templates.update');
+        Route::post('/templates/{id}/default', [ModulesController::class, 'setDefaultCertificateTemplate'])->whereNumber('id')->name('templates.default');
+        Route::post('/templates/{id}/clone', [ModulesController::class, 'cloneCertificateTemplate'])->whereNumber('id')->name('templates.clone');
+        Route::get('/templates/{id}/preview', [ModulesController::class, 'previewCertificateTemplate'])->whereNumber('id')->name('templates.preview');
+        Route::delete('/templates/{id}', [ModulesController::class, 'deleteCertificateTemplate'])->whereNumber('id')->name('templates.delete');
+
+        Route::post('/generate', [ModulesController::class, 'generateCertificates'])->name('generate');
+        Route::get('/issued/{id}/print', [ModulesController::class, 'printIssuedCertificate'])->whereNumber('id')->name('print');
+        Route::post('/issued/{id}/revoke', [ModulesController::class, 'revokeIssuedCertificate'])->whereNumber('id')->name('revoke');
+        Route::get('/issued/export', [ModulesController::class, 'exportIssuedCertificates'])->name('export');
+        Route::post('/requests/{id}/handle', [ModulesController::class, 'handleCertificateRequest'])->whereNumber('id')->name('requests.handle');
+    });
 
     // Direct Live Demo Aliases - ID Cards
     Route::prefix('id-cards')->name('id-cards.')->group(function () {
@@ -1223,6 +1347,7 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
 
     // 3. Compose Broadcast & Broadcast History
     Route::get('/communicate/broadcast/create', [CommunicateController::class, 'broadcastCreate'])->name('school.communicate.broadcast.create');
+    Route::post('/communicate/broadcast/ai-draft', [CommunicateController::class, 'aiDraftBroadcast'])->name('school.communicate.broadcast.ai-draft');
     Route::post('/communicate/broadcast/send', [CommunicateController::class, 'broadcastSend'])->name('school.communicate.broadcast.send');
     Route::get('/communicate/broadcast', [CommunicateController::class, 'broadcastHistory'])->name('school.communicate.broadcast');
 
@@ -1424,7 +1549,12 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
     // AI Chatbot
     Route::get('/knowledge-base/chatbot', [HelpCenterController::class, 'chatbot'])->name('school.help-center.chatbot');
     Route::get('/knowledge-base/chatbot/my-usage', [HelpCenterController::class, 'chatbotUsage'])->name('school.help-center.chatbot.usage');
+    Route::get('/knowledge-base/chatbot/conversations', [HelpCenterController::class, 'chatbotConversations'])->name('school.help-center.chatbot.conversations');
     Route::get('/knowledge-base/chatbot/conversations/{id}', [HelpCenterController::class, 'chatbotConversation'])->name('school.help-center.chatbot.conversation');
+    Route::get('/knowledge-base/chatbot/student-import-template', [HelpCenterController::class, 'downloadStudentImportTemplate'])->name('school.help-center.chatbot.student-template');
+    Route::get('/knowledge-base/chatbot/staff-import-template', [HelpCenterController::class, 'downloadStaffImportTemplate'])->name('school.help-center.chatbot.staff-template');
+    Route::get('/knowledge-base/chatbot/income-report', [HelpCenterController::class, 'downloadIncomeReport'])->name('school.help-center.chatbot.income-report');
+    Route::get('/knowledge-base/chatbot/report/{type}', [HelpCenterController::class, 'downloadErpReport'])->name('school.help-center.chatbot.report');
     Route::post('/knowledge-base/chatbot/message', [HelpCenterController::class, 'chatbotMessage'])->name('school.help-center.chatbot.message');
 
     // Aliases
@@ -1651,6 +1781,8 @@ Route::prefix('school')->middleware(['auth', 'action.allowed', 'module.allowed']
         // Transactions & Top-ups
         Route::get('/transactions', [CanteenController::class, 'transactions'])->name('transactions');
         Route::get('/topups', [CanteenController::class, 'topups'])->name('topups');
+        Route::post('/topups/{id}/confirm', [CanteenController::class, 'confirmTopup'])->whereNumber('id')->name('topups.confirm');
+        Route::post('/topups/{id}/reject', [CanteenController::class, 'rejectTopup'])->whereNumber('id')->name('topups.reject');
 
         // Refunds
         Route::get('/refunds', [CanteenController::class, 'refunds'])->name('refunds');

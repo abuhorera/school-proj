@@ -4,7 +4,11 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use App\Services\Ai\AiUsageTracker;
+use App\Services\Ai\GeminiClient;
+use App\Services\Ai\PiiSanitizer;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -271,6 +275,114 @@ class CommunicateController extends Controller
         $students = Student::select('id', 'first_name', 'last_name', 'admission_no')->take(50)->get();
 
         return view('communicate.broadcast_create', compact('school', 'wallet', 'smsTemplates', 'waTemplates', 'classes', 'students'));
+    }
+
+    /**
+     * Draft, polish, translate, or shorten a broadcast message using Gemini 2.5 Flash-Lite.
+     */
+    public function aiDraftBroadcast(Request $request)
+    {
+        $validated = $request->validate([
+            'mode' => 'required|string|in:draft,polish,translate_hi,translate_en,shorten_sms',
+            'prompt' => 'nullable|string|max:1000',
+            'subject' => 'nullable|string|max:255',
+            'body' => 'nullable|string|max:4000',
+            'channels' => 'nullable|array',
+        ]);
+
+        $gemini = app(GeminiClient::class);
+        if (!$gemini->isAvailable()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gemini AI is not enabled yet. Configure it in Admin Panel > Settings > AI Settings.',
+            ], 503);
+        }
+
+        $user = auth()->user();
+        $tracker = app(AiUsageTracker::class);
+        if (!$tracker->hasRemainingQuota($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Daily AI token limit reached for your account.',
+            ], 429);
+        }
+
+        $mode = $validated['mode'];
+        $topic = PiiSanitizer::scrub(trim((string) ($validated['prompt'] ?? '')));
+        $subject = PiiSanitizer::scrub(trim((string) ($validated['subject'] ?? '')));
+        $body = PiiSanitizer::scrub(trim((string) ($validated['body'] ?? '')));
+
+        if ($mode === 'draft' && $topic === '' && $body === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please enter a short topic or instruction for AI to draft.',
+            ], 422);
+        }
+        if ($mode !== 'draft' && $body === '' && $topic === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please enter message text first before polishing or translating.',
+            ], 422);
+        }
+
+        $channels = implode(', ', array_map('strval', (array) ($validated['channels'] ?? ['sms', 'whatsapp'])));
+        $schoolName = $this->getSchool()->name ?? 'School';
+
+        $taskInstruction = match ($mode) {
+            'polish' => 'Improve clarity, grammar, and warm professional school tone while keeping the exact meaning.',
+            'translate_hi' => 'Translate the subject and message body into natural, polite Hindi (Devanagari script).',
+            'translate_en' => 'Translate the subject and message body into clear, polite English.',
+            'shorten_sms' => 'Rewrite the message body to fit within 155 characters (1 SMS segment) without losing key details.',
+            default => 'Write a clear, polite school announcement based on the topic/instructions.',
+        };
+
+        $prompt = implode("\n", [
+            "School Name: {$schoolName}",
+            "Delivery Channels: {$channels}",
+            "Task: {$taskInstruction}",
+            "Keep template placeholders like {{student_name}}, {{parent_name}}, {{class_name}}, {{due_amount}}, {{due_date}}, {{school_name}} intact when relevant.",
+            $topic !== '' ? "Instruction / Topic: {$topic}" : '',
+            $subject !== '' ? "Current Subject: {$subject}" : '',
+            $body !== '' ? "Current Body:\n{$body}" : '',
+        ]);
+
+        $schema = [
+            'type' => 'OBJECT',
+            'properties' => [
+                'subject' => ['type' => 'STRING'],
+                'body' => ['type' => 'STRING'],
+            ],
+            'required' => ['subject', 'body'],
+        ];
+
+        $startedAt = microtime(true);
+        try {
+            $result = $gemini->generateJson($prompt, $schema, [
+                'system_instruction' => 'You are an experienced school communication coordinator. Return only valid JSON matching the schema.',
+                'temperature' => 0.3,
+                'max_output_tokens' => 500,
+            ]);
+
+            $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+            $tracker->record($user, 'communicate', "broadcast_{$mode}", $result['model'], $result['usage'], $latencyMs, 'success');
+
+            return response()->json([
+                'success' => true,
+                'subject' => (string) ($result['data']['subject'] ?? $subject),
+                'body' => (string) ($result['data']['body'] ?? $body),
+                'model' => $result['model'],
+                'usage' => $tracker->summaryFor($user),
+            ]);
+        } catch (\Throwable $e) {
+            $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+            $tracker->record($user, 'communicate', "broadcast_{$mode}", $gemini->model(), [], $latencyMs, 'error', $e->getMessage());
+            Log::warning('Gemini broadcast draft failed', ['error' => $e->getMessage()]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'AI assistant could not generate the message right now. Please try again.',
+            ], 502);
+        }
     }
 
     public function broadcastSend(Request $request)
